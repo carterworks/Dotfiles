@@ -64,6 +64,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] prostagma: Sonarr, Radarr and Prowlarr have no login of their own on their loopback ports, and qBittorrent trusts the Docker gateway, so any local user but Jellyfin reaches them; allow only Caddy, as the Backrest rule in `media-apps.nix` does.
 - [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
+- [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
 ## Awaiting a decision
 
 - [ ] Delete the Jellyfin core dump `river-rapid/vm-data/jellyfin/core.1535584` on TrueNAS? It is 1.5 GB, from a crash on 2026-11-24, and nothing reads it.

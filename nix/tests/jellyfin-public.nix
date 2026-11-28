@@ -81,8 +81,23 @@ in
           "d /mnt/truenas/immich 0700 apps apps -"
           "d /srv/apps 0755 apps apps -"
           "f /srv/apps/secret 0644 apps apps - indexer"
+          "d /var/lib/copyparty 0755 apps apps -"
+          "f /var/lib/copyparty/secret 0644 apps apps - sessions"
+          "d /run/copyparty 0755 apps apps -"
+          "f /run/copyparty/copyparty.conf 0644 apps apps - passwords"
+          "d /run/tailscale 0755 root root -"
+          "f /run/tailscale/tailscaled.sock 0666 root root -"
         ]
         ++ map (name: "d /mnt/truenas/media/${name} 0775 apps apps -") libraries;
+
+        # Stands in for Plex and copyparty, which also run as apps.
+        systemd.services.apps-stand-in = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            User = "apps";
+            ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+          };
+        };
 
         # Stands in for the loopback services that leave login to Caddy.
         systemd.services.loopback-stand-in = {
@@ -209,6 +224,13 @@ in
         prostagma.fail(f"{ns} test -e /mnt/truenas/vm-data/plex/secret")
         prostagma.fail(f"{ns} test -e /mnt/truenas/immich")
         prostagma.fail(f"{ns} test -e /srv/apps/secret")
+        for path in ["/var/lib/copyparty/secret", "/run/copyparty/copyparty.conf", "/run/tailscale/tailscaled.sock"]:
+            prostagma.fail(f"{ns} test -e {path}")
+
+    with subtest("Jellyfin cannot see or signal other apps processes"):
+        other = prostagma.succeed("systemctl show -p MainPID --value apps-stand-in.service").strip()
+        prostagma.succeed(f"kill -0 {other}")
+        prostagma.fail(f"nsenter -t $(systemctl show -p MainPID --value jellyfin.service) -p -m -- kill -0 {other}")
         prostagma.fail(f"{ns} touch /mnt/truenas/media/movies/probe")
         prostagma.succeed(f"{ns} touch /mnt/truenas/vm-data/jellyfin/probe")
 

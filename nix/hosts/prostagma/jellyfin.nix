@@ -164,7 +164,25 @@ in
         TemporaryFileSystem = [
           "/mnt/truenas:ro"
           "/srv:ro"
+          "/var/lib:ro"
+          "/var/cache:ro"
         ];
+        # Other services' state and sockets that apps can read or connect to:
+        # copyparty's config holds its account passwords in plain text, and
+        # tailscaled's socket dials tailnet peers on the caller's behalf,
+        # around the egress rules, which see IP traffic only.
+        InaccessiblePaths = map (path: "-${path}") [
+          "/run/beszel-hub"
+          "/run/copyparty"
+          "/run/immich"
+          "/run/postgresql"
+          "/run/rpcbind.sock"
+          "/run/ssh-unix-local"
+          "/run/tailscale"
+        ];
+        # Plex and copyparty also run as apps, so a shared process table would
+        # let Jellyfin signal them.
+        PrivatePIDs = true;
         BindPaths = [ dataDir ];
         BindReadOnlyPaths = libraryDirs;
         ExecStartPre = [

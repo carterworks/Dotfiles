@@ -20,15 +20,21 @@ limits what that gets an attacker.
 - **Only Jellyfin answers on the internet.** The router forwards only 443.
   Caddy's only site on the LAN address is `jellyfin.cartermcbri.de`, and it
   hides `/metrics`. Every other site is bound to loopback for Serve.
-- **A sandbox.** Jellyfin runs as `apps`, which can write every media share,
-  the photos and every application's data, and read the containers' settings
-  in `/srv`. Its unit sees nothing of `/srv`, and nothing of `/mnt/truenas`
-  except its own data directory and, read-only, the library folders listed in
-  `libraryDirs`.
+- **A sandbox.** Jellyfin runs as `apps`, as do Plex and copyparty, and
+  `apps` can write every media share, the photos and every application's
+  data, and read the containers' settings in `/srv` and copyparty's passwords
+  in `/run`. Its unit sees nothing of `/srv`, `/var/lib` or `/var/cache`, none
+  of the other services' sockets and state in `/run` (`InaccessiblePaths`),
+  no other process, and nothing of `/mnt/truenas` except its own data
+  directory and, read-only, the library folders listed in `libraryDirs`.
 - **No way inward.** Jellyfin and the FFmpeg it runs may open connections only
-  to the internet over IPv4 and to the local DNS resolver. They cannot reach the LAN, the
-  tailnet, the containers, or the loopback services that leave login to Caddy
-  (the `jellyfin-egress` iptables chain, rebuilt on every start).
+  to the internet over IPv4 and to the local DNS resolver. They cannot reach
+  the LAN, the tailnet, the containers, or the loopback services that leave
+  login to Caddy (the `jellyfin-egress` iptables chain, rebuilt on every
+  start). That chain sees IP traffic only: a local socket that connects
+  onward, such as tailscaled's, would go around it, which is why each one
+  `apps` can reach is hidden from the unit. A new service with such a socket
+  needs adding there.
 - **Admins only from home.** Jellyfin believes the forwarded client address
   only from loopback, which is where Caddy and Serve connect from. Caddy
   replaces whatever address a client sends. Jellyfin treats the LAN and the
