@@ -128,6 +128,7 @@ must match a flake host.
 - [Secrets](docs/secrets.md): encrypted with fnox in `secrets/fnox.toml`
 - [El Toro](docs/eltoro.md): onboarding, settings, the egress fence
 - [Monitoring](docs/monitoring.md): the Beszel hub on prostagma and its agents
+- [Jellyfin](docs/jellyfin.md): family access from the internet, and what protects it
 - [TrueNAS](docs/truenas.md): the NAS's shares, ACLs, accounts and tasks, managed
   with OpenTofu from `infra/truenas/`
 - [Rex](docs/rex.md): the macOS client

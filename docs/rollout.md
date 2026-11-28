@@ -208,6 +208,42 @@ Nothing has copied the Immich library off-site yet
    `backups/` into Backrest's storage, download both, and check the dump with
    `gzip -t`.
 
+## 12. Jellyfin for family
+
+Jellyfin on the internet at `https://jellyfin.cartermcbri.de`
+([Jellyfin](jellyfin.md)). Do steps 1 to 3 before the pull request is
+merged: the nightly upgrade deploys prostagma soon after, and without the
+token `cloudflare-dyndns` fails.
+
+1. In Jellyfin's dashboard, from home or the tailnet, for every admin account:
+   turn off **Allow remote connections to this server** and turn on **Hide
+   this user from login screens** ([Accounts](jellyfin.md#accounts)). Do this
+   before the router forward exists, so no admin login is ever open to the
+   internet.
+2. In Cloudflare, create an API token from the **Edit zone DNS** template,
+   with **Zone Resources** limited to `cartermcbri.de`. On the pull request's
+   branch, store it in fnox (hidden input), check its length, and commit
+   ([Secrets, add or change a secret](secrets.md#add-or-change-a-secret)):
+
+   ```bash
+   (IFS= read -rs v; printf %s "$v") | base64 -w0 | sfnox set CLOUDFLARE_DNS_API_TOKEN -p prostagma >/dev/null
+   sfnox get CLOUDFLARE_DNS_API_TOKEN | base64 -d | wc -c
+   ```
+3. In the eero app, forward TCP 443 to prostagma (`192.168.4.29`), port 443.
+   Leave Plex's forward for now.
+4. Merge, and let the nightly upgrade or a manual deploy bring prostagma up to
+   date. Then, on prostagma, `journalctl -u cloudflare-dyndns` shows the
+   record set, and `sudo iptables -S jellyfin-egress` lists the rules. Within
+   a few minutes Caddy has a certificate; if not, run
+   `sudo systemctl reload caddy` ([When it fails](jellyfin.md#when-it-fails)).
+5. Make an account for each family member with the settings in
+   [Accounts](jellyfin.md#accounts), and send each one the address, their
+   password and the app for their TV.
+6. Run the [Checks](jellyfin.md#checks), the last ones from a phone on mobile
+   data. In `/var/log/caddy/access-jellyfin.log`, `client_ip` must be the
+   phone's public address, not the router's: if the router rewrote it, every
+   internet client would count as local.
+
 ## Confirm the end state
 
 - From scylla, `./drift` lists scylla, prostagma and eltoro as `in sync` with

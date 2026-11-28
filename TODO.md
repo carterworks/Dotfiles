@@ -60,8 +60,13 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] Backrest: move `basic-plan`'s start hook script out of `users/carter/.local/bin`; anything that can write carter's home runs code as Backrest, which reads every home.
 - [ ] Backrest: notify on a failed backup or check; neither plan has an error hook, so a failure shows only in its web interface.
 - [ ] Proxmox: back up VM 101 with `vzdump` into TrueNAS's `users/proxmox/dump`, which Backrest copies off-site; its disk `users/proxmox/images/101/vm-101-disk-0.qcow2` is excluded from Backrest because a running disk copied as a file is not consistent.
+- [ ] prostagma: move Jellyfin, which the internet reaches, out of the privileged LXC (an unprivileged container or a VM); root in prostagma is root on the Proxmox host ([docs/jellyfin.md](docs/jellyfin.md#what-it-does-not-cover)).
+- [ ] prostagma: Sonarr, Radarr and Prowlarr have no login of their own on their loopback ports, and qBittorrent trusts the Docker gateway, so any local user but Jellyfin reaches them; allow only Caddy, as the Backrest rule in `media-apps.nix` does.
+- [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
+- [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 ## Awaiting a decision
 
+- [ ] Delete the Jellyfin core dump `river-rapid/vm-data/jellyfin/core.1535584` on TrueNAS? It is 1.5 GB, from a crash on 2026-11-24, and nothing reads it.
 - [ ] Delete `river-rapid/vm-data/immich/pgData` on TrueNAS? It is 363 MB of Postgres data from an older Immich install (2025-12-19), which nothing mounts.
 - [ ] Rewrite the remaining tailnet addresses out of history? PR #7 removed them from the tree, but older commits still hold several, among them the TrueNAS mount's in `nix/hosts/scylla/default.nix` and `nix/machines/scylla.nix`; the KDE rewrite leaves them ([docs/history-rewrite.md](docs/history-rewrite.md)).
 - [ ] Keep or delete Handy's history and recordings (`~/.local/share/com.pais.handy` on scylla, `~/Library/Application Support/com.pais.handy` on the Mac)? Nothing removes them.

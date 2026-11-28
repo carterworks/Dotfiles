@@ -171,6 +171,7 @@ in
     ./app-storage.nix
     ./beszel.nix
     ./binary-cache.nix
+    ./jellyfin.nix
     ./podmaker.nix
     ./media-apps.nix
     ./sso.nix
@@ -466,68 +467,6 @@ in
     accelerationDevices = [ "/dev/dri/renderD128" ];
   };
   systemd.services.plex.unitConfig.RequiresMountsFor = [ "/mnt/truenas/vm-data/plex/config" ];
-
-  services.jellyfin = {
-    enable = true;
-    # Jellyfin 12 has no bind-address option, so it still listens on 0.0.0.0;
-    # keeping the port closed at the firewall is what makes the Tailscale
-    # route the only way in.
-    user = "apps";
-    group = "apps";
-    dataDir = "/mnt/truenas/vm-data/jellyfin";
-    cacheDir = "/mnt/truenas/vm-data/jellyfin/cache";
-    hardwareAcceleration = {
-      enable = true;
-      type = "qsv";
-      device = "/dev/dri/renderD128";
-    };
-    # Transcoding options below were applied via forceEncodingConfig once;
-    # Jellyfin 12 rewrites encoding.xml on every start, so with the flag left
-    # on it churns out a new backup file on each restart. The settings also
-    # re-apply on fresh installs because the module seeds encoding.xml from
-    # these options; after that the dashboard owns the file.
-    transcoding = {
-      hardwareDecodingCodecs = {
-        h264 = true;
-        hevc = true;
-        mpeg2 = true;
-        vc1 = true;
-        vp8 = true;
-        vp9 = true;
-        av1 = true;
-        hevc10bit = true;
-      };
-      enableHardwareEncoding = true;
-      hardwareEncodingCodecs.hevc = true;
-      enableIntelLowPowerEncoding = true;
-    };
-  };
-  systemd.services.jellyfin = {
-    after = [ "jellyfin-dirs.service" ];
-    requires = [ "jellyfin-dirs.service" ];
-    unitConfig.RequiresMountsFor = [ "/mnt/truenas/vm-data/jellyfin" ];
-  };
-  # The module's tmpfiles rules run before the NFS mounts are up at boot, and
-  # the service's WorkingDirectory must exist before preStart runs, so create
-  # the data directories in a dedicated oneshot (same reason plex does).
-  systemd.services.jellyfin-dirs = {
-    description = "Create Jellyfin data directories on NFS storage";
-    unitConfig.RequiresMountsFor = [ "/mnt/truenas/vm-data" ];
-    # The vm-data NFS export root-squashes, but the parent directory is
-    # group-writable by apps, so create the directories as that user.
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      User = "apps";
-      Group = "apps";
-    };
-    script = ''
-      install -d -m 0700 \
-        /mnt/truenas/vm-data/jellyfin/config \
-        /mnt/truenas/vm-data/jellyfin/log \
-        /mnt/truenas/vm-data/jellyfin/cache
-    '';
-  };
 
   services.cloudflared = {
     enable = true;

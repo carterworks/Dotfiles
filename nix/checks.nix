@@ -265,6 +265,7 @@ in
       repair = eltoro.config.systemd.services.hermes-settings-repair.serviceConfig.ExecStart;
       activation = eltoro.config.system.activationScripts.hermes-settings.text;
     };
+    jellyfin-public = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/jellyfin-public.nix;
     prostagma = self.nixosConfigurations.prostagma.config.system.build.toplevel;
     qbittorrent-storage = import ./tests/qbittorrent-storage.nix {
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
