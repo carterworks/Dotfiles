@@ -5,17 +5,17 @@
 
 let
   pname = "nub";
-  version = "0.11.2";
+  version = "0.11.3";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   platformPackages = {
     aarch64-darwin = {
       packageName = "nub-darwin-arm64";
-      hash = "sha256-84xElRzfiqyOM1Nc6aWcErYkirIK6kZ19WkkD5O42NE=";
+      hash = "sha256-yd4BnL1lPdB2oS2/p8/AzMVwZMei5EoNtuLRrYdDdkM=";
     };
     x86_64-linux = {
       packageName = "nub-linux-x64";
-      hash = "sha256-y01UemCeUwzFW002Y6EUHeVyQIE40l6+HdC6oNijB7I=";
+      hash = "sha256-SGWpuPJpcJHotkOQqKEAGIqfRpzdi+i5f6TgiXk8UsM=";
     };
   };
 

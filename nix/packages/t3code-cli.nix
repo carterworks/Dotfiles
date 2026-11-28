@@ -5,7 +5,7 @@
 
 let
   pname = "t3code-cli";
-  version = "0.1.14-nightly.20261127.5345";
+  version = "0.1.14-nightly.20261128.5385";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # The CLI is a self-contained Node SEA build. It still loads a handful of
@@ -16,11 +16,11 @@ let
   platformPackages = {
     aarch64-darwin = {
       asset = "t3-${version}-darwin-arm64.tar.gz";
-      hash = "sha256-erB92cGgyAts+31u9T02NSRMgUr4zIMAcKoKAQNJqC8=";
+      hash = "sha256-44YgqLJKQ5ahH2pYvFVQlIa4nOphP6eonYj+ZBAAdj0=";
     };
     x86_64-linux = {
       asset = "t3-${version}-linux-x64.tar.gz";
-      hash = "sha256-G9d9CJRDYThv+0buCyQl8kHOMGSMHsRSsf6ZajfNOXo=";
+      hash = "sha256-J/aJ2kBMQBW9spWZ9AlZNuTvnP+r+05xU5a6YE0jE8Q=";
     };
   };
 in
