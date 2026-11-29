@@ -29,7 +29,9 @@ limits what that gets an attacker.
 - **Certificates through DNS.** Let's Encrypt checks a domain from several
   continents, which the country rule would refuse, so the certificate comes
   through a DNS record instead (`security.acme`, with the same Cloudflare
-  token as the dynamic DNS). It needs no open port.
+  token as the dynamic DNS). It needs no open port. It is a wildcard for
+  `*.cartermcbri.de`, so Certificate Transparency logs, which scanners watch
+  for new names, show the zone but not `jellyfin`.
 - **A sandbox.** Jellyfin runs as `apps`, as do Plex and copyparty, and
   `apps` can write every media share, the photos and every application's
   data, and read the containers' settings in `/srv` and copyparty's passwords
@@ -71,8 +73,12 @@ limits what that gets an attacker.
   Proxmox host. The sandbox makes getting to root harder but cannot change
   that (TODO.md).
 - The address in DNS is the home address.
-- The certificate is public in Certificate Transparency logs, so scanners
-  find the name within minutes. Expect probing in the access log.
+- `jellyfin` is an easy name to guess, and a scanner that guesses it, or
+  reads it from a DNS lookup someone logged, finds the site. Expect some
+  probing in the access log.
+- The wildcard's key would serve any name in the zone. A compromise of
+  prostagma already gives the Cloudflare token, which can get such a
+  certificate anyway.
 
 ## Settings that are put back on every start
 
@@ -135,7 +141,7 @@ From prostagma:
 
 ```bash
 systemctl status jellyfin caddy fail2ban cloudflare-dyndns.timer jellyfin-countries
-systemctl status acme-order-renew-jellyfin.cartermcbri.de
+systemctl status acme-order-renew-cartermcbri.de
 sudo iptables -S jellyfin-egress
 sudo ipset list -t jellyfin-countries
 sudo fail2ban-client status jellyfin
@@ -151,8 +157,8 @@ From a phone on mobile data, not home Wi-Fi:
 ## When it fails
 
 - **No certificate:** see
-  `journalctl -u acme-order-renew-jellyfin.cartermcbri.de`. It retries on its
-  own; after a fix, `sudo systemctl start acme-order-renew-jellyfin.cartermcbri.de`
+  `journalctl -u acme-order-renew-cartermcbri.de`. It retries on its
+  own; after a fix, `sudo systemctl start acme-order-renew-cartermcbri.de`
   retries at once. Until the first certificate arrives, Caddy serves a
   self-signed stand-in that every client refuses.
 - **Nobody outside the LAN can connect:** `sudo ipset list -t

@@ -5,6 +5,7 @@ let
   fleet = import ../lib/fleet.nix;
   lan = fleet.lan.prostagma;
   domain = "jellyfin.cartermcbri.de";
+  certName = "cartermcbri.de";
   clientAddress = "198.51.100.10";
   adminPassword = "admin-test-password";
   familyPassword = "family-test-password";
@@ -63,9 +64,9 @@ in
 
         # No ACME CA and no Cloudflare here: Caddy serves the module's
         # self-signed stand-in certificate.
-        systemd.services."acme-order-renew-${domain}".enable = lib.mkForce false;
-        systemd.timers."acme-renew-${domain}".enable = lib.mkForce false;
-        security.acme.certs.${domain}.credentialFiles = lib.mkForce { };
+        systemd.services."acme-order-renew-${certName}".enable = lib.mkForce false;
+        systemd.timers."acme-renew-${certName}".enable = lib.mkForce false;
+        security.acme.certs.${certName}.credentialFiles = lib.mkForce { };
         services.cloudflare-dyndns.enable = lib.mkForce false;
         dotfiles.fnox.secrets = lib.mkForce { };
 

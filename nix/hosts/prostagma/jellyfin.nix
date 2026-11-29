@@ -13,6 +13,9 @@ let
   cfg = config.dotfiles.jellyfin;
   jellyfin = config.services.jellyfin;
   domain = "jellyfin.cartermcbri.de";
+  # A wildcard, so that Certificate Transparency logs, which scanners watch for
+  # new names, show only the zone and not Jellyfin's name.
+  certName = "cartermcbri.de";
   port = 8096;
   dataDir = "/mnt/truenas/vm-data/jellyfin";
   accessLog = "${config.services.caddy.logDir}/access-jellyfin.log";
@@ -304,7 +307,8 @@ in
     # would refuse, so the certificate comes through a DNS record instead.
     security.acme = {
       acceptTerms = true;
-      certs.${domain} = {
+      certs.${certName} = {
+        domain = "*.${certName}";
         dnsProvider = "cloudflare";
         credentialFiles.CLOUDFLARE_DNS_API_TOKEN_FILE =
           config.dotfiles.fnox.secrets.CLOUDFLARE_DNS_API_TOKEN.path;
@@ -320,7 +324,7 @@ in
       auto_https disable_redirects
     '';
     services.caddy.virtualHosts.${domain} = {
-      useACMEHost = domain;
+      useACMEHost = certName;
       extraConfig = ''
         bind ${fleet.lan.prostagma}
 
@@ -433,7 +437,7 @@ in
       path = "/run/secrets/cloudflare-dyndns/api_token";
       requiredBy = [
         "cloudflare-dyndns.service"
-        "acme-order-renew-${domain}.service"
+        "acme-order-renew-${certName}.service"
       ];
     };
   };

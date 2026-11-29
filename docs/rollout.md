@@ -213,14 +213,12 @@ Nothing has copied the Immich library off-site yet
 Jellyfin on the internet at `https://jellyfin.cartermcbri.de`, for US
 addresses ([Jellyfin](jellyfin.md)). The admin account is locked down
 ([Accounts](jellyfin.md#accounts)) and the Cloudflare token is in fnox
-(2026-11-28). Merging issues the certificate, and every name on it is public
-in Certificate Transparency logs from then on, so settle the wildcard question
-in `TODO.md` first.
+(2026-11-28).
 
 1. Merge, and let the nightly upgrade or a manual deploy bring prostagma up to
    date. The certificate comes through DNS, so it needs no port open. Then, on
    prostagma, `journalctl -u cloudflare-dyndns` shows the record set,
-   `systemctl status acme-order-renew-jellyfin.cartermcbri.de` shows the
+   `systemctl status acme-order-renew-cartermcbri.de` shows the
    certificate obtained, and `sudo ipset list -t jellyfin-countries` shows
    about 150,000 entries.
 2. In the eero app, forward TCP 443 to prostagma (`192.168.4.29`), port 443.
