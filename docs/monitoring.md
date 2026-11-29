@@ -11,6 +11,38 @@ and eltoro. The Mac gets nothing.
   host by `common.nix`. Everything stays off while `dotfiles.beszel.hubKey` is
   `null`: no agents, and no systems in the hub.
 
+## Alerts: healthchecks.io
+
+Beszel only shows; healthchecks.io alerts, by email and Telegram, through the
+owner's existing project there. Each check alerts when a failure ping arrives
+or when pings stop, so a host that is down counts too.
+
+| Check | Pinged by | Period, grace |
+|---|---|---|
+| `prostagma units`, `eltoro units` | `healthcheck.timer` on the host (`nix/modules/nixos/healthcheck.nix`), every 5 minutes: success when no unit has failed or restarted three times since the last run, otherwise a failure listing those units | 15 min, 15 min |
+| `jellyfin from outside` | `.github/workflows/jellyfin-outside.yml`, every 30 minutes from a GitHub runner: success when `https://jellyfin.cartermcbri.de/health` answers `Healthy`; a failure when it answers anything else or the certificate ends within 14 days; no ping when it does not answer, so an outage alerts once it outlasts the hour of grace | 30 min, 1 h |
+
+A failed unit covers the nightly upgrade, certificate renewals, the dynamic
+DNS and Jellyfin's country list; a service that crashes and restarts over and
+over counts too. scylla has no check: it sleeps.
+The outside check is the only one that sees what the
+servers cannot: the router's forward, the DNS record and the certificate as the
+internet gets them. Its failure ping names the runner's address, since the
+site admits US addresses only.
+
+The ping URLs are secrets in fnox: `HEALTHCHECK_URL_PROSTAGMA` and
+`HEALTHCHECK_URL_ELTORO` (each encrypted to its host), and
+`HEALTHCHECK_URL_OUTSIDE` (admin only), copied to the repository's Actions
+secret of the same name. To replace one, set it in fnox as in
+[Secrets](secrets.md), then for the outside one:
+
+```bash
+sfnox get HEALTHCHECK_URL_OUTSIDE | base64 -d | gh secret set HEALTHCHECK_URL_OUTSIDE --repo carterworks/dotfiles
+```
+
+GitHub turns off scheduled workflows in a repository with no commits for 60
+days; the nightly update keeps this one busy.
+
 Steps marked **Owner** need the owner's tailnet admin access, the admin age key
 or a deploy; nothing in the repository does them.
 

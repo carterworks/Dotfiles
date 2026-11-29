@@ -7,7 +7,12 @@
 }:
 
 {
-  imports = [ (modulesPath + "/virtualisation/proxmox-lxc.nix") ];
+  imports = [
+    (modulesPath + "/virtualisation/proxmox-lxc.nix")
+    ./healthcheck.nix
+  ];
+
+  dotfiles.healthcheck.enable = true;
 
   # the proxmox-lxc module forces networking.hostName to "" by default
   proxmoxLXC.manageHostName = true;
