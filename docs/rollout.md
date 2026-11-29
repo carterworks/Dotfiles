@@ -208,29 +208,6 @@ Nothing has copied the Immich library off-site yet
    `backups/` into Backrest's storage, download both, and check the dump with
    `gzip -t`.
 
-## 12. Jellyfin for family
-
-Jellyfin on the internet at `https://jellyfin.cartermcbri.de`, for US
-addresses ([Jellyfin](jellyfin.md)). The admin account is locked down
-([Accounts](jellyfin.md#accounts)) and the Cloudflare token is in fnox
-(2026-11-28).
-
-1. Merge, and let the nightly upgrade or a manual deploy bring prostagma up to
-   date. The certificate comes through DNS, so it needs no port open. Then, on
-   prostagma, `journalctl -u cloudflare-dyndns` shows the record set,
-   `systemctl status acme-order-renew-cartermcbri.de` shows the
-   certificate obtained, and `sudo ipset list -t jellyfin-countries` shows
-   about 150,000 entries.
-2. In the eero app, forward TCP 443 to prostagma (`192.168.4.29`), port 443.
-   Leave Plex's forward for now.
-3. Make an account for each family member with the settings in
-   [Accounts](jellyfin.md#accounts), and send each one the address, their
-   password and the app for their TV.
-4. Run the [Checks](jellyfin.md#checks), the last ones from a phone on mobile
-   data. In `/var/log/caddy/access-jellyfin.log`, `client_ip` must be the
-   phone's public address, not the router's: if the router rewrote it, every
-   internet client would count as local.
-
 ## Confirm the end state
 
 - From scylla, `./drift` lists scylla, prostagma and eltoro as `in sync` with
