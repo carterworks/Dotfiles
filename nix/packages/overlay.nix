@@ -41,4 +41,5 @@ in
 // prev.lib.optionalAttrs isLinux {
   bambu-studio = localPackage ./bambu-studio.nix;
   ship-of-harkinian = localPackage ./ship-of-harkinian.nix;
+  solidcraft = localPackage ./solidcraft.nix;
 }
