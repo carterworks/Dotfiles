@@ -5,6 +5,7 @@ let
   fleet = import ../lib/fleet.nix;
   lan = fleet.lan.prostagma;
   domain = "jellyfin.cartermcbri.de";
+  certName = "cartermcbri.de";
   clientAddress = "198.51.100.10";
   adminPassword = "admin-test-password";
   familyPassword = "family-test-password";
@@ -23,7 +24,6 @@ in
   nodes = {
     prostagma =
       {
-        config,
         lib,
         pkgs,
         ...
@@ -54,16 +54,19 @@ in
             }
           ];
         };
-        dotfiles.jellyfin.lanInterface = "eth1";
+        dotfiles.jellyfin = {
+          lanInterface = "eth1";
+          countryList = {
+            url = "http://${clientAddress}:8080/countries.csv.gz";
+            minAddresses = 256;
+          };
+        };
 
-        # No ACME CA and no Cloudflare here. The Caddy module writes the global
-        # log block into globalConfig, so the override restates it.
-        services.caddy.globalConfig = lib.mkForce ''
-          local_certs
-          log {
-            ${config.services.caddy.logFormat}
-          }
-        '';
+        # No ACME CA and no Cloudflare here: Caddy serves the module's
+        # self-signed stand-in certificate.
+        systemd.services."acme-order-renew-${certName}".enable = lib.mkForce false;
+        systemd.timers."acme-renew-${certName}".enable = lib.mkForce false;
+        security.acme.certs.${certName}.credentialFiles = lib.mkForce { };
         services.cloudflare-dyndns.enable = lib.mkForce false;
         dotfiles.fnox.secrets = lib.mkForce { };
 
@@ -130,9 +133,11 @@ in
           ];
         };
         networking.firewall.allowedTCPPorts = [ 8080 ];
+        # Also serves the country list, in DB-IP's format.
+        systemd.tmpfiles.rules = [ "d /var/www 0755 root root -" ];
         systemd.services.internet-stand-in = {
           wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = "${lib.getExe pkgs.python3} -m http.server --bind 0.0.0.0 8080 --directory /var/empty";
+          serviceConfig.ExecStart = "${lib.getExe pkgs.python3} -m http.server --bind 0.0.0.0 8080 --directory /var/www";
         };
         environment.systemPackages = [ pkgs.curl ];
       };
@@ -178,11 +183,32 @@ in
         prostagma.wait_until_succeeds("curl -sf http://127.0.0.1:8096/health | grep -q Healthy", timeout=300)
 
 
+    def publish_countries(*rows):
+        """Serve a country list with these (first, last, country) rows."""
+        csv = "".join(f"{first},{last},{country}\n" for first, last, country in rows)
+        encoded = base64.b64encode(csv.encode()).decode()
+        client.succeed(f"echo {encoded} | base64 -d | gzip > /var/www/countries.csv.gz")
+
+
+    def update_countries():
+        return prostagma.execute("systemctl start jellyfin-countries.service")[0] == 0
+
+
     start_all()
     wait_for_jellyfin()
     prostagma.wait_for_unit("caddy.service")
     prostagma.wait_for_unit("fail2ban.service")
     client.wait_for_unit("internet-stand-in.service")
+
+    # The internet stand-in is a US address, and the list also carries ranges
+    # that must be left out: another country's and IPv6.
+    us_list = [
+        ("198.51.100.0", "198.51.100.255", "US"),
+        ("203.0.113.0", "203.0.113.255", "DE"),
+        ("2001:db8::", "2001:db8::ffff", "US"),
+    ]
+    publish_countries(*us_list)
+    assert update_countries()
 
     with subtest("first-run setup"):
         prostagma.wait_until_succeeds(f"curl -sf -H 'Authorization: {auth}' http://127.0.0.1:8096/Startup/Configuration")
@@ -262,7 +288,7 @@ in
         assert status < 300, status
 
     with subtest("only Jellyfin's HTTPS site is reachable from the internet"):
-        crt = prostagma.succeed("cat $(find /var/lib/caddy -name root.crt -path '*local*' | head -n 1)")
+        crt = prostagma.succeed("cat /var/lib/acme/.minica/cert.pem")
         client.succeed(f"cat > /tmp/root.crt <<'EOF'\n{crt}\nEOF")
         client.wait_until_succeeds(f"curl -sf {through_caddy} {public}/System/Info/Public")
         for path in ["/metrics", "/Metrics"]:
@@ -302,6 +328,50 @@ in
         prostagma.fail("journalctl -o cat | grep -q LEAKCHECK")
         prostagma.succeed("systemctl start jellyfin.service")
         wait_for_jellyfin()
+
+    with subtest("only US addresses reach the site"):
+        reachable = f"curl -sf -m 5 -o /dev/null {through_caddy} {public}/System/Info/Public"
+        listed = "ipset list jellyfin-countries"
+        prostagma.fail(f"{listed} | grep -q 203.0.113")
+        client.succeed(reachable)
+
+        publish_countries(("198.51.100.0", "198.51.100.255", "DE"), ("192.0.2.0", "192.0.2.255", "US"))
+        assert update_countries()
+        client.fail(reachable)
+
+        # A list too small to be real, or none at all, leaves the last good one
+        # in place.
+        publish_countries(*us_list)
+        assert update_countries()
+        client.succeed(reachable)
+        publish_countries(("192.0.2.0", "192.0.2.15", "US"))
+        assert update_countries()
+        prostagma.succeed("journalctl -u jellyfin-countries | grep -q 'only 16 US addresses'")
+        client.succeed(reachable)
+        client.succeed("rm /var/www/countries.csv.gz")
+        assert update_countries()
+        client.succeed(reachable)
+
+        # At boot the set starts empty and is filled from the copy on disk,
+        # without waiting for the download.
+        prostagma.succeed("ipset flush jellyfin-countries")
+        client.fail(reachable)
+        assert update_countries()
+        client.succeed(reachable)
+
+        # Two months without a good list, or no list at all, fails the unit.
+        cached = "/var/lib/jellyfin-countries/us.list"
+        prostagma.succeed(f"touch -d '61 days ago' {cached}")
+        assert not update_countries()
+        client.succeed(reachable)
+        prostagma.succeed(f"rm {cached}")
+        prostagma.succeed("ipset flush jellyfin-countries")
+        assert not update_countries()
+        client.fail(reachable)
+
+        publish_countries(*us_list)
+        assert update_countries()
+        client.succeed(reachable)
 
     with subtest("repeated failed logins ban the address, without locking the account"):
         # Spellings Jellyfin routes to the same login but that differ in the log.
