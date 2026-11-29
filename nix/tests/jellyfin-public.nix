@@ -287,6 +287,18 @@ in
         status, _ = api(prostagma, "POST", f"/Users/{family['Id']}/Policy", policy, token=token)
         assert status < 300, status
 
+    with subtest("everyone hears English audio, whichever track a file marks as default"):
+        configuration = family["Configuration"] | {"AudioLanguagePreference": "rus", "PlayDefaultAudioTrack": True}
+        status, _ = api(prostagma, "POST", f"/Users/{family['Id']}/Configuration", configuration, token=token)
+        assert status < 300, status
+        prostagma.succeed("systemctl restart jellyfin.service")
+        wait_for_jellyfin()
+        for user_id in [admin_id, family["Id"]]:
+            _, user = api(prostagma, "GET", f"/Users/{user_id}", token=token)
+            configuration = user["Configuration"]
+            assert configuration.get("AudioLanguagePreference") == "eng", configuration
+            assert configuration["PlayDefaultAudioTrack"] is False, configuration
+
     with subtest("only Jellyfin's HTTPS site is reachable from the internet"):
         crt = prostagma.succeed("cat /var/lib/acme/.minica/cert.pem")
         client.succeed(f"cat > /tmp/root.crt <<'EOF'\n{crt}\nEOF")
