@@ -36,6 +36,7 @@ in
     protonplus
     sgdboop
     ship-of-harkinian
+    solidcraft
     # Vulkan is the Linux counterpart of the Mac's Metal build.
     stable-diffusion-cpp-vulkan
     systemd-lsp

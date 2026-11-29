@@ -234,6 +234,7 @@ in
     inherit (self.packages.x86_64-linux)
       bambu-studio
       nub
+      solidcraft
       ;
     beszel =
       let
