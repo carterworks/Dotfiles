@@ -1,0 +1,54 @@
+name: Jellyfin from outside
+
+# Loads Jellyfin the way family do, from the internet, and pings its
+# healthchecks.io check: success, a failure when the site answers wrongly or
+# its certificate ends within 14 days, and nothing when it does not answer or
+# this stops running, which the check alerts on after its grace
+# (docs/monitoring.md). The site admits US addresses
+# only, which GitHub's runners are.
+on:
+  # Off the hour, when GitHub delays schedules the most.
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: jellyfin-outside
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load the site and ping the check
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECK_URL_OUTSIDE }}
+          SITE: jellyfin.cartermcbri.de
+        run: |
+          set -uo pipefail
+          runner="Runner address: $(curl -fsS -m 10 https://api.ipify.org || echo unknown)"
+          # No answer sends no ping, so a blip at home or on the runner alerts
+          # only if it outlasts the check's grace.
+          if ! health=$(curl -fsS -m 20 --retry 3 --retry-all-errors "https://$SITE/health" 2>&1); then
+            echo "::error::https://$SITE/health did not answer: $health ($runner)"
+            exit 1
+          fi
+          problem=""
+          if [[ $health != Healthy ]]; then
+            problem="https://$SITE/health answered: $health"
+          elif ! echo | timeout 30 openssl s_client -connect "$SITE:443" -servername "$SITE" 2>/dev/null |
+            openssl x509 -noout -checkend $((14 * 86400)) >/dev/null; then
+            problem="The certificate for $SITE ends within 14 days"
+          fi
+          if [[ -z $problem ]]; then
+            curl -fsS -m 10 --retry 5 -o /dev/null --data-binary "$runner" "$PING_URL"
+          else
+            echo "::error::$problem"
+            printf '%s\n%s\n' "$problem" "$runner" |
+              curl -fsS -m 10 --retry 5 -o /dev/null --data-binary @- "$PING_URL/fail"
+            exit 1
+          fi
