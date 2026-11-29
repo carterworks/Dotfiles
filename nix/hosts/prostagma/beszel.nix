@@ -20,8 +20,8 @@ let
   systemsEnabled = config.dotfiles.beszel.hubKey != null;
 
   # Caddy's logs record request headers and redact only Cookie and
-  # Authorization, while each agent sends its token in X-Token: on every
-  # connection to the access log, and on every upstream error to the journal.
+  # Authorization, while each agent sends its token in X-Token on every
+  # connection to the access log.
   withoutToken = ''
     format filter {
       wrap json
@@ -56,6 +56,8 @@ let
   '';
 in
 {
+  imports = [ ./caddy-logs.nix ];
+
   services.beszel.hub = {
     enable = true;
     # PodMaker's container already holds Beszel's default 8090.
@@ -84,12 +86,9 @@ in
 
   systemd.tmpfiles.rules = [ "d ${dataDir} 0750 beszel-hub beszel-hub -" ];
 
-  # Both replace the module's defaults, which they restate.
+  # Replaces the module's default, which it restates; caddy-logs.nix covers
+  # the journal.
   services.caddy = {
-    logFormat = ''
-      level ERROR
-      ${withoutToken}
-    '';
     virtualHosts."http://beszel.${tailnetDomain}".logFormat = ''
       output file ${config.services.caddy.logDir}/access-http:__beszel.${tailnetDomain}.log
       ${withoutToken}
