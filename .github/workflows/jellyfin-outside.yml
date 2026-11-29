@@ -4,12 +4,12 @@ name: Jellyfin from outside
 # healthchecks.io check: success, a failure when the site answers wrongly or
 # its certificate ends within 14 days, and nothing when it does not answer or
 # this stops running, which the check alerts on after its grace
-# (docs/monitoring.md). The site admits US addresses
-# only, which GitHub's runners are.
+# (docs/monitoring.md). The site admits US addresses only, which GitHub's
+# runners are.
+#
+# eltoro starts it at 7 and 37 past each hour (jellyfin-outside.timer): GitHub
+# runs this repository's schedules 7 to 12 hours late.
 on:
-  # Off the hour, when GitHub delays schedules the most.
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions: {}

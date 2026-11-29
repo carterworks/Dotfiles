@@ -108,8 +108,12 @@ in
   imports = [
     ../../modules/nixos/common.nix
     ../../modules/nixos/server.nix
+    ../../modules/nixos/jellyfin-outside.nix
     ./egress.nix
   ];
+
+  # From eltoro, not prostagma, so the check does not lean on the host it checks.
+  dotfiles.jellyfinOutside.enable = true;
 
   nixpkgs.hostPlatform = "x86_64-linux";
 
