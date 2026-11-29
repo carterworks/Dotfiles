@@ -68,6 +68,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 ## Awaiting a decision
 
 - [ ] Delete the Jellyfin core dump `river-rapid/vm-data/jellyfin/core.1535584` on TrueNAS? It is 1.5 GB, from a crash on 2026-11-24, and nothing reads it.
+- [ ] Jellyfin: a wildcard certificate for `*.cartermcbri.de`, perhaps with a less guessable name than `jellyfin`, so the name stays out of Certificate Transparency logs and fewer bots find it? Decide before the US-only pull request merges: that issues the first certificate.
 - [ ] Delete `river-rapid/vm-data/immich/pgData` on TrueNAS? It is 363 MB of Postgres data from an older Immich install (2025-12-19), which nothing mounts.
 - [ ] Rewrite the remaining tailnet addresses out of history? PR #7 removed them from the tree, but older commits still hold several, among them the TrueNAS mount's in `nix/hosts/scylla/default.nix` and `nix/machines/scylla.nix`; the KDE rewrite leaves them ([docs/history-rewrite.md](docs/history-rewrite.md)).
 - [ ] Keep or delete Handy's history and recordings (`~/.local/share/com.pais.handy` on scylla, `~/Library/Application Support/com.pais.handy` on the Mac)? Nothing removes them.

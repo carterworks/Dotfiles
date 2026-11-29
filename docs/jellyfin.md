@@ -6,7 +6,7 @@ ways in, and both end at `127.0.0.1:8096`:
 | From | Address | Path |
 | --- | --- | --- |
 | The tailnet | `https://jellyfin.<tailnet>.ts.net` | Tailscale Serve (`svc:jellyfin`) |
-| The internet, for family | `https://jellyfin.cartermcbri.de` | The router forwards TCP 443 to prostagma's LAN address, where Caddy terminates TLS |
+| The internet, for family, from the US | `https://jellyfin.cartermcbri.de` | The router forwards TCP 443 to prostagma's LAN address, where Caddy terminates TLS |
 
 Port 8096 itself stays closed at the firewall, except to the Docker network,
 from which Bazarr asks for rescans.
@@ -20,6 +20,16 @@ limits what that gets an attacker.
 - **Only Jellyfin answers on the internet.** The router forwards only 443.
   Caddy's only site on the LAN address is `jellyfin.cartermcbri.de`, and it
   hides `/metrics`. Every other site is bound to loopback for Serve.
+- **US addresses only.** The firewall accepts 443 from the LAN and from US
+  addresses, as [DB-IP](https://db-ip.com)'s free country list places them
+  (CC BY 4.0). `jellyfin-countries` loads the list at boot and refreshes it
+  daily. It refuses a list with fewer than a billion US addresses and keeps the
+  last good one, also on disk for the next boot. Most scanners rent servers in
+  US data centres, so they still get through, and family abroad do not.
+- **Certificates through DNS.** Let's Encrypt checks a domain from several
+  continents, which the country rule would refuse, so the certificate comes
+  through a DNS record instead (`security.acme`, with the same Cloudflare
+  token as the dynamic DNS). It needs no open port.
 - **A sandbox.** Jellyfin runs as `apps`, as do Plex and copyparty, and
   `apps` can write every media share, the photos and every application's
   data, and read the containers' settings in `/srv` and copyparty's passwords
@@ -51,7 +61,7 @@ limits what that gets an attacker.
   address every 5 minutes, and the record is DNS only. Cloudflare's free plan
   forbids proxying video, which is also why Jellyfin does not go through the
   tunnel that serves `files.cartermcbri.de`. The token
-  (`CLOUDFLARE_DNS_API_TOKEN` in fnox) can edit only this zone's DNS. A
+  (`CLOUDFLARE_DNS_API_TOKEN` in fnox) can read and edit only this zone's DNS. A
   Cloudflare token cannot be limited to one record, though, so if prostagma
   were compromised, every record in the zone could be repointed.
 
@@ -124,8 +134,10 @@ port.
 From prostagma:
 
 ```bash
-systemctl status jellyfin caddy fail2ban cloudflare-dyndns.timer
+systemctl status jellyfin caddy fail2ban cloudflare-dyndns.timer jellyfin-countries
+systemctl status acme-order-renew-jellyfin.cartermcbri.de
 sudo iptables -S jellyfin-egress
+sudo ipset list -t jellyfin-countries
 sudo fail2ban-client status jellyfin
 sudo journalctl -u caddy | grep -i 'jellyfin.cartermcbri.de' | tail
 ```
@@ -138,10 +150,17 @@ From a phone on mobile data, not home Wi-Fi:
 
 ## When it fails
 
-- **No certificate:** Let's Encrypt must reach prostagma on 443 through the
-  router, and the A record must already point home. Caddy retries on its own,
-  more slowly over time; after fixing either, run
-  `sudo systemctl reload caddy` to retry at once.
+- **No certificate:** see
+  `journalctl -u acme-order-renew-jellyfin.cartermcbri.de`. It retries on its
+  own; after a fix, `sudo systemctl start acme-order-renew-jellyfin.cartermcbri.de`
+  retries at once. Until the first certificate arrives, Caddy serves a
+  self-signed stand-in that every client refuses.
+- **Nobody outside the LAN can connect:** `sudo ipset list -t
+  jellyfin-countries` should show about 150,000 entries. If it shows none, see
+  `journalctl -u jellyfin-countries`, then `sudo systemctl start
+  jellyfin-countries`. A failed refresh keeps the last good list, and the unit
+  fails only when it has no list or the list is over 60 days old.
+- **Family abroad cannot connect:** by design. They can use the tailnet.
 - **Wrong or missing A record:** see `journalctl -u cloudflare-dyndns`. A
   `403` means the token is wrong or lacks DNS edit rights on the zone.
 - **Someone is banned:** `sudo fail2ban-client set jellyfin unbanip <address>`.

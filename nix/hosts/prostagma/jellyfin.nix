@@ -28,11 +28,13 @@ let
     "tvshows"
   ];
 
+  lanSubnet = "192.168.4.0/22";
+
   # Clients Jellyfin treats as at home: the LAN and the tailnet. Admins are
   # allowed in from these only, so they must never include an address the
   # internet can arrive from.
   localSubnets = [
-    "192.168.4.0/22"
+    lanSubnet
     "100.64.0.0/10"
     "fd7a:115c:a1e0::/48"
   ];
@@ -104,14 +106,99 @@ let
     # The LAN's IPv6 prefix is the router's to choose, so none is allowed.
     "$ip6tables" -A jellyfin-egress "''${match[@]}" -j REJECT
   '';
+
+  # The router forwards 443 from US addresses only, as DB-IP's free country
+  # list places them (CC BY 4.0, https://db-ip.com). Servers rented in US data
+  # centres still get through, and family abroad do not. The set's type is
+  # fixed once it exists, so a change to it needs a new set name as well.
+  countrySet = "jellyfin-countries";
+  countrySetType = "hash:net family inet maxelem 1048576";
+  ipset = lib.getExe pkgs.ipset;
+  updateCountries = pkgs.writeShellScript "jellyfin-countries" ''
+    set -euo pipefail
+    list=$STATE_DIRECTORY/us.list
+    download=$(mktemp)
+    trap 'rm -f "$download" "$download.list"' EXIT
+
+    load() {
+      {
+        echo "create ${countrySet} ${countrySetType}"
+        echo "create ${countrySet}-new ${countrySetType}"
+        echo "flush ${countrySet}-new"
+        sed 's/^/add ${countrySet}-new /' "$list"
+        echo "swap ${countrySet}-new ${countrySet}"
+        echo "destroy ${countrySet}-new"
+      } | ${ipset} restore -exist
+      echo "Loaded $(wc -l < "$list") US ranges."
+    }
+
+    # At boot the set is empty, so the copy on disk goes in before the
+    # download, which can take minutes.
+    if [[ -s $list ]]; then
+      load
+    fi
+
+    # A month's list appears on the first, so last month's stands in until then.
+    fetched=0
+    for month in "$(date -u +%Y-%m)" "$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)"; do
+      url=$(printf ${lib.escapeShellArg cfg.countryList.url} "$month")
+      if ${lib.getExe pkgs.curl} -fsS --connect-timeout 15 --retry 3 -m 300 -o "$download" "$url"; then
+        fetched=1
+        break
+      fi
+    done
+
+    # A truncated or broken list would shut everyone out, so one with fewer
+    # addresses than the US has is refused and the last good one kept.
+    if (( fetched )) && ${pkgs.gzip}/bin/gzip -dc "$download" |
+      ${lib.getExe pkgs.gawk} -F, '$3 == "US" && $1 !~ /:/ { print $1 "-" $2 }' > "$download.list"; then
+      addresses=$(${lib.getExe pkgs.gawk} -F '[-.]' \
+        '{ n += ($5 - $1) * 16777216 + ($6 - $2) * 65536 + ($7 - $3) * 256 + ($8 - $4) + 1 } END { printf "%.0f", n }' \
+        "$download.list")
+      if (( addresses >= ${toString cfg.countryList.minAddresses} )); then
+        mv "$download.list" "$list"
+        load
+      else
+        echo "The list has only $addresses US addresses; keeping the previous one." >&2
+      fi
+    else
+      echo "Could not fetch the country list; keeping the previous one." >&2
+    fi
+
+    # A refresh that fails now and then is harmless; the unit fails only when
+    # nothing is loaded or the list has gone two months without one.
+    if [[ ! -s $list ]]; then
+      echo "No country list, so only the LAN reaches Jellyfin." >&2
+      exit 1
+    fi
+    if [[ -n $(find "$list" -mtime +60) ]]; then
+      echo "The country list is over 60 days old." >&2
+      exit 1
+    fi
+  '';
 in
 {
   imports = [ ./caddy-logs.nix ];
 
-  options.dotfiles.jellyfin.lanInterface = lib.mkOption {
-    type = lib.types.str;
-    default = "eth0";
-    description = "Interface with the LAN address, where the router's forward of 443 arrives.";
+  options.dotfiles.jellyfin = {
+    lanInterface = lib.mkOption {
+      type = lib.types.str;
+      default = "eth0";
+      description = "Interface with the LAN address, where the router's forward of 443 arrives.";
+    };
+    countryList = {
+      url = lib.mkOption {
+        type = lib.types.str;
+        default = "https://download.db-ip.com/free/dbip-country-lite-%s.csv.gz";
+        description = "Gzipped country list in DB-IP's CSV format; `%s` becomes the year and month.";
+      };
+      minAddresses = lib.mkOption {
+        type = lib.types.ints.positive;
+        # The US has about 1.46 billion.
+        default = 1000000000;
+        description = "Fewest US IPv4 addresses a list may have before it is refused.";
+      };
+    };
   };
 
   config = {
@@ -213,19 +300,27 @@ in
       '';
     };
 
-    # The router forwards only 443, so certificates come through the TLS-ALPN
-    # challenge on that port, and nothing listens for plain HTTP.
+    # Let's Encrypt checks from several continents, which the US-only firewall
+    # would refuse, so the certificate comes through a DNS record instead.
+    security.acme = {
+      acceptTerms = true;
+      certs.${domain} = {
+        dnsProvider = "cloudflare";
+        credentialFiles.CLOUDFLARE_DNS_API_TOKEN_FILE =
+          config.dotfiles.fnox.secrets.CLOUDFLARE_DNS_API_TOKEN.path;
+      };
+    };
+
     services.caddy.enable = true;
     # The LAN address comes from DHCP, and Caddy exits for good, every site
     # with it, if it starts before the address is there.
     boot.kernel.sysctl."net.ipv4.ip_nonlocal_bind" = 1;
+    # Nothing listens for plain HTTP.
     services.caddy.globalConfig = ''
       auto_https disable_redirects
-      cert_issuer acme {
-        disable_http_challenge
-      }
     '';
     services.caddy.virtualHosts.${domain} = {
+      useACMEHost = domain;
       extraConfig = ''
         bind ${fleet.lan.prostagma}
 
@@ -263,7 +358,42 @@ in
         }
       '';
     };
-    networking.firewall.interfaces.${cfg.lanInterface}.allowedTCPPorts = [ 443 ];
+    # The set starts empty at boot, so the site is closed to the internet until
+    # jellyfin-countries fills it, from the copy on disk if the download fails.
+    # A failed command here would leave the whole firewall off, so a set that
+    # cannot be made leaves 443 to the LAN alone instead.
+    networking.firewall.extraPackages = [ pkgs.ipset ];
+    networking.firewall.extraCommands = ''
+      iptables -A nixos-fw -i ${cfg.lanInterface} -p tcp --dport 443 -s ${lanSubnet} -j nixos-fw-accept
+      if ipset create -exist ${countrySet} ${countrySetType}; then
+        iptables -A nixos-fw -i ${cfg.lanInterface} -p tcp --dport 443 -m set --match-set ${countrySet} src -j nixos-fw-accept ||
+          echo "jellyfin: cannot match ${countrySet}; 443 is open to the LAN only" >&2
+      else
+        echo "jellyfin: cannot create ${countrySet}; 443 is open to the LAN only" >&2
+      fi
+    '';
+    systemd.services.jellyfin-countries = {
+      description = "Load the US address ranges allowed to reach Jellyfin";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [
+        "network-online.target"
+        "firewall.service"
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = updateCountries;
+        StateDirectory = "jellyfin-countries";
+      };
+    };
+    systemd.timers.jellyfin-countries = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "daily";
+        RandomizedDelaySec = "1h";
+        Persistent = true;
+      };
+    };
     # fail2ban refuses to start at all while a jail's log file is missing.
     systemd.tmpfiles.rules = [ "f ${accessLog} 0640 caddy caddy -" ];
 
@@ -301,7 +431,10 @@ in
     };
     dotfiles.fnox.secrets.CLOUDFLARE_DNS_API_TOKEN = {
       path = "/run/secrets/cloudflare-dyndns/api_token";
-      requiredBy = [ "cloudflare-dyndns.service" ];
+      requiredBy = [
+        "cloudflare-dyndns.service"
+        "acme-order-renew-${domain}.service"
+      ];
     };
   };
 }
