@@ -267,6 +267,7 @@ in
     };
     jellyfin-public = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/jellyfin-public.nix;
     healthcheck = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/healthcheck.nix;
+    jellyfin-outside = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/jellyfin-outside.nix;
     prostagma = self.nixosConfigurations.prostagma.config.system.build.toplevel;
     qbittorrent-storage = import ./tests/qbittorrent-storage.nix {
       pkgs = nixpkgs.legacyPackages.x86_64-linux;

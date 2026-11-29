@@ -20,7 +20,7 @@ or when pings stop, so a host that is down counts too.
 | Check | Pinged by | Period, grace |
 |---|---|---|
 | `prostagma units`, `eltoro units` | `healthcheck.timer` on the host (`nix/modules/nixos/healthcheck.nix`), every 5 minutes: success when no unit has failed or restarted three times since the last run, otherwise a failure listing those units | 15 min, 15 min |
-| `jellyfin from outside` | `.github/workflows/jellyfin-outside.yml`, every 30 minutes from a GitHub runner: success when `https://jellyfin.cartermcbri.de/health` answers `Healthy`; a failure when it answers anything else or the certificate ends within 14 days; no ping when it does not answer, so an outage alerts once it outlasts the hour of grace | 30 min, 1 h |
+| `jellyfin from outside` | `.github/workflows/jellyfin-outside.yml`, from a GitHub runner at 7 and 37 past each hour, started by `jellyfin-outside.timer` on eltoro: success when `https://jellyfin.cartermcbri.de/health` answers `Healthy`; a failure when it answers anything else or the certificate ends within 14 days; no ping when it does not answer, so an outage alerts once it outlasts the hour of grace | 30 min, 1 h |
 
 A failed unit covers the nightly upgrade, certificate renewals, the dynamic
 DNS and Jellyfin's country list; a service that crashes and restarts over and
@@ -40,8 +40,25 @@ secret of the same name. To replace one, set it in fnox as in
 sfnox get HEALTHCHECK_URL_OUTSIDE | base64 -d | gh secret set HEALTHCHECK_URL_OUTSIDE --repo carterworks/dotfiles
 ```
 
-GitHub turns off scheduled workflows in a repository with no commits for 60
-days; the nightly update keeps this one busy.
+eltoro starts the workflow because GitHub runs this repository's scheduled
+workflows 7 to 12 hours late (Nightly, November 2026), while a started one
+runs within seconds. Its token, `GITHUB_DISPATCH_TOKEN` in fnox (encrypted to
+eltoro), is a fine-grained token that can only read and write Actions on this
+repository, and it expires on 2027-11-28. A refused token fails
+`jellyfin-outside.service`, which the `eltoro units` check reports by name; an
+outage at GitHub or at home does not, and the outside check alerts on it after
+its grace. While eltoro is down, nothing starts the workflow, so the outside
+check alerts too, alongside `eltoro units`.
+
+To replace the token, make one with the same access at
+<https://github.com/settings/personal-access-tokens/new>, then paste it, unseen,
+in the shell from "Before any command" in [Secrets](secrets.md), and deploy
+eltoro:
+
+```bash
+(IFS= read -rs v; printf %s "$v") | base64 -w0 | sfnox set GITHUB_DISPATCH_TOKEN -p eltoro >/dev/null
+sfnox get GITHUB_DISPATCH_TOKEN | base64 -d | wc -c   # 93
+```
 
 Steps marked **Owner** need the owner's tailnet admin access, the admin age key
 or a deploy; nothing in the repository does them.
