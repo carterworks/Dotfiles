@@ -91,6 +91,12 @@ dashboard lasts only until the next restart:
   artwork, subtitles, lyrics or trickplay images). The folders are read-only to
   Jellyfin, which keeps these in its own directory instead, and still reads
   the `.nfo` files already there.
+- **Every user:** English audio is preferred, and **Play default audio track
+  regardless of language** is off. Jellyfin has no server-wide setting for
+  either, and otherwise plays whichever track a file flags as default, which
+  in some files is Russian. A new account gets these at the next restart, and
+  a user's own change in Settings → Playback lasts until then. Infuse chooses
+  tracks with its own settings.
 
 **A new library** needs its folder added to `libraryDirs` in `jellyfin.nix`
 first. Until then Jellyfin cannot see the folder.

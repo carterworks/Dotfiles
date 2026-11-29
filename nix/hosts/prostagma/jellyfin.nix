@@ -80,6 +80,17 @@ let
       done
       "$xml" ed -L "''${args[@]}" "$options"
     done
+
+    # Audio preferences exist only per user, and by default Jellyfin plays the
+    # track a file flags as default whatever its language, which in much of
+    # the library is Russian. This runs before Jellyfin migrates its schema,
+    # so a release that moves these columns must not keep Jellyfin down.
+    db=${jellyfin.dataDir}/data/jellyfin.db
+    if [[ -e $db ]]; then
+      ${lib.getExe pkgs.sqlite} -cmd '.timeout 5000' "$db" \
+        "UPDATE Users SET AudioLanguagePreference = 'eng', PlayDefaultAudioTrack = 0;" ||
+        echo "jellyfin: could not set the users' audio preferences" >&2
+    fi
   '';
 
   # Jellyfin and the FFmpeg it runs may open connections to the internet over
