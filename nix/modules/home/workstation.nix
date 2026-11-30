@@ -43,6 +43,7 @@ in
     ./agent-daemons.nix
     ./agent-skills.nix
     ./desktop-theme
+    ./rbw.nix
     ./shell.nix
   ];
 

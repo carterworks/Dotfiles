@@ -104,6 +104,10 @@ let
             python3 -I ${source}/agents/animations-dev/test_sync.py
             touch "$out"
           '';
+      rbw = pkgs.runCommandLocal "rbw-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 -I ${source}/rbw/test_rbw.py
+        touch "$out"
+      '';
       copilot-mcp = pkgs.runCommandLocal "copilot-mcp-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 ${source}/copilot/test-merge-mcp.py
         touch "$out"
