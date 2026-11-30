@@ -5,18 +5,18 @@
 
 let
   pname = "ardia";
-  version = "0.2.49-nightly.1";
+  version = "0.2.50-nightly.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # Only nightlies ship a Linux build, so both platforms follow them.
   platformPackages = {
     aarch64-darwin = {
       asset = "Ardia-${version}.zip";
-      hash = "sha256-n2+n7E2v2QlRHxyNTJTQNeW49fJ7GYQMZ6enyCIBa+U=";
+      hash = "sha256-R1VM+tnuYXN9EpZdi+o7qbnXv4Ho9JJ8gQ+scQtSaQw=";
     };
     x86_64-linux = {
       asset = "Ardia-${version}-linux-x64.AppImage";
-      hash = "sha256-ugpQkvdzVKxcIlYiOu4SsAselioHL6cVeIoJMHfoTsI=";
+      hash = "sha256-Cp4qUxmBXxJGY6sA2MwjE7B1i4H4YWpr5DjFsIbKURs=";
     };
   };
 
