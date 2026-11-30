@@ -20,6 +20,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `nix/hosts/carters-macbook-pro/default.nix`: remove the `chmod -R u+w` `postActivation` hook for `Ardia.app/Contents/Resources/Plugins` once upstream Ardia's `PluginPrograms.payloadDigest` stops depending on the owner write bit (`0o200`).
 
 - [ ] `nix/modules/home/agent-skills.nix`: remove `home.activation.agentSkillsMigration` once scylla and the Mac have each run `./install` with the module, which removes the old skill-sync script's links from `~/.claude/skills`.
+- [ ] `flake.lock`: `./install` warns that Home Manager 26.11 and nixpkgs 27.05 mismatch, because Home Manager master has not yet moved to 27.05 after the 26.11 branch-off. Once its `release.json` says 27.05, run `nix flake update home-manager` and remove this item.
 
 ## Follow-up work
 
