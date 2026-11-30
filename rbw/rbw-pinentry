@@ -4,14 +4,31 @@
 #   rbw-unlock-file:DIR  the password in DIR/password, once (rbw-unlock-file)
 #   batch                cancel, so a locked vault fails instead of waiting on
 #                        a dialog nobody sees (agents)
-#   anything else        the real pinentry
+#   anything else        the real pinentry: in the terminal rbw was run from
+#                        (rbw passes --ttyname), else a dialog
 set -euo pipefail
+
+real_pinentry() {
+  local arg
+  for arg in "$@"; do
+    if [[ "$arg" == --ttyname ]]; then
+      # rbw-agent keeps the environment of whichever command started it, which
+      # may lack TERMINFO_DIRS; without the profile's entries, a terminal such
+      # as Ghostty is unknown and the prompt fails.
+      if [[ -n "${RBW_PINENTRY_TERMINFO:-}" ]]; then
+        export TERMINFO_DIRS="${TERMINFO_DIRS:+$TERMINFO_DIRS:}$RBW_PINENTRY_TERMINFO"
+      fi
+      exec "${RBW_PINENTRY_TERMINAL:?}" "$@"
+    fi
+  done
+  exec "${RBW_PINENTRY_GRAPHICAL:?}" "$@"
+}
 
 handoff=
 case "${PINENTRY_USER_DATA:-}" in
   rbw-unlock-file:/*) handoff="${PINENTRY_USER_DATA#rbw-unlock-file:}" ;;
   batch) ;;
-  *) exec "${RBW_PINENTRY_FALLBACK:?}" "$@" ;;
+  *) real_pinentry "$@" ;;
 esac
 
 pin=

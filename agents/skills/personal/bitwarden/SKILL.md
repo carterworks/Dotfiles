@@ -7,7 +7,7 @@ description: Fetch a login (username, password, TOTP code) from Carter's Bitward
 
 `rbw` reads Carter's Bitwarden vault through a background agent that holds the unlocked keys in memory and locks itself after two idle hours. Setup and the security model: `~/.config/dotfiles/docs/bitwarden.md`.
 
-Start every shell command that runs `rbw` with `export PINENTRY_USER_DATA=batch;`. Any `rbw` command that finds the vault locked prompts for the master password, and on Scylla that prompt is a desktop dialog that blocks your command until someone answers it; `batch` makes the prompt fail at once instead ("pinentry cancelled"), which means: go to step 1.
+Start every shell command that runs `rbw` with `export PINENTRY_USER_DATA=batch;`. Any `rbw` command that finds the vault locked prompts for the master password, and that prompt (a desktop dialog, or a terminal prompt if your shell has a terminal) blocks your command until someone answers it; `batch` makes the prompt fail at once instead ("pinentry cancelled"), which means: go to step 1.
 
 ## 1. Make sure the vault is unlocked
 
