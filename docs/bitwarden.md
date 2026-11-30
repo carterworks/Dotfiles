@@ -26,9 +26,8 @@ attachments. None of that is needed to look up logins; run
 ## Set up a workstation
 
 Do this once on scylla and once on the Mac, after an `./install` that includes
-`rbw.nix`. Every prompt below is a pinentry dialog (Qt on scylla, falling back
-to the terminal without a display; pinentry-mac on the Mac), so nothing you
-type reaches shell history.
+`rbw.nix`. Every prompt below is a pinentry prompt in the terminal you run
+`rbw` from, so nothing you type reaches shell history.
 
 1. In the Bitwarden web vault, open **Settings → Security → Keys → View API
    key**, and keep the page open. bitwarden.com refuses a login from a device
@@ -62,8 +61,12 @@ type reaches shell history.
   such as a two-step code, fails at once with a message instead of a dialog.
 - **Agents reading the vault** run `rbw` with `PINENTRY_USER_DATA=batch`, which
   makes `rbw-pinentry` cancel any prompt, so a vault that locked mid-task fails
-  the command instead of leaving a dialog open on scylla's desktop. Any other
-  value, or none, runs the real pinentry.
+  the command instead of leaving a dialog open on scylla's desktop.
+- **Anything else** gets the real pinentry: pinentry-curses in the terminal
+  `rbw` was run from, or, when its input is not a terminal (a launcher, a
+  piped script), a dialog (pinentry-qt on scylla, pinentry-mac on the Mac) on
+  the machine's own screen. An interactive SSH session gets the terminal
+  prompt; `ssh host rbw …` without `-t` has neither and fails.
 - **Lock now:** `rbw lock`. A reboot, or `rbw stop-agent`, also ends the agent.
 
 The unlocked agent outlives the shell that unlocked it: once anyone unlocks it,

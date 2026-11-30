@@ -45,14 +45,15 @@ class Base(unittest.TestCase):
         self.runtime = self.root / "run"
         self.runtime.mkdir(mode=0o700)
         self.fallback_log = self.root / "fallback.log"
-        fallback = self.root / "fallback-pinentry"
-        fallback.write_text(f'#!/bin/sh\necho "$@" > {self.fallback_log}\necho "OK fallback"\n')
-        fallback.chmod(0o755)
         self.env = {
             "PATH": os.environ["PATH"],
             "XDG_RUNTIME_DIR": str(self.runtime),
-            "RBW_PINENTRY_FALLBACK": str(fallback),
         }
+        for kind in ("terminal", "graphical"):
+            stub = self.root / f"{kind}-pinentry"
+            stub.write_text(f'#!/bin/sh\necho "{kind} $@" > {self.fallback_log}\necho "OK {kind}"\n')
+            stub.chmod(0o755)
+            self.env[f"RBW_PINENTRY_{kind.upper()}"] = str(stub)
 
 
 class Pinentry(Base):
@@ -113,9 +114,29 @@ class Pinentry(Base):
         self.offer("theirs")
         result = self.pinentry(args=("--timeout", "0", "--ttyname", "/dev/pts/9"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "OK fallback\n")
-        self.assertEqual(self.fallback_log.read_text(), "--timeout 0 --ttyname /dev/pts/9\n")
         self.assertEqual((self.handoff / "password").read_text(), "theirs")
+
+    def test_prompts_in_the_terminal_rbw_was_run_from(self):
+        args = ("--timeout", "0", "--ttyname", "/dev/pts/9", "--display", ":0")
+        result = self.pinentry(args=args)
+        self.assertEqual(result.stdout, "OK terminal\n")
+        self.assertEqual(self.fallback_log.read_text(), "terminal " + " ".join(args) + "\n")
+
+    def test_the_terminal_prompt_finds_terminal_descriptions_from_the_profile(self):
+        stub = Path(self.env["RBW_PINENTRY_TERMINAL"])
+        stub.write_text(f'#!/bin/sh\necho "$TERMINFO_DIRS" > {self.fallback_log}\n')
+        self.env["RBW_PINENTRY_TERMINFO"] = "/profile/share/terminfo"
+        self.pinentry(args=("--ttyname", "/dev/pts/9"))
+        self.assertEqual(self.fallback_log.read_text(), "/profile/share/terminfo\n")
+        self.env["TERMINFO_DIRS"] = "/agent/terminfo"
+        self.pinentry(args=("--ttyname", "/dev/pts/9"))
+        self.assertEqual(self.fallback_log.read_text(), "/agent/terminfo:/profile/share/terminfo\n")
+
+    def test_opens_a_dialog_only_without_a_terminal(self):
+        args = ("--timeout", "0", "--display", ":0")
+        result = self.pinentry(args=args)
+        self.assertEqual(result.stdout, "OK graphical\n")
+        self.assertEqual(self.fallback_log.read_text(), "graphical " + " ".join(args) + "\n")
 
 
 class UnlockFile(Base):

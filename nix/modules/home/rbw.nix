@@ -6,7 +6,7 @@
 }:
 
 let
-  fallback =
+  graphical =
     if pkgs.stdenv.hostPlatform.isDarwin then
       lib.getExe pkgs.pinentry_mac
     else
@@ -15,7 +15,11 @@ let
   pinentry = pkgs.writeShellApplication {
     name = "rbw-pinentry";
     runtimeInputs = [ pkgs.coreutils ];
-    runtimeEnv.RBW_PINENTRY_FALLBACK = fallback;
+    runtimeEnv = {
+      RBW_PINENTRY_TERMINAL = lib.getExe pkgs.pinentry-curses;
+      RBW_PINENTRY_TERMINFO = "${config.home.profileDirectory}/share/terminfo";
+      RBW_PINENTRY_GRAPHICAL = graphical;
+    };
     text = builtins.readFile ../../../rbw/rbw-pinentry;
   };
 
