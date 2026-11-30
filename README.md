@@ -126,6 +126,7 @@ must match a flake host.
 - [Binary cache](docs/binary-cache.md)
 - [Server auto-upgrade](docs/auto-upgrade.md)
 - [Secrets](docs/secrets.md): encrypted with fnox in `secrets/fnox.toml`
+- [Bitwarden](docs/bitwarden.md): `rbw` on the workstations, and how agents unlock it
 - [El Toro](docs/eltoro.md): onboarding, settings, the egress fence
 - [Monitoring](docs/monitoring.md): the Beszel hub on prostagma and its agents
 - [Jellyfin](docs/jellyfin.md): family access from the internet, and what protects it

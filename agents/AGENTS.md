@@ -6,3 +6,4 @@
 - Never run raw `pkill -f "<pattern>"` (it can match its own wrapper shell and kill itself); prefer killing a saved PID, or bracket the first char (`pkill -f "[p]attern"`) as a fallback.
 - In `zsh`, quote URLs and glob characters (`?`, `*`, `[…]`) and never assign to the read-only variable `status`.
 - Default to no comments; only comment to explain *why* (gotchas, constraints, workarounds), never *what*.
+- Get logins (usernames, passwords, TOTP codes) from Carter's Bitwarden vault with `rbw`, following the `bitwarden` skill. When the vault is locked, request the master password with the secret-request tool and unlock with `rbw-unlock-file`.

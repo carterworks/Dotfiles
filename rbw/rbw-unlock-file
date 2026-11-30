@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Usage: rbw-unlock-file FILE
+# Unlocks rbw with the master password in FILE, without a prompt. The password
+# reaches rbw-pinentry through a private directory that only this command's
+# `rbw unlock` names (in PINENTRY_USER_DATA); the pinentry deletes the password
+# as it reads it, and this removes the directory when it exits.
+set -euo pipefail
+
+file="${1:?usage: rbw-unlock-file FILE}"
+if [[ ! -f "$file" || ! -r "$file" ]]; then
+  echo "rbw-unlock-file: cannot read $file" >&2
+  exit 2
+fi
+
+if rbw unlocked >/dev/null 2>&1; then
+  exit 0
+fi
+
+umask 077
+base="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+handoff="$(mktemp -d "${base%/}/rbw-unlock.XXXXXX")"
+trap 'rm -rf "$handoff"' EXIT
+cat "$file" >"$handoff/password"
+
+if PINENTRY_USER_DATA="rbw-unlock-file:$handoff" rbw unlock; then
+  exit 0
+fi
+if [[ -f "$handoff/rejected" ]]; then
+  IFS= read -r rejected <"$handoff/rejected" || true
+  if [[ "$rejected" == "wrong password" ]]; then
+    echo "rbw-unlock-file: wrong master password" >&2
+  else
+    echo "rbw-unlock-file: rbw also asked for \"$rejected\", which needs a person: run \`rbw unlock\` in a terminal" >&2
+  fi
+fi
+exit 1

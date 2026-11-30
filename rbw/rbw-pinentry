@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# rbw-agent runs this as its pinentry, and passes it the PINENTRY_USER_DATA of
+# the rbw command that needs the prompt. That value picks the answer:
+#   rbw-unlock-file:DIR  the password in DIR/password, once (rbw-unlock-file)
+#   batch                cancel, so a locked vault fails instead of waiting on
+#                        a dialog nobody sees (agents)
+#   anything else        the real pinentry
+set -euo pipefail
+
+handoff=
+case "${PINENTRY_USER_DATA:-}" in
+  rbw-unlock-file:/*) handoff="${PINENTRY_USER_DATA#rbw-unlock-file:}" ;;
+  batch) ;;
+  *) exec "${RBW_PINENTRY_FALLBACK:?}" "$@" ;;
+esac
+
+pin=
+have=0
+if [[ -n "$handoff" && -f "$handoff/password" ]]; then
+  IFS= read -r -d '' pin <"$handoff/password" || true
+  rm -f "$handoff/password"
+  have=1
+fi
+pin="${pin%$'\n'}"
+# rbw percent-decodes the D line, as Assuan requires.
+pin="${pin//'%'/%25}"
+pin="${pin//$'\r'/%0D}"
+pin="${pin//$'\n'/%0A}"
+
+prompt=
+error=
+printf 'OK rbw-pinentry\n'
+while IFS= read -r line; do
+  case "$line" in
+    "SETPROMPT "*) prompt="${line#SETPROMPT }" ;;
+    "SETERROR "*) error="${line#SETERROR }" ;;
+  esac
+  case "$line" in
+    GETPIN)
+      if ((have)); then
+        printf 'D %s\nOK\n' "$pin"
+        have=0
+      else
+        # A retry means rbw refused the password; any other prompt (a
+        # two-step code) needs a person. Say which, then cancel.
+        if [[ -n "$handoff" && -d "$handoff" ]]; then
+          if [[ -n "$error" ]]; then
+            printf 'wrong password\n' >"$handoff/rejected"
+          else
+            printf '%s\n' "$prompt" >"$handoff/rejected"
+          fi
+        fi
+        printf 'ERR 83886179 Operation cancelled\n'
+      fi
+      ;;
+    BYE)
+      printf 'OK\n'
+      exit 0
+      ;;
+    *) printf 'OK\n' ;;
+  esac
+done
