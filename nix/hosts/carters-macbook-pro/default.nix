@@ -36,12 +36,23 @@ in
   ];
 
   home-manager.users.cmcbride =
-    { config, ... }:
+    { config, lib, ... }:
     {
       imports = [ ../../modules/home/workstation.nix ];
       home.file.".config/rex/init.lua" = config.lib.dotfiles.link "rex/init.lua";
       home.file."Library/Application Support/Spaceman/config.toml" =
         config.lib.dotfiles.link "spaceman/config.toml";
+      # nix-darwin's trackpad module does not write ByHost NSGlobalDomain, and
+      # CustomUserPreferences would replace the entire AppleSymbolicHotKeys dict.
+      home.activation.spacemanMacosDefaults = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run /usr/bin/defaults -currentHost write -g com.apple.trackpad.threeFingerHorizSwipeGesture -int 0
+        run /usr/bin/defaults -currentHost write -g com.apple.trackpad.fourFingerHorizSwipeGesture -int 2
+        for id in 79 80 81 82; do
+          run /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys \
+            -dict-add "$id" '<dict><key>enabled</key><false/></dict>'
+        done
+        run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+      '';
     };
 
   nixpkgs.hostPlatform = "aarch64-darwin";
@@ -155,6 +166,8 @@ in
     trackpad = {
       Clicking = true;
       TrackpadRightClick = true;
+      TrackpadThreeFingerHorizSwipeGesture = 0;
+      TrackpadFourFingerHorizSwipeGesture = 2;
     };
   };
 
