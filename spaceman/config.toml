@@ -2,6 +2,7 @@ version = 1
 
 [labs]
 workspace_steps = true
+focus_follows_mouse = true
 
 [shortcuts]
 modifier = "ctrl+alt"
