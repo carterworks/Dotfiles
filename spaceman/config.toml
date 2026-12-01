@@ -1,0 +1,68 @@
+version = 1
+
+[labs]
+workspace_steps = true
+
+[shortcuts]
+modifier = "ctrl+alt"
+
+[shortcuts.bindings]
+"ctrl+1" = "switch 1"
+"ctrl+2" = "switch 2"
+"ctrl+3" = "switch 3"
+"ctrl+4" = "switch 4"
+"ctrl+5" = "switch 5"
+"ctrl+6" = "switch 6"
+"ctrl+7" = "switch 7"
+"ctrl+8" = "switch 8"
+"ctrl+9" = "switch 9"
+"ctrl+0" = "switch 10"
+
+"ctrl+shift+1" = "move 1"
+"ctrl+shift+2" = "move 2"
+"ctrl+shift+3" = "move 3"
+"ctrl+shift+4" = "move 4"
+"ctrl+shift+5" = "move 5"
+"ctrl+shift+6" = "move 6"
+"ctrl+shift+7" = "move 7"
+"ctrl+shift+8" = "move 8"
+"ctrl+shift+9" = "move 9"
+"ctrl+shift+0" = "move 10"
+
+"ctrl+shift+left" = "switch prev"
+"ctrl+shift+right" = "switch next"
+
+"ctrl+alt+1" = "none"
+"ctrl+alt+2" = "none"
+"ctrl+alt+3" = "none"
+"ctrl+alt+4" = "none"
+"ctrl+alt+5" = "none"
+"ctrl+alt+6" = "none"
+"ctrl+alt+7" = "none"
+"ctrl+alt+8" = "none"
+"ctrl+alt+9" = "none"
+"ctrl+alt+0" = "none"
+
+"ctrl+alt+shift+1" = "none"
+"ctrl+alt+shift+2" = "none"
+"ctrl+alt+shift+3" = "none"
+"ctrl+alt+shift+4" = "none"
+"ctrl+alt+shift+5" = "none"
+"ctrl+alt+shift+6" = "none"
+"ctrl+alt+shift+7" = "none"
+"ctrl+alt+shift+8" = "none"
+"ctrl+alt+shift+9" = "none"
+"ctrl+alt+shift+0" = "none"
+
+"ctrl+alt+f" = "fullscreen"
+"ctrl+alt+shift+f" = "none"
+"ctrl+alt+space" = "float"
+"ctrl+alt+shift+space" = "none"
+
+[settings]
+mouse_follows_focus = "window"
+layout = "columns"
+
+[settings.gaps]
+inner = 12
+outer = 12

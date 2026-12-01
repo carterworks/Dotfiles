@@ -40,6 +40,8 @@ in
     {
       imports = [ ../../modules/home/workstation.nix ];
       home.file.".config/rex/init.lua" = config.lib.dotfiles.link "rex/init.lua";
+      home.file."Library/Application Support/Spaceman/config.toml" =
+        config.lib.dotfiles.link "spaceman/config.toml";
     };
 
   nixpkgs.hostPlatform = "aarch64-darwin";

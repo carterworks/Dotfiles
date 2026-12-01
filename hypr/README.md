@@ -37,20 +37,23 @@ UWSM-managed Hyprland session. No locker or idle-locking service is added.
 | Super+Shift+B | Ardia |
 | Alt+Space (hold) | Dictation (Hex) |
 | Ctrl+Space | Vicinae |
-| Super+F | Toggle floating |
+| Left Alt+Left Ctrl | Emoji & symbol search (Vicinae) |
+| Super+Alt+Space | Toggle floating |
 | Super+W | Close window |
 | Super+Shift+Left / Right | Previous / next existing workspace |
+| Super+Alt+Tab | Previous workspace |
 | Super+1…0 | Workspace 1…10 |
 | Super+Shift+1…0 | Move window to workspace 1…10 |
 | Super+left-button drag | Move / reorder window |
 | Super+right-button drag | Resize window |
 | Super+scroll up / down | Focus previous / next window in current workspace |
-| Super+Ctrl+Left / Right | Focus previous / next column |
-| Super+Ctrl+Shift+Left / Right | Swap columns |
-| Super+[ / ] | Cycle column width |
+| Super+Alt+H / L (or Left / Right) | Focus previous / next column |
+| Super+Alt+K / J (or Up / Down) | Focus window up / down |
+| Super+Alt+Shift+H / L (or Left / Right) | Swap columns |
+| Super+Alt+[ / ] | Cycle column width |
 | Super+C | Center column |
 | Super+, / . | Stack into previous column / split into own column |
-| Super+Ctrl+F | Fullscreen |
+| Super+Alt+F | Fullscreen |
 | Super+Shift+R | Reload Hyprland configuration |
 | Super+Ctrl+R | Restart Quickshell |
 | Super+Shift+Escape | Log out immediately |
