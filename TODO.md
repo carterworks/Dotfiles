@@ -69,6 +69,8 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
 - [x] `nix/hosts/scylla/desktop.nix`: Big Picture stayed open after a stream. `steam://close/bigpicture` works, but a close sent while Sunshine unplugs its virtual gamepad can wedge Steam until it restarts; the undo now waits 3 s first.
+- [ ] scylla: scroll Big Picture with the Deck's controller in both Sunshine apps ("Steam Big Picture" and "Steam Big Picture (gamescope)"); smoothness has only been measured with keyboard input.
+
 ## Awaiting a decision
 
 - [ ] Delete the Jellyfin core dump `river-rapid/vm-data/jellyfin/core.1535584` on TrueNAS? It is 1.5 GB, from a crash on 2026-11-24, and nothing reads it.

@@ -227,6 +227,14 @@ in
           python3 ${source}/nix/hosts/scylla/test-sunshine-display.py
           touch "$out"
         '';
+    sunshine-steam-apps =
+      let
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      in
+      pkgs.runCommandLocal "sunshine-steam-apps-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 ${source}/nix/hosts/scylla/test-sunshine-steam-apps.py
+        touch "$out"
+      '';
     kde-config =
       let
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
