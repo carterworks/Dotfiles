@@ -69,8 +69,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
 - [x] `nix/hosts/scylla/desktop.nix`: Big Picture stayed open after a stream. `steam://close/bigpicture` works, but a close sent while Sunshine unplugs its virtual gamepad can wedge Steam until it restarts; the undo now waits 3 s first.
-- [ ] scylla: after the next rebuild, check that a stream from the Deck gets a DualSense (`Gamepad 0 will be Sunshine (libvirtualhid) PS5 Controller` with no `/dev/uhid: Permission denied` in Sunshine's log); `boot.kernelModules = [ "uhid" ]` in `desktop.nix` is untested.
-- [ ] scylla: scroll Big Picture with the Deck's controller in both Sunshine apps ("Steam Big Picture" and "Steam Big Picture (gamescope)"); smoothness has only been measured with keyboard input.
+- [x] scylla: Big Picture with a controller over the stream: "Steam Big Picture" is laggy and "Steam Big Picture (gamescope)" is smooth (2026-12-02); the Deck's "Scylla" shortcut now streams the gamescope one.
 
 ## Awaiting a decision
 
