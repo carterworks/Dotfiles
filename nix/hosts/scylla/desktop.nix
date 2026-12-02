@@ -1,22 +1,20 @@
 { pkgs, ... }:
 
 let
-  sunshine-kscreen-doctor = pkgs.writeShellApplication {
-    name = "sunshine-kscreen-doctor";
+  sunshine-display = pkgs.writeShellApplication {
+    name = "sunshine-display";
     runtimeInputs = with pkgs; [
       coreutils
       jq
-      kdePackages.libkscreen
       hyprland
-      gnused
       util-linux
     ];
-    text = builtins.readFile ./sunshine-kscreen-doctor.sh;
+    text = builtins.readFile ./sunshine-display.sh;
   };
   sunshinePrepCmd = [
     {
-      do = "${sunshine-kscreen-doctor}/bin/sunshine-kscreen-doctor push-client";
-      undo = "${sunshine-kscreen-doctor}/bin/sunshine-kscreen-doctor pop";
+      do = "${sunshine-display}/bin/sunshine-display start";
+      undo = "${sunshine-display}/bin/sunshine-display stop";
     }
   ];
 in
@@ -39,6 +37,7 @@ in
     solidcraft
     # Vulkan is the Linux counterpart of the Mac's Metal build.
     stable-diffusion-cpp-vulkan
+    sunshine-display
     systemd-lsp
     telegram-desktop
     trayscale
@@ -98,8 +97,9 @@ in
   services.sunshine = {
     enable = true;
     openFirewall = true;
-    capSysAdmin = true;
-    settings.capture = "kms";
+    # Wayland capture follows the headless output that sunshine-display
+    # creates; KMS capture needs a connected monitor and CAP_SYS_ADMIN.
+    settings.capture = "wlr";
     applications = {
       apps = [
         {
@@ -120,4 +120,9 @@ in
       ];
     };
   };
+
+  # Restores the monitors if Sunshine stopped without running a session's undo.
+  systemd.user.services.sunshine.serviceConfig.ExecStartPre = [
+    "-${sunshine-display}/bin/sunshine-display stop"
+  ];
 }
