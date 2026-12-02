@@ -64,6 +64,16 @@ let
     }
   ];
   # sunshine-steam-apps adds one app per installed Steam game to these.
+  # Moonlight shows both Big Picture apps side by side, so the gamescope one
+  # needs a cover of its own; Sunshine accepts only PNG paths ending in .png.
+  gamescopeCover =
+    pkgs.runCommand "sunshine-gamescope-cover.png" { nativeBuildInputs = [ pkgs.imagemagick ]; }
+      ''
+        magick ${config.services.sunshine.package}/assets/steam.png \
+          -fill '#66c0f4' -draw 'rectangle 0,560 600,640' \
+          -font ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans-Bold.ttf -pointsize 52 \
+          -fill '#0e1a26' -gravity north -annotate +0+570 GAMESCOPE "$out"
+      '';
   sunshineAppsTemplate = pkgs.writeText "sunshine-apps-template.json" (
     builtins.toJSON {
       env = { };
@@ -91,7 +101,7 @@ let
           name = "Steam Big Picture (gamescope)";
           cmd = "${sunshine-gamescope-steam}/bin/sunshine-gamescope-steam run";
           exit-timeout = 30;
-          image-path = "steam.png";
+          image-path = "${gamescopeCover}";
           prep-cmd = sunshinePrepCmd ++ [
             { undo = "${sunshine-gamescope-steam}/bin/sunshine-gamescope-steam restore"; }
           ];
