@@ -1,24 +1,111 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 let
-  sunshine-kscreen-doctor = pkgs.writeShellApplication {
-    name = "sunshine-kscreen-doctor";
+  steam = config.programs.steam.package;
+  sunshine-display = pkgs.writeShellApplication {
+    name = "sunshine-display";
     runtimeInputs = with pkgs; [
       coreutils
       jq
-      kdePackages.libkscreen
       hyprland
-      gnused
       util-linux
     ];
-    text = builtins.readFile ./sunshine-kscreen-doctor.sh;
+    text = builtins.readFile ./sunshine-display.sh;
+  };
+  sunshine-boost = pkgs.writeShellApplication {
+    name = "sunshine-boost";
+    runtimeInputs = with pkgs; [
+      coreutils
+      power-profiles-daemon
+      procps
+    ];
+    text = builtins.readFile ./sunshine-boost.sh;
+  };
+  sunshine-steam-game = pkgs.writeShellApplication {
+    name = "sunshine-steam-game";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.hyprland
+      pkgs.jq
+      pkgs.uwsm
+      steam
+    ];
+    text = builtins.readFile ./sunshine-steam-game.sh;
+  };
+  sunshine-gamescope-steam = pkgs.writeShellApplication {
+    name = "sunshine-gamescope-steam";
+    runtimeInputs = [
+      config.programs.gamescope.package
+      pkgs.coreutils
+      pkgs.procps
+      pkgs.uwsm
+      steam
+    ];
+    text = builtins.readFile ./sunshine-gamescope-steam.sh;
+  };
+  sunshine-steam-apps = pkgs.writeShellApplication {
+    name = "sunshine-steam-apps";
+    runtimeInputs = with pkgs; [
+      imagemagick
+      python3
+      systemd
+    ];
+    text = ''exec python3 ${./sunshine-steam-apps.py} "$@"'';
   };
   sunshinePrepCmd = [
     {
-      do = "${sunshine-kscreen-doctor}/bin/sunshine-kscreen-doctor push-client";
-      undo = "${sunshine-kscreen-doctor}/bin/sunshine-kscreen-doctor pop";
+      do = "${sunshine-display}/bin/sunshine-display start";
+      undo = "${sunshine-display}/bin/sunshine-display stop";
+    }
+    {
+      do = "${sunshine-boost}/bin/sunshine-boost start";
+      undo = "${sunshine-boost}/bin/sunshine-boost stop";
     }
   ];
+  # sunshine-steam-apps adds one app per installed Steam game to these.
+  sunshineAppsTemplate = pkgs.writeText "sunshine-apps-template.json" (
+    builtins.toJSON {
+      env = { };
+      apps = [
+        {
+          name = "Desktop";
+          image-path = "desktop.png";
+          prep-cmd = sunshinePrepCmd;
+        }
+        {
+          name = "Steam Big Picture";
+          # In its own unit, so a Steam that this starts outlives Sunshine restarts.
+          detached = [ "${pkgs.uwsm}/bin/uwsm app -t service -- ${steam}/bin/steam steam://open/bigpicture" ];
+          image-path = "steam.png";
+          prep-cmd = sunshinePrepCmd ++ [
+            {
+              # Sunshine unplugs its virtual gamepad as the session ends. A
+              # close that lands at the same moment can leave Steam unable to
+              # leave Big Picture until it restarts, so let the unplug settle.
+              undo = "${pkgs.bash}/bin/bash -c \"sleep 3; ${pkgs.util-linux}/bin/setsid ${steam}/bin/steam steam://close/bigpicture\"";
+            }
+          ];
+        }
+        {
+          name = "Steam Big Picture (gamescope)";
+          cmd = "${sunshine-gamescope-steam}/bin/sunshine-gamescope-steam run";
+          exit-timeout = 30;
+          image-path = "steam.png";
+          prep-cmd = sunshinePrepCmd ++ [
+            { undo = "${sunshine-gamescope-steam}/bin/sunshine-gamescope-steam restore"; }
+          ];
+        }
+      ];
+      game = {
+        cmd = "${sunshine-steam-game}/bin/sunshine-steam-game @appid@";
+        exit-timeout = 20;
+        prep-cmd = sunshinePrepCmd;
+      };
+    }
+  );
+  sunshineApps = "${config.users.users.carter.home}/.config/sunshine/apps-generated.json";
+  generateSunshineApps = "${sunshine-steam-apps}/bin/sunshine-steam-apps ${sunshineAppsTemplate} ${sunshineApps}";
 in
 {
   fonts.packages = [ pkgs.nerd-fonts.iosevka ];
@@ -39,6 +126,8 @@ in
     solidcraft
     # Vulkan is the Linux counterpart of the Mac's Metal build.
     stable-diffusion-cpp-vulkan
+    sunshine-display
+    sunshine-steam-apps
     systemd-lsp
     telegram-desktop
     trayscale
@@ -98,26 +187,45 @@ in
   services.sunshine = {
     enable = true;
     openFirewall = true;
-    capSysAdmin = true;
-    settings.capture = "kms";
-    applications = {
-      apps = [
-        {
-          name = "Desktop";
-          image-path = "desktop.png";
-          prep-cmd = sunshinePrepCmd;
-        }
-        {
-          name = "Steam Big Picture";
-          detached = [ "${pkgs.util-linux}/bin/setsid ${pkgs.steam}/bin/steam steam://open/bigpicture" ];
-          image-path = "steam.png";
-          prep-cmd = sunshinePrepCmd ++ [
-            {
-              undo = "${pkgs.util-linux}/bin/setsid ${pkgs.steam}/bin/steam steam://close/bigpicture";
-            }
-          ];
-        }
-      ];
+    # Wayland capture follows the headless output that sunshine-display
+    # creates; KMS capture needs a connected monitor and CAP_SYS_ADMIN.
+    settings.capture = "wlr";
+    settings.file_apps = sunshineApps;
+  };
+  # Sunshine's udev rule opens /dev/uhid to the session only when the module
+  # loads; without it Sunshine cannot emulate a DualSense (gyro, touchpad) and
+  # falls back to an Xbox pad.
+  boot.kernelModules = [ "uhid" ];
+
+  # Undoes a session that Sunshine stopped without running its undo.
+  systemd.user.services.sunshine.serviceConfig.ExecStartPre = [
+    "-${sunshine-display}/bin/sunshine-display stop"
+    "-${sunshine-boost}/bin/sunshine-boost stop"
+    "-${generateSunshineApps}"
+  ];
+
+  # Sunshine reads its app list only at startup: refresh the list when Steam
+  # installs or removes a game, and restart Sunshine between sessions.
+  systemd.user.services.sunshine-steam-apps = {
+    description = "Add installed Steam games to Sunshine's app list";
+    environment.SUNSHINE_SESSION_MARKER = "%S/sunshine-display/monitors.json";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${generateSunshineApps} --restart";
     };
+  };
+  systemd.user.paths.sunshine-steam-apps = {
+    wantedBy = [ "default.target" ];
+    pathConfig.PathChanged = [
+      "%h/.local/share/Steam/steamapps"
+      "/games/steam/steamapps"
+    ];
+  };
+  # Also makes a restart that had to wait (for a session to end, or for
+  # Sunshine's last start to age) happen soon after.
+  systemd.user.timers.sunshine-steam-apps = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnUnitActiveSec = "3min";
+    timerConfig.OnStartupSec = "3min";
   };
 }
