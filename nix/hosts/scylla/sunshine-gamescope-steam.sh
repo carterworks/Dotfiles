@@ -28,9 +28,13 @@ run() {
   fi
   # Sunshine stops the session with TERM; let Steam shut down cleanly first.
   trap 'steam -shutdown >/dev/null 2>&1 || true' TERM INT
+  local hdr=()
+  if [ "${SUNSHINE_CLIENT_HDR:-false}" = true ]; then
+    hdr=(--hdr-enabled)
+  fi
   uwsm app -- gamescope \
     -W "${SUNSHINE_CLIENT_WIDTH:-1920}" -H "${SUNSHINE_CLIENT_HEIGHT:-1080}" \
-    -r "${SUNSHINE_CLIENT_FPS:-60}" -f -e -- steam -gamepadui &
+    -r "${SUNSHINE_CLIENT_FPS:-60}" "${hdr[@]}" -f -e -- steam -gamepadui &
   local gamescope=$!
   while ! wait "$gamescope"; do
     kill -0 "$gamescope" 2>/dev/null || break

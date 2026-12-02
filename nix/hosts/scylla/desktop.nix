@@ -2,14 +2,24 @@
 
 let
   steam = config.programs.steam.package;
+  # Sunshine streams from this connector. Nothing is plugged into it: the
+  # kernel forces it on with the EDID of the TV the Steam Deck streams to, so
+  # it offers that TV's HDR10 modes.
+  streamOutput = "HDMI-A-1";
+  streamEdid = pkgs.runCommand "sunshine-stream-edid" { } ''
+    install -Dm444 ${./sony-tv.edid} "$out/lib/firmware/edid/sony-tv.bin"
+  '';
   sunshine-display = pkgs.writeShellApplication {
     name = "sunshine-display";
     runtimeInputs = with pkgs; [
       coreutils
+      gnugrep
       jq
       hyprland
+      socat
       util-linux
     ];
+    runtimeEnv.SUNSHINE_DISPLAY_OUTPUT = streamOutput;
     text = builtins.readFile ./sunshine-display.sh;
   };
   sunshine-boost = pkgs.writeShellApplication {
@@ -197,10 +207,33 @@ in
   services.sunshine = {
     enable = true;
     openFirewall = true;
-    # Wayland capture follows the headless output that sunshine-display
-    # creates; KMS capture needs a connected monitor and CAP_SYS_ADMIN.
-    settings.capture = "wlr";
+    # KMS capture is the only kind that streams HDR. With no output_name it
+    # takes the active display: the monitor while Sunshine checks its encoders
+    # before a session, then the stream output once sunshine-display has made
+    # it the only one.
+    settings.capture = "kms";
+    capSysAdmin = true;
     settings.file_apps = sunshineApps;
+  };
+
+  hardware.display.edid.packages = [ streamEdid ];
+  hardware.display.outputs.${streamOutput} = {
+    edid = "sony-tv.bin";
+    mode = "e";
+  };
+
+  # Lights the stream output whenever no monitor is on, so that Sunshine always
+  # finds an active display, and darkens it again when a monitor returns.
+  systemd.user.services.sunshine-display-watch = {
+    description = "Keep Sunshine's stream output lit only while no monitor is on";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      ExecStart = "${sunshine-display}/bin/sunshine-display watch";
+      Restart = "always";
+      RestartSec = 2;
+    };
   };
   # Sunshine's udev rule opens /dev/uhid to the session only when the module
   # loads; without it Sunshine cannot emulate a DualSense (gyro, touchpad) and
