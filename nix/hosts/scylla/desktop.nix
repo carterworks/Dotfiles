@@ -192,6 +192,10 @@ in
     settings.capture = "wlr";
     settings.file_apps = sunshineApps;
   };
+  # Sunshine's udev rule opens /dev/uhid to the session only when the module
+  # loads; without it Sunshine cannot emulate a DualSense (gyro, touchpad) and
+  # falls back to an Xbox pad.
+  boot.kernelModules = [ "uhid" ];
 
   # Undoes a session that Sunshine stopped without running its undo.
   systemd.user.services.sunshine.serviceConfig.ExecStartPre = [
