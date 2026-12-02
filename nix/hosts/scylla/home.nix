@@ -256,6 +256,12 @@ in
       background_alpha = lib.mkForce 0.25;
       background_color = lib.mkForce "000000";
       text_outline = lib.mkForce false;
+
+      # Every frame's time from 5 s after launch, so a stutter during a
+      # Moonlight stream can be told apart from one in the game itself.
+      output_folder = "${config.xdg.stateHome}/mangohud";
+      autostart_log = 5;
     };
   };
+  systemd.user.tmpfiles.rules = [ "d ${config.xdg.stateHome}/mangohud 0755 - - 30d" ];
 }
