@@ -25,9 +25,9 @@ let
     name = "sunshine-steam-game";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.gnugrep
       pkgs.hyprland
       pkgs.jq
-      pkgs.procps
       pkgs.uwsm
       steam
     ];

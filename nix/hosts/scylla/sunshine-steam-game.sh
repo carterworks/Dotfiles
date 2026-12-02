@@ -5,17 +5,26 @@ set -euo pipefail
 
 [ $# -eq 1 ] || { echo "Usage: sunshine-steam-game <appid>" >&2; exit 2; }
 appid=$1
-# Steam starts every game under its reaper; anchoring on it keeps the match
-# off shells whose command line merely mentions the game.
-pattern="^[^ ]*/reaper SteamLaunch AppId=$appid( |$)"
 class=steam_app_$appid
 
 log() {
   printf 'sunshine-steam-game: %s\n' "$*" >&2
 }
 
+# Steam's reaper is not an ancestor of the game: a Proton game runs in a
+# runtime container that outlives it. Every process of the game, and none of
+# Steam's own, carries SteamAppId.
+game_pids() {
+  local dir
+  for dir in /proc/[0-9]*; do
+    if grep -qz "^SteamAppId=$appid\$" "$dir/environ" 2>/dev/null; then
+      echo "${dir#/proc/}"
+    fi
+  done
+}
+
 running() {
-  pgrep -f "$pattern" >/dev/null
+  [ -n "$(game_pids)" ]
 }
 
 hypr() {
@@ -29,28 +38,17 @@ fullscreen() {
   hypr eval "hl.dispatch(hl.dsp.window.fullscreen({ action = \"set\", window = \"class:^$class\$\" }))" >/dev/null
 }
 
-descendants() {
-  local pid
-  for pid in $(pgrep -P "$1"); do
-    descendants "$pid"
-    echo "$pid"
-  done
-}
-
 quit() {
   log "quitting $appid"
-  pkill -TERM -f "$pattern" || true
+  # shellcheck disable=SC2046
+  kill -TERM $(game_pids) 2>/dev/null || true
   for _ in $(seq 15); do
     running || exit 0
     sleep 1
   done
-  # The reaper re-parents its children, so killing it alone leaves the game.
   log "$appid ignored TERM; killing it"
-  local reaper
-  for reaper in $(pgrep -f "$pattern"); do
-    # shellcheck disable=SC2046
-    kill -KILL $(descendants "$reaper") "$reaper" 2>/dev/null || true
-  done
+  # shellcheck disable=SC2046
+  kill -KILL $(game_pids) 2>/dev/null || true
   exit 0
 }
 
@@ -64,8 +62,8 @@ for _ in $(seq 600); do
   sleep 1
 done
 running || { log "$appid did not start within 10 minutes"; exit 1; }
-# Steam runs a game's install script under the same reaper just before the
-# game, so the game counts as gone only after a few seconds without one.
+# Steam runs a game's install script just before the game, so the game counts
+# as gone only after a few seconds without a process.
 window_wait=60
 absent=0
 while [ "$absent" -lt 5 ]; do
