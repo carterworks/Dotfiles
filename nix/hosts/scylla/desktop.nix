@@ -113,7 +113,10 @@ in
           image-path = "steam.png";
           prep-cmd = sunshinePrepCmd ++ [
             {
-              undo = "${pkgs.util-linux}/bin/setsid ${pkgs.steam}/bin/steam steam://close/bigpicture";
+              # Sunshine unplugs its virtual gamepad as the session ends. A
+              # close that lands at the same moment can leave Steam unable to
+              # leave Big Picture until it restarts, so let the unplug settle.
+              undo = "${pkgs.bash}/bin/bash -c \"sleep 3; ${pkgs.util-linux}/bin/setsid ${pkgs.steam}/bin/steam steam://close/bigpicture\"";
             }
           ];
         }
