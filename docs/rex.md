@@ -2,39 +2,12 @@
 
 ## macOS client
 
-`nix/packages/rex-client.nix` installs the preview app. It is included in the
-macOS configuration, but its download and update-feed locations are private.
-The derivation records only a filename and hash using `requireFile`.
-
-Store source locations in `~/.config/dotfiles-private/sources.json`, outside
-this repository, with permissions `0600`. Override that path with
-`DOTFILES_PRIVATE_SOURCES_FILE` if needed. Do not copy real values into these
-docs, Nix expressions, or `flake.lock`.
-
-```json
-{
-  "rex": {
-    "clientFeedUrl": "INSERT_PRIVATE_SPARKLE_FEED_URL",
-    "clientUrlTemplate": "INSERT_PRIVATE_DMG_URL_WITH_{version}_PLACEHOLDER"
-  }
-}
-```
-
-The updater replaces `{version}` in the DMG URL template with the pinned
-version and build number, such as `0.1.0-1541`.
-
-```bash
-./update --fetch rex-client
-./install
-```
-
-`--fetch` verifies the pinned hash and imports the installer into the local
-Nix store without writing source URLs to a derivation or updating any files.
-Use it on each Mac that needs the installer. `./update --apply` checks the
-private feed, caches new installers, and updates only the version and hash in
-Git. Without the private manifest, Rex update discovery is skipped, while
-the other packages continue normally. Builds need only the cached installer,
-not the manifest.
+`nix/packages/rex-client.nix` installs `Rex.app` from the public stable DMG.
+`./update --apply` reads the stable Sparkle feed
+(`https://blob.superlogical.com/public/rex-app/stable/appcast.xml`) and bumps
+the version and hash like any other package. The app runs from the read-only
+Nix store, so `nix/hosts/carters-macbook-pro/default.nix` turns off Sparkle's
+own update checks.
 
 New local terminals launch zsh using the same Nix executable as Ghostty,
 without changing the account's login shell. This is managed in

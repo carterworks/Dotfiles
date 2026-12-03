@@ -8,8 +8,7 @@ let
   hosts = map lib.toLower (
     builtins.attrNames flake.nixosConfigurations ++ builtins.attrNames flake.darwinConfigurations
   );
-  # rex-client is a requireFile of a gated download that CI cannot fetch.
-  buildable = name: _: name != "rex-client" && !builtins.elem name hosts;
+  buildable = name: _: !builtins.elem name hosts;
   mac = flake.darwinConfigurations."Carters-MacBook-Pro-2";
   nixConfig = (import ../flake.nix).nixConfig;
 in
@@ -20,8 +19,5 @@ in
     extra-trusted-public-keys = ${toString nixConfig.extra-trusted-public-keys}
   '';
   checks = pkgs.linkFarm "checks" (lib.filterAttrs buildable flake.checks.${system});
-  mac =
-    (mac.extendModules {
-      modules = [ { nixpkgs.overlays = [ (final: prev: { rex-client = final.emptyDirectory; }) ]; } ];
-    }).config.system.build.toplevel;
+  mac = mac.config.system.build.toplevel;
 }

@@ -132,7 +132,9 @@ cannot show the two checks below.
 
 ## 6. The Mac
 
-1. Confirm Rex opens from Finder ([Rex](rex.md#macos-client)).
+1. Confirm Rex opens from Finder ([Rex](rex.md#macos-client)). Rex now
+   installs from its public download, so delete
+   `~/.config/dotfiles-private/sources.json`, which nothing reads.
 2. Run the same link checks as on scylla (stage 2, step 2). Delete Dotbot's
    leftover KDE, Hyprland, Quickshell and Vicinae links, and Handy's speech
    models (`~/.cache/huggingface/hub/models--handy-computer--*`,
