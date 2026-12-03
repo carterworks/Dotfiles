@@ -30,13 +30,23 @@ in the systemd user service `rex`, and lingering keeps it, and its sessions,
 running while its account is logged out. It runs as carter, and on eltoro, which
 has no carter account and whose admins work as root, as root
 (`dotfiles.rex.user`). eltoro's egress fence covers only `hermes` and Nix
-builds, so root's server is unrestricted. It listens only on its Unix
-socket; the Mac reaches it over SSH, with nothing else to open.
+builds, so root's server is unrestricted.
+
+Besides its Unix socket, the server listens on the host's tailnet addresses,
+port 7297, through the system tailscaled (`tailnet://:7297`) rather than a
+second, embedded Tailscale node, and the module opens that port on
+`tailscale0`. Rex admits only the Tailscale account that owns the node, which
+is how the iOS app reaches scylla and eltoro
+(`scylla.dropbear-tortoise.ts.net:7297`). prostagma is a tagged node with no
+owner, so owner-only admission would let nobody in, and widening it would let
+every tailnet member and shared user in; `dotfiles.rex.tailnet = false` turns
+its listener off and clients reach it over SSH. Its sshd also offers
+`hmac-sha2-256`, which the iOS app needs.
 
 The flake's lock records the exact release, and `./update --apply` moves it to
 the newest stable release with the other inputs. A switch never restarts a
 running server, because that ends every session, so after an update the server
-keeps its old version until you restart it:
+keeps its old version, and its old listeners, until you restart it:
 
 ```sh
 systemctl --user restart rex
@@ -55,7 +65,10 @@ ssh carter@scylla rex version
 ```
 
 Then, in Rex for Mac, choose **Add Remote Host…** and enter
-`ssh://carter@scylla` (or `ssh://carter@prostagma`, `ssh://root@eltoro`). A
+`ssh://carter@scylla` (or `ssh://carter@prostagma`, `ssh://root@eltoro`), or
+on the iPhone, `<host>.dropbear-tortoise.ts.net:7297` (prostagma:
+`ssh://carter@prostagma.dropbear-tortoise.ts.net`, with a key its
+`authorizedKeys` trusts). A
 remote terminal starts the account's login shell (bash for carter, Fish for
 root on eltoro) unless the saved host sets a startup command
 (Settings > Remote Hosts); for zsh on scylla, set it to
