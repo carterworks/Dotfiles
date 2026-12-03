@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -33,6 +34,26 @@ latest_version '{"source":"sparkle","url":"https://example.com/appcast.xml"}'
 <sparkle:version>1497</sparkle:version></item></channel></rss>''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "0.1.0-1541")
+
+    def test_takes_python_from_nixpkgs_when_path_has_none(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tools = Path(directory) / "tools"
+            nixpkgs = Path(directory) / "nixpkgs"
+            tools.mkdir()
+            (nixpkgs / "bin").mkdir(parents=True)
+            for tool in ("jq", "mktemp", "rm", "cat"):
+                (tools / tool).symlink_to(shutil.which(tool))
+            (nixpkgs / "bin" / "python3").symlink_to(shutil.which("python3"))
+            result = bash('''
+nix() { [[ "$*" == *"nixpkgs#python3^out"* ]] && echo "$NIXPKGS"; }
+curl() { printf '%s' "$FEED"; }
+PATH="$TOOLS"
+latest_version '{"source":"sparkle","url":"https://example.com/appcast.xml"}'
+''', TOOLS=str(tools), NIXPKGS=str(nixpkgs), FEED='''<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel><item><sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+<sparkle:version>2275</sparkle:version></item></channel></rss>''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "1.0.0-2275")
 
     def test_rejects_missing_build(self):
         result = self.discover('''<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -369,92 +390,6 @@ apply_update klad "$PACKAGE" 1 2 \\
             self.assertEqual(package.read_text(), 'version = "2"; skia.hash = "sha256-skia";\n')
             self.assertEqual((root / "flake.nix").read_text(), 'klad.url = "github:o/klad/v2";\n')
             self.assertTrue((root / "flake-updated").exists())
-
-
-class PrivateSourceTests(unittest.TestCase):
-    def test_reads_url_from_external_manifest(self):
-        with tempfile.TemporaryDirectory() as directory:
-            manifest = Path(directory) / "sources.json"
-            manifest.write_text(json.dumps({"rex": {
-                "clientFeedUrl": "https://example.invalid/feed.xml"
-            }}))
-            result = bash('private_source rex.clientFeedUrl',
-                          DOTFILES_PRIVATE_SOURCES_FILE=str(manifest))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.strip(), "https://example.invalid/feed.xml")
-
-    def test_sparkle_discovery_resolves_private_key(self):
-        result = bash('''
-private_source() {
-  [[ "$1" == rex.clientFeedUrl ]] || return 1
-  echo https://example.invalid/feed.xml
-}
-curl() {
-  [[ "${@: -1}" == https://example.invalid/feed.xml ]] || return 1
-  echo '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:shortVersionString>1.0</sparkle:shortVersionString><sparkle:version>2</sparkle:version></item></channel></rss>'
-}
-latest_version '{"source":"sparkle","privateUrlKey":"rex.clientFeedUrl"}'
-''')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "1.0-2")
-
-    def test_missing_manifest_fails_without_exposing_urls(self):
-        result = bash('private_source rex.clientFeedUrl',
-                      DOTFILES_PRIVATE_SOURCES_FILE="/nonexistent/dotfiles-private/sources.json")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("https://", result.stdout + result.stderr)
-
-    def test_private_update_writes_only_version_and_hash(self):
-        with tempfile.TemporaryDirectory() as directory:
-            package = Path(directory) / "package.nix"
-            package.write_text('version = "old"; hash = "oldhash";')
-            result = bash('''
-nix() {
-  case "$*" in
-    *src.outputHash) sed -n 's/.*hash = "\\([^"]*\\)".*/\\1/p' "$PACKAGE" ;;
-    *version) sed -n 's/.*version = "\\([^"]*\\)".*/\\1/p' "$PACKAGE" ;;
-    *) return 1 ;;
-  esac
-}
-cache_private_release() { echo newhash; }
-apply_update rex-client "$PACKAGE" old new '{"strategy":"require-file"}' aarch64-darwin
-''', PACKAGE=str(package))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(package.read_text(), 'version = "new"; hash = "newhash";\n')
-
-    def test_hash_mismatch_does_not_import_download(self):
-        result = bash('''
-private_source() { echo 'https://example.invalid/Rex-{version}.dmg'; }
-curl() { printf 'fixture' > "${@: -1}"; }
-nix() {
-  if [[ "$1" == hash ]]; then
-    echo wronghash
-  else
-    echo unexpected-import
-  fi
-}
-cache_private_release '{"privateUrlTemplateKey":"rex.clientUrlTemplate","fileName":"Rex-{version}.dmg"}' 1.0 expectedhash
-''')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("unexpected-import", result.stdout)
-
-    def test_import_uses_filename_not_url(self):
-        result = bash('''
-private_source() { echo 'https://example.invalid/Rex-{version}.dmg'; }
-curl() { printf 'fixture' > "${@: -1}"; }
-nix() {
-  case "$1" in
-    hash) echo expectedhash ;;
-    store)
-      [[ "$2" == add-file && "$3" == --name && "$4" == Rex-1.0.dmg ]] || return 1
-      [[ "$*" != *https://* ]] || return 1 ;;
-    *) return 1 ;;
-  esac
-}
-cache_private_release '{"privateUrlTemplateKey":"rex.clientUrlTemplate","fileName":"Rex-{version}.dmg"}' 1.0 expectedhash
-''')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "expectedhash")
 
 
 class NewestTagTests(unittest.TestCase):

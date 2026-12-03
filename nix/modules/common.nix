@@ -12,6 +12,14 @@ in
   nixpkgs.config.allowUnfree = true;
   nixpkgs.overlays = [ (import ../packages/overlay.nix { inherit inputs; }) ];
 
+  # Puts the CLI of the Rex server a terminal runs in back in front of the
+  # fixed PATH that NixOS and nix-darwin set at each shell start.
+  environment.interactiveShellInit = ''
+    if [ -n "$REX_BIN_DIR" ]; then
+      export PATH="$REX_BIN_DIR:$PATH"
+    fi
+  '';
+
   environment.systemPackages = with pkgs; [
     age
     btop

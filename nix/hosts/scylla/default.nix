@@ -120,6 +120,7 @@ in
 {
   imports = [
     ../../modules/nixos/common.nix
+    ../../modules/nixos/rex.nix
     ./desktop.nix
     ../../modules/workstation.nix
     inputs.disko.nixosModules.disko

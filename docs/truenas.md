@@ -281,7 +281,7 @@ Everything TrueNAS lets you configure that this NAS uses, file by file in
 - `accounts.tf`: local users and groups, except email addresses and
   supplementary memberships of unmanaged groups.
 - `tasks.tf`: snapshot, scrub and cron tasks (including the SMART tests 25.10
-  moved to cron) and the init script.
+  moved to cron).
 - `services.tf`: which services start at boot (not whether one is running
   now), and the SSH, UPS, SNMP and FTP settings.
 - `system.tf`, `network.tf`, `settings.tf`: general and advanced settings,
@@ -310,7 +310,7 @@ Left on TrueNAS on purpose:
 - TrueNAS runs under Proxmox without nested virtualization, so it refuses
   every VM change, deletion included; it has no VMs.
 - Nothing is configured for directory services, Kerberos, iSCSI, NVMe-oF,
-  static routes, tunables, the keychain, cloud or rsync tasks, or reporting
+  init and shutdown scripts, static routes, tunables, the keychain, cloud or rsync tasks, or reporting
   exporters; adopt them here if that changes.
 
 Change TrueNAS here as reviewed commits, not in the web interface; `./drift`

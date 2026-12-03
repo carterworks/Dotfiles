@@ -111,17 +111,6 @@ github_api() {
   fi
 }
 
-private_source() {
-  local key="$1"
-  local file="${DOTFILES_PRIVATE_SOURCES_FILE:-${XDG_CONFIG_HOME:-${HOME}/.config}/dotfiles-private/sources.json}"
-
-  if [[ ! -r "${file}" ]]; then
-    log "Private source configuration is missing; see docs/rex.md"
-    return 1
-  fi
-  jq -er --arg key "${key}" 'getpath($key | split(".")) | select(type == "string" and startswith("https://"))' "${file}"
-}
-
 latest_version() {
   local update_info="$1"
   local source
@@ -129,14 +118,13 @@ latest_version() {
   source="$(jq -r '.source' <<<"${update_info}")"
   case "${source}" in
     sparkle)
-      local url
-      require_tool python3
-      if jq -e '.privateUrlKey' <<<"${update_info}" >/dev/null; then
-        url="$(private_source "$(jq -r '.privateUrlKey' <<<"${update_info}")")" || return 1
-      else
-        url="$(jq -r '.url' <<<"${update_info}")"
-      fi
-      curl -fsSL "${url}" | python3 -c '
+      local url python
+      url="$(jq -r '.url' <<<"${update_info}")"
+      # scylla has no python3 on PATH, so fall back to the flake's nixpkgs.
+      python="$(command -v python3)" \
+        || python="$(quiet nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#python3^out')/bin/python3" \
+        || return 1
+      curl -fsSL "${url}" | "${python}" -c '
 import sys
 import xml.etree.ElementTree as ET
 
@@ -263,18 +251,14 @@ apply_update() {
 
   for system in "${systems[@]}"; do
     oldhash="$(quiet nix eval --raw ".#packages.${system}.${pkg}.src.outputHash")" || return 1
-    if [[ "$(jq -r '.strategy // ""' <<<"${update_info}")" == require-file ]]; then
-      newhash="$(cache_private_release "${update_info}" "${latest}")" || return 1
+    oldurl="$(quiet nix eval --raw ".#packages.${system}.${pkg}.src.url")" || return 1
+    if jq -e '.assetPattern' <<<"${update_info}" >/dev/null; then
+      newurl="$(release_asset_url "${update_info}" "${latest}")" || return 1
+      content="${content//${oldurl##*/}/${newurl##*/}}"
     else
-      oldurl="$(quiet nix eval --raw ".#packages.${system}.${pkg}.src.url")" || return 1
-      if jq -e '.assetPattern' <<<"${update_info}" >/dev/null; then
-        newurl="$(release_asset_url "${update_info}" "${latest}")" || return 1
-        content="${content//${oldurl##*/}/${newurl##*/}}"
-      else
-        newurl="${oldurl//${current}/${latest}}"
-      fi
-      newhash="$(quiet nix store prefetch-file --json "${newurl}" | jq -er '.hash')" || return 1
+      newurl="${oldurl//${current}/${latest}}"
     fi
+    newhash="$(quiet nix store prefetch-file --json "${newurl}" | jq -er '.hash')" || return 1
     content="${content//${oldhash}/${newhash}}"
     new_hashes+=("${newhash}")
   done
@@ -315,43 +299,6 @@ update_flake_input() {
   fi
   printf '%s\n' "${content//\"${old_ref}\"/\"${new_ref}\"}" >"${BASEDIR}/flake.nix"
   quiet nix flake update "${input}"
-}
-
-cache_private_release() (
-  local update_info="$1"
-  local version="$2"
-  local expected_hash="${3:-}"
-  local url filename tempdir file hash
-
-  url="$(private_source "$(jq -r '.privateUrlTemplateKey' <<<"${update_info}")")" || return 1
-  url="${url//\{version\}/${version}}"
-  filename="$(jq -r '.fileName' <<<"${update_info}")"
-  filename="${filename//\{version\}/${version}}"
-  tempdir="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-private-download.XXXXXX")" || return 1
-  trap 'rm -rf "${tempdir}"' EXIT
-  file="${tempdir}/${filename}"
-  curl -fsSL "${url}" -o "${file}" || return 1
-  hash="$(quiet nix hash file --type sha256 --sri "${file}")" || return 1
-  if [[ -n "${expected_hash}" && "${hash}" != "${expected_hash}" ]]; then
-    log "Private download does not match the pinned hash; refusing to import it"
-    return 1
-  fi
-  quiet nix store add-file --name "${filename}" "${file}" >/dev/null || return 1
-  printf '%s\n' "${hash}"
-)
-
-fetch_private_package() {
-  local pkg="$1"
-  local update_info version hash
-
-  update_info="$(quiet nix eval --json ".#packages.${CURRENT_SYSTEM}.${pkg}.updateInfo")" || return 1
-  if [[ "$(jq -r '.strategy' <<<"${update_info}")" != require-file ]]; then
-    log "${pkg}: --fetch requires a private require-file package"
-    return 1
-  fi
-  version="$(quiet nix eval --raw ".#packages.${CURRENT_SYSTEM}.${pkg}.version")" || return 1
-  hash="$(quiet nix eval --raw ".#packages.${CURRENT_SYSTEM}.${pkg}.src.outputHash")" || return 1
-  cache_private_release "${update_info}" "${version}" "${hash}" >/dev/null
 }
 
 # Print each root input whose locked revision differs between two lock files.
@@ -439,11 +386,6 @@ update_package() {
   if ! current="$(quiet nix eval --raw ".#packages.${systems[0]}.${pkg}.version")" \
     || ! update_info="$(quiet nix eval --json ".#packages.${systems[0]}.${pkg}.updateInfo")"; then
     failed "${pkg}" "could not evaluate its version and update metadata"
-    return 0
-  fi
-  if jq -e '.privateUrlKey' <<<"${update_info}" >/dev/null \
-    && ! private_source "$(jq -r '.privateUrlKey' <<<"${update_info}")" >/dev/null 2>&1; then
-    log "${pkg}: private source configuration unavailable; see docs/rex.md; skipping"
     return 0
   fi
   if ! latest="$(latest_version "${update_info}")"; then
@@ -645,7 +587,7 @@ usage() {
 Update flake inputs, generated skill files, manually packaged binaries and
 pinned container images.
 
-Usage: ./update [--apply [--majors] [--held] | --fetch PACKAGE]
+Usage: ./update [--apply [--majors] [--held]]
 
   (none)    Report the package and image updates available; change nothing.
   --apply   Update every flake input, regenerate the skill files and bump
@@ -659,8 +601,6 @@ Usage: ./update [--apply [--majors] [--held] | --fetch PACKAGE]
   --held    Also bump packages marked held (held = true in updateInfo).
             Without it, a held package stays put and a "note:" line names
             the newer version. Read its release notes first.
-  --fetch PACKAGE
-            Cache a pinned private download without updating any files or inputs.
   -h, --help
 
 The GitHub token comes from GH_TOKEN, GITHUB_TOKEN or \`gh auth token\`.
@@ -668,8 +608,6 @@ EOF
 }
 
 main() {
-  local fetch_package=""
-
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --apply)
@@ -684,14 +622,6 @@ main() {
         HELD=true
         shift
         ;;
-      --fetch)
-        if [[ $# -lt 2 || "$2" == -* ]]; then
-          log "--fetch requires a package name"
-          exit 2
-        fi
-        fetch_package="$2"
-        shift 2
-        ;;
       -h|--help)
         usage
         exit 0
@@ -704,11 +634,6 @@ main() {
     esac
   done
 
-  if [[ "${APPLY}" == true && -n "${fetch_package}" ]]; then
-    log "Use --apply or --fetch, not both"
-    exit 2
-  fi
-
   require_tool nix
   require_tool curl
   require_tool jq
@@ -720,12 +645,6 @@ main() {
 
   cd "${BASEDIR}"
   trap report_exit_status EXIT
-
-  if [[ -n "${fetch_package}" ]]; then
-    program_status working "Caching ${fetch_package}"
-    fetch_private_package "${fetch_package}"
-    exit 0
-  fi
 
   if [[ "${APPLY}" == true ]]; then
     update_inputs

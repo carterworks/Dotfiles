@@ -138,22 +138,3 @@ resource "truenas_cronjob" "this" {
     prevent_destroy = true
   }
 }
-
-import {
-  to = truenas_init_shutdown_script.enable_linger_carter
-  id = 1
-}
-
-resource "truenas_init_shutdown_script" "enable_linger_carter" {
-  type    = "COMMAND"
-  when    = "POSTINIT"
-  command = "/usr/bin/loginctl enable-linger carter"
-  script  = ""
-  comment = "Start T3 Code after reboot for carter"
-  enabled = true
-  timeout = 10
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}

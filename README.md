@@ -132,7 +132,7 @@ must match a flake host.
 - [Jellyfin](docs/jellyfin.md): family access from the internet, and what protects it
 - [TrueNAS](docs/truenas.md): the NAS's shares, ACLs, accounts and tasks, managed
   with OpenTofu from `infra/truenas/`
-- [Rex](docs/rex.md): the macOS client
+- [Rex](docs/rex.md): the macOS client, and the personal servers on scylla, prostagma and eltoro
 - [Zsh](docs/zsh.md): the workstation shell, and which programs start it
 - [KDE](docs/kde.md): which KDE settings the repository holds, and how they
   reach scylla
