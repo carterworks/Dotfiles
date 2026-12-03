@@ -160,16 +160,27 @@ remains:
    `/root/reindex`, and the unreferenced store paths, which a garbage
    collection removes.
 
-## 8. Fish in terminals
+## 8. Fish in terminals, bash for logins
 
-Terminals start Fish instead of zsh ([Shell](shell.md)).
+Terminals start Fish and every login shell is bash ([Shell](shell.md)).
 
 1. On scylla and the Mac, stop Herdr if it still runs (`pkill -x herdr`), run
    `./install`, then open a new Ghostty window: the prompt is Fish
-   (`echo $FISH_VERSION` prints a version).
-2. In Rex for Mac, set scylla's saved host startup command to
+   (`echo $FISH_VERSION` prints a version). On the Mac, nix-darwin now manages
+   `/etc/shells`; if `./install` stops on unexpected files in `/etc`, the file
+   was edited by hand, so move it to `/etc/shells.before-nix-darwin` and run
+   `./install` again.
+2. Mac: make Nix's bash the login shell with
+   `chsh -s /run/current-system/sw/bin/bash`, then open a new Claude Code
+   session and check that its Bash tool reports bash (`echo $BASH_VERSION`
+   prints 5.x). Confirm the agent daemons came back, as in stage 6 step 3, and
+   now start through bash: `launchctl print gui/$(id -u)/org.nix-community.home.opencode2`
+   lists `bash` under `arguments`.
+3. In Rex for Mac, set scylla's saved host startup command to
    `/run/current-system/sw/bin/fish` (Settings > Remote Hosts).
-3. **No return.** On scylla and the Mac, delete what zsh and Herdr left behind:
+4. eltoro, after its auto-upgrade: `ssh root@eltoro 'echo $0'` prints
+   `bash`.
+5. **No return.** On scylla and the Mac, delete what zsh and Herdr left behind:
    `rm -rf ~/.zsh_history ~/.cache/zsh ~/.config/herdr ~/.local/state/herdr`.
    Atuin keeps the shell history.
 

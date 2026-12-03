@@ -61,7 +61,7 @@ let
     Install.WantedBy = [ "default.target" ];
   };
 
-  # LaunchAgents do not inherit a login shell's PATH, so start through zsh's
+  # LaunchAgents do not inherit a login shell's PATH, so start through bash's
   # login init to pick up the path nix-darwin computes instead of baking one in.
   mkLaunchdAgent = name: executable: args: {
     enable = true;
@@ -69,7 +69,7 @@ let
     config = {
       LimitLoadToSessionType = "Aqua";
       ProgramArguments = [
-        "${pkgs.zsh}/bin/zsh"
+        "${lib.getExe pkgs.bashInteractive}"
         "--login"
         "-c"
         "exec ${lib.escapeShellArgs ([ executable ] ++ args)}"

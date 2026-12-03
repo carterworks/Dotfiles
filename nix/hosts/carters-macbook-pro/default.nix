@@ -107,6 +107,8 @@ in
   };
 
   programs.fish.enable = true;
+  # Lets `chsh` make Nix's bash the login shell; macOS's /bin/bash is 3.2.
+  environment.shells = [ pkgs.bashInteractive ];
 
   system.configurationRevision = self.rev or self.dirtyRev or null;
   system.primaryUser = "cmcbride";

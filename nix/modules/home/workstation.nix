@@ -52,6 +52,8 @@ in
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
     ".config/opencode/AGENTS.md" = link "agents/AGENTS.md";
     ".copilot/copilot-instructions.md" = link "agents/AGENTS.md";
+    # Takes over the hand-written one, which only added ~/.local/bin to PATH.
+    ".profile".force = true;
   };
 
   # Keep work-only MCP entries out of the checkout when Copilot edits its config.
@@ -138,6 +140,37 @@ in
     '';
   };
 
+  # Login and agent shells are bash: environment and PATH only, so none of the
+  # interactive tools (zoxide's cd, eza's ls, starship) change what agents run.
+  programs.bash.enable = true;
+  home.shell.enableBashIntegration = false;
+  home.sessionPath = [ "$HOME/.local/bin" ];
+  # Apple's /etc/profile runs path_helper, which moves /usr/bin and the rest of
+  # /etc/paths in front of Nix. nix-darwin's /etc/bashrc repairs that only in
+  # the first login shell, not in a nested one such as an agent's `bash -lc`
+  # from a Fish terminal, so move those entries back behind the others. POSIX
+  # sh, because sh also reads ~/.profile.
+  programs.bash.profileExtra = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ''
+    __system_paths="
+    $(for file in /etc/paths /etc/paths.d/*; do [ -r "$file" ] && cat "$file" && echo; done)
+    "
+    __front=
+    __back=
+    __rest="$PATH:"
+    while [ -n "$__rest" ]; do
+      __entry=''${__rest%%:*}
+      __rest=''${__rest#*:}
+      case $__system_paths in
+        *"
+    $__entry
+    "*) __back="$__back:$__entry" ;;
+        *) __front="$__front:$__entry" ;;
+      esac
+    done
+    __path="$__front$__back"
+    PATH=''${__path#:}
+    unset __system_paths __front __back __rest __entry __path file
+  '';
   programs.zellij.settings.default_shell = "fish";
 
   programs.atuin = {
