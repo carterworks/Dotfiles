@@ -12,6 +12,7 @@ Root on the servers keeps Fish.
 | Zellij | `programs.zellij.settings.default_shell` in the same file |
 | Herdr | `default_shell` in `herdr/config.toml` |
 | Rex (Mac) | `Workspace.terminalStartupCommand` in `nix/hosts/carters-macbook-pro/default.nix` |
+| Rex server on scylla | The saved host's startup command in Rex for Mac, set by hand ([Rex](rex.md#linux-servers)); otherwise bash |
 | `opencode2` and `t3` LaunchAgents (Mac) | `mkLaunchdAgent` in `nix/modules/home/agent-daemons.nix`, as a login shell for `PATH` |
 
 ## How it is put together

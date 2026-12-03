@@ -97,9 +97,10 @@ cannot show the two checks below.
    resolves through `home-manager-files`
    ([README, config files](../README.md#config-files)). The 31 `*.hm-backup`
    files from before 2026-11-10 come from earlier Home Manager runs and can be
-   deleted. Delete the links Dotbot left that Home Manager does not own:
-   `~/.config/rex/init.lua` and the dangling links in `~/.local/bin`,
-   `~/.config`, `~/.claude` and `~/.agents`.
+   deleted. Delete the links Dotbot left that Home Manager does not own: the
+   dangling links in `~/.local/bin`, `~/.config`, `~/.claude` and `~/.agents`.
+   Home Manager now writes `~/.config/rex/init.lua` and moves Dotbot's link
+   there to `init.lua.hm-backup`; delete that too.
 
 ## 3. Monitoring
 

@@ -287,5 +287,7 @@ in
       prostagma = self.nixosConfigurations.prostagma.config;
     };
     scylla = scylla.config.system.build.toplevel;
+    # Rex's flake follows this nixpkgs, whose patchelf can break its binary.
+    rex = nixpkgs.legacyPackages.x86_64-linux.linkFarm "rex-checks" self.inputs.rex.checks.x86_64-linux;
   };
 }
