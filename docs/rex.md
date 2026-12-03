@@ -69,8 +69,7 @@ Then, in Rex for Mac, choose **Add Remote Host…** and enter
 on the iPhone, `<host>.dropbear-tortoise.ts.net:7297` (prostagma:
 `ssh://carter@prostagma.dropbear-tortoise.ts.net`, with a key its
 `authorizedKeys` trusts). A
-remote terminal starts the account's login shell (bash for carter, Fish for
-root on eltoro) unless the saved host sets a startup command
+remote terminal starts the account's login shell (bash) unless the saved host sets a startup command
 (Settings > Remote Hosts); for Fish on scylla, set it to
 `/run/current-system/sw/bin/fish`. From a shell,
 `rex -S ssh://carter@scylla ls` lists its sessions. The server's log is in

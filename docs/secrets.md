@@ -255,9 +255,8 @@ ssh "$host" 'sudo systemctl restart sshd'
 The fresh container answers with its template's host key until `sshd`
 restarts, so the first connection may need its `known_hosts` entry removed
 (`ssh-keygen -R <host>`). Afterwards `ssh-keyscan -t ed25519 <host> |
-ssh-keygen -lf -` must show the fingerprint the host had before. On eltoro,
-root's login shell is fish, which runs the same double-quoted command; there is
-no `sudo`, so drop it.
+ssh-keygen -lf -` must show the fingerprint the host had before. On eltoro there
+is no `sudo`, so drop it.
 
 A rebuilt host with a fresh key instead fails every `fnox-secret-*` unit, and
 only the services that require them, until it is enrolled as above.
@@ -440,8 +439,7 @@ hand it to the agent. Read as `hermes`, it can only return what the agent can
 already read. The backup holds whatever the agent left in those files, and
 restoring it as `hermes` gives the agent nothing beyond its own.
 
-Refresh the backup after the agent's store changes. Root's login shell on
-eltoro is fish, which runs `runuser … cat …` as a plain command:
+Refresh the backup after the agent's store changes:
 
 ```bash
 for pair in ELTORO_HERMES_AGE_KEY:/var/lib/hermes/.config/fnox/age.txt \
