@@ -6,21 +6,6 @@
 }:
 
 let
-  agentInhibitor =
-    if pkgs.stdenv.hostPlatform.isDarwin then
-      [
-        "/usr/bin/caffeinate"
-        "-is"
-      ]
-    else
-      [
-        (lib.getExe' pkgs.systemd "systemd-inhibit")
-        "--what=idle:sleep"
-        "--who=coding-agent"
-        "--why=Coding agent is running"
-        "--mode=block"
-      ];
-
   # The README clones the repo here on every machine. Links point into this
   # checkout rather than the store, so edits apply without a rebuild and
   # programs that rewrite their own config (KDE does) can still write.
@@ -67,6 +52,8 @@ in
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
     ".config/opencode/AGENTS.md" = link "agents/AGENTS.md";
     ".copilot/copilot-instructions.md" = link "agents/AGENTS.md";
+    # Takes over the hand-written one, which only added ~/.local/bin to PATH.
+    ".profile".force = true;
   };
 
   # Keep work-only MCP entries out of the checkout when Copilot edits its config.
@@ -88,9 +75,6 @@ in
   home.shell.enableShellIntegration = true;
   xdg.configFile."git/aliases".source = ../../../git/aliases;
   xdg.configFile."fish/completions/codex.fish".source = ../../../fish/completions/codex.fish;
-  xdg.configFile."fish/completions/oc.fish".text = ''
-    complete -c oc -w opencode2
-  '';
   xdg.configFile."fish/completions/pnpm.fish".source = ../../../fish/completions/pnpm.fish;
   xdg.configFile."fish/completions/tinty.fish".source = ../../../fish/completions/tinty.fish;
   xdg.configFile."fish/completions/scout.fish".source = ../../../fish/completions/scout.fish;
@@ -118,124 +102,6 @@ in
           end
 
           command mkdir -p -- "$argv[1]"; and cd -- "$argv[1]"
-      end
-
-      function __herdr_agent_tab
-          set -l herdr_args
-          set -l workspace_args
-          set -l attach_to_herdr false
-          set -l agent_command ${lib.escapeShellArgs agentInhibitor} $argv
-
-          if set -q HERDR_ENV
-              command $agent_command
-              return
-          end
-
-          set herdr_args --session default
-          set attach_to_herdr true
-
-          set -l workspace_json (command herdr $herdr_args workspace list 2>&1)
-          set -l workspace_status $status
-
-          if test $workspace_status -ne 0
-              set -l error_code (printf '%s\n' $workspace_json | ${lib.getExe pkgs.jq} -r '.error.code // empty')
-              if test "$error_code" != server_not_running
-                  printf '%s\n' $workspace_json >&2
-                  return $workspace_status
-              end
-
-              command herdr $herdr_args server </dev/null >/dev/null 2>&1 &
-              disown $last_pid 2>/dev/null
-
-              for attempt in (seq 1 100)
-                  set workspace_json (command herdr $herdr_args workspace list 2>&1)
-                  set workspace_status $status
-                  test $workspace_status -eq 0; and break
-                  sleep 0.05
-              end
-
-              if test $workspace_status -ne 0
-                  printf '%s\n' $workspace_json >&2
-                  return $workspace_status
-              end
-          end
-
-          set -l workspace_id (printf '%s\n' $workspace_json | ${lib.getExe pkgs.jq} -er '.result.workspaces[] | select(.focused) | .workspace_id')
-          or return
-          set workspace_args --workspace "$workspace_id"
-
-          set -l tab_json (command herdr $herdr_args tab create $workspace_args --cwd "$PWD" --focus)
-          or return
-          set -l pane_id (printf '%s\n' $tab_json | ${lib.getExe pkgs.jq} -er '.result.root_pane.pane_id')
-          or return
-          set -l command_line (string join ' ' -- (string escape -- $agent_command))
-          command herdr $herdr_args pane run "$pane_id" "$command_line"
-          or return
-
-          if test "$attach_to_herdr" = true
-              command herdr session attach default
-          end
-      end
-
-      function __oc_copy_osc52 --description 'Copy text through OSC 52'
-          set -l text "$argv[1]"
-
-          set -l osc52_copied false
-          if test -w /dev/tty
-              if command -qs base64; and command -qs awk
-                  set -l osc52_payload (printf '%s' "$text" | command base64 | string collect)
-                  if printf '%s' "$osc52_payload" | command awk '{ payload = payload $0 } END { printf "%c]52;c;%s%c", 27, payload, 7 }' > /dev/tty
-                      set osc52_copied true
-                  end
-              end
-          end
-
-          if test "$osc52_copied" != true
-              echo 'oc: OSC 52 clipboard copy is unavailable; password was not copied' >&2
-              return 1
-          end
-      end
-
-      function oc --wraps=opencode2 --description 'Launch OpenCode in a new Herdr tab'
-          if test "$argv[1]" = pair
-              set -l pair_output_file (command mktemp)
-              or return
-
-              command opencode2 pair | command tee "$pair_output_file"
-              set -l pair_status $pipestatus[1]
-              set -l pair_output (command cat "$pair_output_file")
-              command rm -f "$pair_output_file"
-              if test $pair_status -ne 0
-                  return $pair_status
-              end
-
-              set -l password (string match --regex --groups-only '^  Password[[:space:]]+(.+)$' -- $pair_output)
-              if test (count $password) -ne 1
-                  echo 'oc: could not find the password in opencode2 pair output' >&2
-                  return 1
-              end
-
-              __oc_copy_osc52 "$password"
-              return $status
-          end
-
-          __herdr_agent_tab opencode2 $argv
-      end
-
-      function ocpw --description 'Print and copy the OpenCode pairing password'
-          set -l pair_output (command opencode2 pair)
-          or return
-
-          set -l password (string match --regex --groups-only '^  Password[[:space:]]+(.+)$' -- $pair_output)
-          if test (count $password) -ne 1
-              echo 'ocpw: could not find the password in opencode2 pair output' >&2
-              return 1
-          end
-
-          echo "$password"
-
-          __oc_copy_osc52 "$password"
-          return $status
       end
 
       if test -e "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" && command -qs babelfish
@@ -274,152 +140,38 @@ in
     '';
   };
 
-  # zsh/zshrc.zsh sets these up itself: a cached compinit, and starship, atuin,
-  # zoxide and direnv from cached init scripts. Home Manager's integrations
-  # would rerun each tool's init on every start, and fzf's would take Tab.
-  programs.starship.enableZshIntegration = false;
-  programs.atuin.enableZshIntegration = false;
-  programs.zoxide.enableZshIntegration = false;
-  programs.direnv.enableZshIntegration = false;
-  programs.fzf.enableZshIntegration = false;
-  programs.zellij.settings.default_shell = "zsh";
-
-  programs.zsh = {
-    enableCompletion = false;
-    history = {
-      size = 20000;
-      save = 20000;
-      ignoreDups = true;
-      ignoreAllDups = true;
-      ignoreSpace = true;
-      saveNoDups = true;
-      share = true;
-    };
-    envExtra = ''
-      path=(~/.local/bin $path)
-      [[ -d ~/.lmstudio/bin ]] && path+=(~/.lmstudio/bin)
-    '';
-    initContent = ''
-      ZSH_PLUGIN_AUTOSUGGESTIONS=${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-      ZSH_PLUGIN_COMPLETIONS=${pkgs.zsh-completions}/share/zsh/site-functions
-      ZSH_PLUGIN_FAST_SYNTAX=${pkgs.zsh-fast-syntax-highlighting}/share/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
-      ZSH_PLUGIN_FZF_TAB=${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
-      source ${lib.escapeShellArg "${checkout}/zsh/zshrc.zsh"}
-
-      _zff_cache_source fnox ${lib.getExe' pkgs.fnox "fnox"} ${lib.getExe' pkgs.fnox "fnox"} activate zsh
-      [[ -x /opt/homebrew/bin/brew ]] && _zff_cache_source brew /opt/homebrew/bin/brew /opt/homebrew/bin/brew shellenv zsh
-
-      if (( $+commands[hx] )); then
-        export EDITOR=hx
-      elif (( $+commands[helix] )); then
-        export EDITOR=helix
-        alias hx=helix
-      else
-        for editor in nvim vim vi micro nano; do
-          (( $+commands[$editor] )) && { export EDITOR=$editor; break; }
-        done
-        unset editor
-      fi
-
-      mkcd() {
-        if (( $# != 1 )); then
-          print -u2 'Usage: mkcd <directory>'
-          return 2
-        fi
-        command mkdir -p -- "$1" && cd -- "$1"
-      }
-
-      # Runs a coding agent in a new Herdr tab, starting the Herdr server if needed,
-      # with sleep inhibited while it runs.
-      __herdr_agent_tab() {
-        local -a agent_command=(${lib.escapeShellArgs agentInhibitor} "$@")
-        if [[ -n ''${HERDR_ENV-} ]]; then
-          command "''${agent_command[@]}"
-          return
-        fi
-
-        local -a herdr_args=(--session default)
-        local workspace_json workspace_status error_code attempt
-        workspace_json=$(command herdr $herdr_args workspace list 2>&1)
-        workspace_status=$?
-        if (( workspace_status != 0 )); then
-          error_code=$(print -r -- "$workspace_json" | ${lib.getExe pkgs.jq} -r '.error.code // empty')
-          if [[ $error_code != server_not_running ]]; then
-            print -ru2 -- "$workspace_json"
-            return $workspace_status
-          fi
-          command herdr $herdr_args server </dev/null >/dev/null 2>&1 &!
-          for attempt in {1..100}; do
-            workspace_json=$(command herdr $herdr_args workspace list 2>&1)
-            workspace_status=$?
-            (( workspace_status == 0 )) && break
-            sleep 0.05
-          done
-          if (( workspace_status != 0 )); then
-            print -ru2 -- "$workspace_json"
-            return $workspace_status
-          fi
-        fi
-
-        local workspace_id tab_json pane_id
-        workspace_id=$(print -r -- "$workspace_json" | ${lib.getExe pkgs.jq} -er '.result.workspaces[] | select(.focused) | .workspace_id') || return
-        tab_json=$(command herdr $herdr_args tab create --workspace "$workspace_id" --cwd "$PWD" --focus) || return
-        pane_id=$(print -r -- "$tab_json" | ${lib.getExe pkgs.jq} -er '.result.root_pane.pane_id') || return
-        command herdr $herdr_args pane run "$pane_id" "''${(j: :)''${(@q-)agent_command}}" || return
-        command herdr session attach default
-      }
-
-      __oc_copy_osc52() {
-        local payload
-        if [[ -w /dev/tty ]] && payload=$(print -rn -- "$1" | command base64 | command tr -d '\n'); then
-          printf '\e]52;c;%s\a' "$payload" >/dev/tty && return 0
-        fi
-        print -u2 'oc: OSC 52 clipboard copy is unavailable; password was not copied'
-        return 1
-      }
-
-      # Prints the one "  Password <value>" line's value from opencode2 pair output.
-      __oc_pair_password() {
-        local line
-        local -a found
-        for line in "''${(@f)1}"; do
-          [[ $line =~ '^  Password[[:space:]]+(.+)$' ]] && found+=("$match[1]")
-        done
-        (( $#found == 1 )) && print -r -- "$found[1]"
-      }
-
-      oc() {
-        if [[ ''${1-} == pair ]]; then
-          local output_file pair_status password
-          output_file=$(command mktemp) || return
-          command opencode2 pair | command tee "$output_file"
-          pair_status=''${pipestatus[1]}
-          local pair_output=$(<"$output_file")
-          command rm -f -- "$output_file"
-          (( pair_status == 0 )) || return $pair_status
-          if ! password=$(__oc_pair_password "$pair_output"); then
-            print -u2 'oc: could not find the password in opencode2 pair output'
-            return 1
-          fi
-          __oc_copy_osc52 "$password"
-          return
-        fi
-        __herdr_agent_tab opencode2 "$@"
-      }
-      _zff_completes_as[oc]=opencode2
-
-      ocpw() {
-        local pair_output password
-        pair_output=$(command opencode2 pair) || return
-        if ! password=$(__oc_pair_password "$pair_output"); then
-          print -u2 'ocpw: could not find the password in opencode2 pair output'
-          return 1
-        fi
-        print -r -- "$password"
-        __oc_copy_osc52 "$password"
-      }
-    '';
-  };
+  # Login and agent shells are bash: environment and PATH only, so none of the
+  # interactive tools (zoxide's cd, eza's ls, starship) change what agents run.
+  programs.bash.enable = true;
+  home.shell.enableBashIntegration = false;
+  home.sessionPath = [ "$HOME/.local/bin" ];
+  # Apple's /etc/profile runs path_helper, which moves /usr/bin and the rest of
+  # /etc/paths in front of Nix. nix-darwin's /etc/bashrc repairs that only in
+  # the first login shell, not in a nested one such as an agent's `bash -lc`
+  # from a Fish terminal, so move those entries back behind the others. POSIX
+  # sh, because sh also reads ~/.profile.
+  programs.bash.profileExtra = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ''
+    __system_paths="
+    $(for file in /etc/paths /etc/paths.d/*; do [ -r "$file" ] && cat "$file" && echo; done)
+    "
+    __front=
+    __back=
+    __rest="$PATH:"
+    while [ -n "$__rest" ]; do
+      __entry=''${__rest%%:*}
+      __rest=''${__rest#*:}
+      case $__system_paths in
+        *"
+    $__entry
+    "*) __back="$__back:$__entry" ;;
+        *) __front="$__front:$__entry" ;;
+      esac
+    done
+    __path="$__front$__back"
+    PATH=''${__path#:}
+    unset __system_paths __front __back __rest __entry __path file
+  '';
+  programs.zellij.settings.default_shell = "fish";
 
   programs.atuin = {
     settings = {
@@ -584,7 +336,7 @@ in
         font_family = "Iosevka Term";
         font_size = 16;
         shell = {
-          program = "zsh";
+          program = "fish";
         };
       };
       title_bar = {
@@ -659,7 +411,7 @@ in
     enable = true;
     package = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
     settings = {
-      command = lib.getExe config.programs.zsh.package;
+      command = lib.getExe config.programs.fish.package;
       shell-integration-features = "ssh-terminfo,ssh-env";
     };
   };

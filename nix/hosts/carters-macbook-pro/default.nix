@@ -106,15 +106,9 @@ in
     ];
   };
 
-  programs.zsh = {
-    enable = true;
-    # zsh/zshrc.zsh runs a cached compinit; these would add an uncached one, plus
-    # bashcompinit and a prompt it replaces, to every interactive zsh (~150 ms).
-    enableCompletion = false;
-    enableBashCompletion = false;
-    promptInit = "";
-  };
   programs.fish.enable = true;
+  # Lets `chsh` make Nix's bash the login shell; macOS's /bin/bash is 3.2.
+  environment.shells = [ pkgs.bashInteractive ];
 
   system.configurationRevision = self.rev or self.dirtyRev or null;
   system.primaryUser = "cmcbride";
@@ -133,7 +127,7 @@ in
       SUEnableAutomaticChecks = false;
       SUAutomaticallyUpdate = false;
       "Workspace.terminalFontPointSize" = 14.0;
-      "Workspace.terminalStartupCommand" = lib.getExe pkgs.zsh;
+      "Workspace.terminalStartupCommand" = lib.getExe pkgs.fish;
     };
     dock = {
       autohide = true;

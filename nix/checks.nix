@@ -10,7 +10,7 @@ let
     system:
     let
       pkgs = nixpkgs.legacyPackages.${system};
-      inherit (self.packages.${system}) agent-browser herdr hunk;
+      inherit (self.packages.${system}) agent-browser hunk;
       # ./update copies `generated` into the tree; the check keeps them equal.
       skill =
         directory: generated:
@@ -28,11 +28,6 @@ let
       agent-browser-skill = skill "agent-browser" (
         pkgs.runCommand "agent-browser-skill-${agent-browser.version}.md" { } ''
           cp "$(${agent-browser}/bin/agent-browser skills path agent-browser)/SKILL.md" "$out"
-        ''
-      );
-      herdr-skill = skill "herdr" (
-        pkgs.runCommand "herdr-skill-${herdr.version}.md" { } ''
-          ${herdr}/bin/herdr --skill > "$out"
         ''
       );
       hunk-skill = skill "hunk-review" (
@@ -116,39 +111,6 @@ let
         python3 ${source}/.github/test-report.py
         touch "$out"
       '';
-      # zsh/zshrc.zsh loads with the real plugins and registers its completions.
-      # The interactive behavior (picker, suggestions, Fish parity) needs a terminal,
-      # Fish and Atuin, so tests/zsh/ covers that on a workstation instead.
-      zsh =
-        pkgs.runCommandLocal "zsh-check"
-          {
-            nativeBuildInputs = [
-              pkgs.zsh
-              pkgs.carapace
-            ];
-          }
-          ''
-            for file in ${source}/zsh/zshrc.zsh ${source}/zsh/try ${source}/zsh/fish-env-to-zsh \
-              ${source}/zsh/sync-atuin-history ${source}/zsh/completions/_* ${source}/tests/zsh/*.zsh; do
-              zsh -n "$file"
-            done
-            export HOME=$TMPDIR ZSH_FISH_FEEL_SKIP_EXIT_SYNC=1 ZSH_FISH_FEEL_NO_DIRENV=1
-            export ZSH_PLUGIN_AUTOSUGGESTIONS=${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-            export ZSH_PLUGIN_COMPLETIONS=${pkgs.zsh-completions}/share/zsh/site-functions
-            export ZSH_PLUGIN_FAST_SYNTAX=${pkgs.zsh-fast-syntax-highlighting}/share/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
-            export ZSH_PLUGIN_FZF_TAB=${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
-            zsh -f -c '
-              source ${source}/zsh/zshrc.zsh || exit 1
-              (( $+_comps[git] )) || { print -u2 "carapace did not load"; exit 1 }
-              for file in ${source}/zsh/completions/_*; do
-                read -r first < $file
-                for name in ''${=first#\#compdef }; do
-                  [[ $_comps[$name] == ''${file:t} ]] || { print -u2 "$name completes with $_comps[$name], not ''${file:t}"; exit 1 }
-                done
-              done
-            '
-            touch "$out"
-          '';
       obsidian-sync-module =
         assert import ./tests/obsidian-sync.nix { inherit lib; };
         pkgs.runCommandLocal "obsidian-sync-module-check" { } ''
@@ -177,7 +139,6 @@ in
             inherit (theme) appearance apps colors;
             palettes = lib.mapAttrsToList (_: theme: theme.colors) home.dotfiles.desktopTheme.themes;
             files = {
-              herdr = home.xdg.configFile."herdr/config.toml".source;
               vicinaeTheme = home.xdg.dataFile."vicinae/themes/${home.dotfiles.desktopTheme.name}.toml".source;
               helixBuiltin = "${pkgs.helix-unwrapped.src}/runtime/themes/${theme.apps.helix}.toml";
               zellijBuiltin = "${pkgs.zellij-unwrapped.src}/zellij-utils/assets/themes/${theme.apps.zellij}.kdl";

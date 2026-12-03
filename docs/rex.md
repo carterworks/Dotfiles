@@ -14,8 +14,8 @@ the version and hash like any other package. The app runs from the read-only
 Nix store, so `nix/hosts/carters-macbook-pro/default.nix` turns off Sparkle's
 own update checks.
 
-New local terminals launch zsh using the same Nix executable as Ghostty,
-without changing the account's login shell. This is managed in
+New local terminals launch Fish without changing the account's login shell
+([Shell](shell.md)). This is managed in
 `nix/hosts/carters-macbook-pro/default.nix` through Rex's macOS preference
 `Workspace.terminalStartupCommand`, not through `init.lua`. It applies to
 new local tabs and splits; existing terminals and remote hosts are unchanged.
@@ -69,10 +69,9 @@ Then, in Rex for Mac, choose **Add Remote Host…** and enter
 on the iPhone, `<host>.dropbear-tortoise.ts.net:7297` (prostagma:
 `ssh://carter@prostagma.dropbear-tortoise.ts.net`, with a key its
 `authorizedKeys` trusts). A
-remote terminal starts the account's login shell (bash for carter, Fish for
-root on eltoro) unless the saved host sets a startup command
-(Settings > Remote Hosts); for zsh on scylla, set it to
-`/home/carter/.nix-profile/bin/zsh`. prostagma has no zsh. From a shell,
+remote terminal starts the account's login shell (bash) unless the saved host sets a startup command
+(Settings > Remote Hosts); for Fish on scylla, set it to
+`/run/current-system/sw/bin/fish`. From a shell,
 `rex -S ssh://carter@scylla ls` lists its sessions. The server's log is in
 `journalctl --user -u rex` on the host.
 
@@ -81,9 +80,9 @@ root on eltoro) unless the saved host sets a startup command
 Each Rex terminal sets `REX_BIN_DIR` to the directory of its server's CLI.
 NixOS and nix-darwin reset `PATH` at every shell start, so
 `nix/modules/common.nix` puts a nonempty `REX_BIN_DIR` back in front for bash
-and zsh on every host, `nix/modules/home/shell.nix` does it for Fish wherever
-Home Manager sets up a shell, and `zsh/zshrc.zsh` for the workstations' zsh. This keeps the CLI matched to its server without adding empty
-path entries outside Rex. See the
+on every host, and `nix/modules/home/shell.nix` does it for Fish wherever Home
+Manager sets up a shell. This keeps the CLI matched to its server without
+adding empty path entries outside Rex. See the
 [upstream PATH guidance](https://www.superlogical.com/rex/docs/automate/cli#path).
 
 ## Configuration

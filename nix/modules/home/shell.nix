@@ -17,7 +17,6 @@
         fish_add_path --path --prepend --move "$REX_BIN_DIR"
     end
   '';
-  programs.zsh.enable = true;
   programs.atuin.enable = true;
   programs.starship.enable = true;
   programs.git.enable = true;

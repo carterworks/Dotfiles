@@ -129,9 +129,9 @@ in
   networking.hostName = "eltoro";
   i18n.defaultLocale = "en_US.UTF-8";
 
-  # fish for root
+  # Root keeps the default bash login shell, so agents that ssh in get bash;
+  # start fish by hand for interactive work.
   programs.fish.enable = true;
-  users.users.root.shell = pkgs.fish;
 
   # ssh: key-only root access (deploy target)
   services.openssh = {
@@ -162,7 +162,7 @@ in
     group = "hermes";
     home = "/var/lib/hermes";
     createHome = true;
-    shell = pkgs.fish;
+    shell = pkgs.bashInteractive;
   };
 
   # Hermes reads .env during startup even when fnox supplies the

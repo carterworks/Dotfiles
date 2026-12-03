@@ -78,9 +78,9 @@ nix() {
       mv flake.lock.new flake.lock ;;
     *.generated.name)
       if [[ "$(jq -r .nodes.nixpkgs.locked.rev flake.lock)" == bbb* ]]; then
-        echo herdr-skill-2.md
+        echo hunk-skill-2.md
       else
-        echo herdr-skill-1.md
+        echo hunk-skill-1.md
       fi ;;
     build*) printf 'new skill\n' >generated-skill; echo "$PWD/generated-skill" ;;
     "store prefetch-file --json "*) echo "{\"hash\":\"sha256-new-${attr##*/}\"}" ;;
@@ -118,8 +118,8 @@ class ApplyTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         (self.root / "nix/packages").mkdir(parents=True)
-        (self.root / "agents/skills/generated/herdr").mkdir(parents=True)
-        (self.root / "agents/skills/generated/herdr/SKILL.md").write_text("old skill\n")
+        (self.root / "agents/skills/generated/hunk-review").mkdir(parents=True)
+        (self.root / "agents/skills/generated/hunk-review/SKILL.md").write_text("old skill\n")
         (self.root / "flake.nix").write_text("{ }\n")
         (self.root / "flake.lock").write_text(json.dumps({
             "nodes": {
@@ -143,7 +143,7 @@ class ApplyTests(unittest.TestCase):
         return bash(FAKE_NIX + '''
 BASEDIR="$PWD"
 STATUS_TTY=/dev/null
-SKILLS=(herdr-skill:herdr)
+SKILLS=(hunk-skill:hunk-review)
 main "$@"
 ''', *args, cwd=self.root, GH_TOKEN="test-token", TMPDIR=str(self.root))
 
@@ -154,7 +154,7 @@ main "$@"
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [
             "nixpkgs aaaaaaa (1970-01-01) -> bbbbbbb (1970-01-01)",
-            "agents/skills/generated/herdr/SKILL.md 1 -> 2",
+            "agents/skills/generated/hunk-review/SKILL.md 1 -> 2",
             "alpha 1.0 -> 2.0",
         ])
         self.assertIn("broken: could not update to 2.0; left at 1.0", result.stderr)
@@ -163,7 +163,7 @@ main "$@"
             '{ pname = "alpha"; version = "2.0"; hash = "sha256-new-alpha-2.0.tar.gz"; }\n')
         self.assertEqual(self.package("broken").read_text(), before)
         self.assertEqual(
-            (self.root / "agents/skills/generated/herdr/SKILL.md").read_text(), "new skill\n")
+            (self.root / "agents/skills/generated/hunk-review/SKILL.md").read_text(), "new skill\n")
 
     # The nightly merges what a partial run updated, so an abort, even one
     # whose failing command happened to exit 3, must not look like one.
@@ -171,7 +171,7 @@ main "$@"
         result = bash(FAKE_NIX + '''
 BASEDIR="$PWD"
 STATUS_TTY=/dev/null
-SKILLS=(herdr-skill:herdr)
+SKILLS=(hunk-skill:hunk-review)
 update_images() { return 3; }
 main "$@"
 ''', "--apply", cwd=self.root, GH_TOKEN="test-token", TMPDIR=str(self.root))

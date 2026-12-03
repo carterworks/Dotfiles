@@ -133,7 +133,7 @@ must match a flake host.
 - [TrueNAS](docs/truenas.md): the NAS's shares, ACLs, accounts and tasks, managed
   with OpenTofu from `infra/truenas/`
 - [Rex](docs/rex.md): the macOS client, and the personal servers on scylla, prostagma and eltoro
-- [Zsh](docs/zsh.md): the workstation shell, and which programs start it
+- [Shell](docs/shell.md): bash for logins and agents, Fish in terminals
 - [KDE](docs/kde.md): which KDE settings the repository holds, and how they
   reach scylla
 - [History rewrite](docs/history-rewrite.md): removing the KDE application

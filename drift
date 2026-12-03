@@ -26,8 +26,7 @@ for host in scylla prostagma eltoro; do
   fi
 
   # Activation replaces the /run/current-system link, so its mtime is when the
-  # running generation was activated. The command is also valid fish, root's
-  # login shell on eltoro. An activation that left units failed still runs the
+  # running generation was activated. An activation that left units failed still runs the
   # expected system, so the count is the only sign of it.
   if ! running="$(ssh -o BatchMode=yes -o ConnectTimeout=5 "${target}" 'readlink /run/current-system; stat -c %Y /run/current-system; systemctl --failed --no-legend | wc -l' 2>/dev/null)"; then
     printf '%-10s unreachable (%s)\n' "${host}" "${target}"

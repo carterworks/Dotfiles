@@ -151,20 +151,6 @@ let
         zip -q "$out" colors.tdesktop-theme background.png
       '';
   vicinaeSelection = (theme.apps.vicinae or { }).selection or colors.selection;
-  herdrColors = theme.apps.herdrColors // {
-    accent = colors.accent;
-    panel_bg = colors.background;
-    sidebar_bg = colors.background;
-    active_row_bg = colors.selection;
-    selection_bg = colors.hover;
-    surface0 = colors.surface;
-    surface1 = colors.hover;
-    surface_dim = colors.border;
-    overlay0 = colors.border;
-    overlay1 = colors.muted;
-    text = colors.text;
-    subtext0 = colors.muted;
-  };
   obsidianSource = pkgs.fetchFromGitHub theme.apps.obsidian.source;
   obsidianTheme = pkgs.runCommandLocal "obsidian-${cfg.name}" { } ''
     mkdir -p "$out"
@@ -256,7 +242,6 @@ in
                   (
                     [
                       "opencode/cli.json"
-                      "herdr/config.toml"
                       "helix/config.toml"
                       "zellij/config.kdl"
                       "zed/settings.json"
@@ -370,23 +355,6 @@ in
               };
             }
           );
-        };
-        "herdr/config.toml" = {
-          force = true;
-          onChange = ''
-            ${pkgs.herdr}/bin/herdr server reload-config >/dev/null 2>&1 || true
-          '';
-          text = builtins.readFile ../../../../herdr/config.toml + ''
-
-            [theme]
-            name = ${builtins.toJSON theme.apps.herdr}
-            auto_switch = false
-
-            [theme.custom]
-            ${lib.concatStringsSep "\n" (
-              lib.mapAttrsToList (name: color: "${name} = ${builtins.toJSON color}") herdrColors
-            )}
-          '';
         };
         "zed/themes/desktop-theme.json".source = pkgs.fetchurl theme.apps.zed.source;
         "desktop-theme/obsidian.json".source = obsidianSettings;
@@ -583,16 +551,16 @@ in
             [colors.accents]
             ${lib.concatStringsSep "\n" (
               lib.mapAttrsToList (name: color: "${name} = ${builtins.toJSON color}") {
-                inherit (theme.apps.herdrColors)
+                inherit (theme.apps.accents)
                   blue
                   green
                   red
                   yellow
                   ;
-                magenta = theme.apps.herdrColors.mauve;
-                purple = theme.apps.herdrColors.mauve;
-                cyan = theme.apps.herdrColors.teal;
-                orange = theme.apps.herdrColors.peach;
+                magenta = theme.apps.accents.mauve;
+                purple = theme.apps.accents.mauve;
+                cyan = theme.apps.accents.teal;
+                orange = theme.apps.accents.peach;
               }
             )}
 

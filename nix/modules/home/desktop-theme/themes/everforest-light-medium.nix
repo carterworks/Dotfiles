@@ -34,11 +34,8 @@
     # In OpenCode V2, run /themes to browse themes; mode is set separately.
     # https://opencode.ai/v2/docs/cli/theme
     opencode = "everforest";
-    # "terminal" follows Ghostty's palette. Built-in alternatives: search theme.name at
-    # https://herdr.dev/docs/config-reference/
-    herdr = "terminal";
     btop = "everforest-light-medium";
-    herdrColors = {
+    accents = {
       mauve = "#df69ba";
       green = "#8da101";
       yellow = "#dfa000";

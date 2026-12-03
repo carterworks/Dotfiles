@@ -35,7 +35,6 @@ in
   apps = {
     helix = "nord_light";
     opencode = "nord";
-    herdr = "terminal";
     btop = "nord-light";
     btopTheme = {
       main_bg = colors.background;
@@ -80,7 +79,7 @@ in
     # Darker than `colors.selection` so the focused row reads against
     # `background`, while staying above 4.5:1 against `text`.
     vicinae.selection = "#b4c2d3";
-    herdrColors = {
+    accents = {
       mauve = "#b48ead";
       green = "#96b17f";
       yellow = "#c5a565";
