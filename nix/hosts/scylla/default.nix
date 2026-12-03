@@ -322,12 +322,16 @@ in
 
   zramSwap = {
     enable = true;
-    memoryPercent = 50;
+    memoryPercent = 100;
   };
 
   boot.kernel.sysctl."vm.page-cluster" = 0;
 
-  systemd.oomd.enable = true;
+  systemd.oomd = {
+    enable = true;
+    enableUserSlices = true;
+    enableSystemSlice = true;
+  };
 
   environment.systemPackages = with pkgs; [
     cifs-utils
