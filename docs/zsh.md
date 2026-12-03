@@ -10,7 +10,6 @@ Root on the servers keeps Fish.
 | Ghostty | `programs.ghostty.settings.command` in `nix/modules/home/workstation.nix` |
 | Zed's terminal | `programs.zed-editor.userSettings.terminal.shell` in the same file |
 | Zellij | `programs.zellij.settings.default_shell` in the same file |
-| Herdr | `default_shell` in `herdr/config.toml` |
 | Rex (Mac) | `Workspace.terminalStartupCommand` in `nix/hosts/carters-macbook-pro/default.nix` |
 | Rex server on scylla | The saved host's startup command in Rex for Mac, set by hand ([Rex](rex.md#linux-servers)); otherwise bash |
 | `opencode2` and `t3` LaunchAgents (Mac) | `mkLaunchdAgent` in `nix/modules/home/agent-daemons.nix`, as a login shell for `PATH` |
@@ -20,7 +19,7 @@ Root on the servers keeps Fish.
 - `zsh/zshrc.zsh` is the whole interactive setup. Home Manager sources it from
   the checkout (`programs.zsh.initContent` in `workstation.nix`), so an edit
   applies to the next shell without a rebuild. That block also sets the plugin
-  paths and holds the zsh versions of `oc`, `ocpw` and `mkcd`.
+  paths and holds the zsh version of `mkcd`.
 - Inline suggestions come from history (zsh-autosuggestions). Atuin's history,
   including what Fish recorded, is exported to `~/.cache/zsh/atuin-history.zsh`
   by `zsh/sync-atuin-history` in the background and read with `fc -R`, so

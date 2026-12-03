@@ -51,8 +51,6 @@ assert "@import 'colors.css';" in Path(files["gtk4Css"]).read_text()
 with zipfile.ZipFile(files["telegram"]) as archive:
     assert f'windowBg: {colors["background"]};' in archive.read("colors.tdesktop-theme").decode()
 
-read_toml(files["herdr"])
-
 vicinae = read_toml(files["vicinaeTheme"])["colors"]["list"]["item"]
 assert vicinae["selection"]["background"] != vicinae["hover"]["background"], "Vicinae selection looks like hover"
 assert contrast(colors["text"], vicinae["selection"]["background"]) >= 4.5, "Vicinae selection text has low contrast"

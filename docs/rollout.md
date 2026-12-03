@@ -162,7 +162,7 @@ remains:
 
 ## 8. Zsh
 
-Terminals, Zed, Zellij, Herdr, Rex and the agent daemons start zsh instead of
+Terminals, Zed, Zellij, Rex and the agent daemons start zsh instead of
 Fish ([Zsh](zsh.md)). On the Mac and on scylla:
 
 1. Run `./install`, then open a new Ghostty window: the prompt is zsh

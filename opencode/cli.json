@@ -21,6 +21,5 @@
   },
   "debug": {
     "devtools": false
-  },
-  "plugins": ["./herdr-opencode"]
+  }
 }

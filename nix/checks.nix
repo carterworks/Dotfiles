@@ -10,7 +10,7 @@ let
     system:
     let
       pkgs = nixpkgs.legacyPackages.${system};
-      inherit (self.packages.${system}) agent-browser herdr hunk;
+      inherit (self.packages.${system}) agent-browser hunk;
       # ./update copies `generated` into the tree; the check keeps them equal.
       skill =
         directory: generated:
@@ -28,11 +28,6 @@ let
       agent-browser-skill = skill "agent-browser" (
         pkgs.runCommand "agent-browser-skill-${agent-browser.version}.md" { } ''
           cp "$(${agent-browser}/bin/agent-browser skills path agent-browser)/SKILL.md" "$out"
-        ''
-      );
-      herdr-skill = skill "herdr" (
-        pkgs.runCommand "herdr-skill-${herdr.version}.md" { } ''
-          ${herdr}/bin/herdr --skill > "$out"
         ''
       );
       hunk-skill = skill "hunk-review" (
@@ -177,7 +172,6 @@ in
             inherit (theme) appearance apps colors;
             palettes = lib.mapAttrsToList (_: theme: theme.colors) home.dotfiles.desktopTheme.themes;
             files = {
-              herdr = home.xdg.configFile."herdr/config.toml".source;
               vicinaeTheme = home.xdg.dataFile."vicinae/themes/${home.dotfiles.desktopTheme.name}.toml".source;
               helixBuiltin = "${pkgs.helix-unwrapped.src}/runtime/themes/${theme.apps.helix}.toml";
               zellijBuiltin = "${pkgs.zellij-unwrapped.src}/zellij-utils/assets/themes/${theme.apps.zellij}.kdl";

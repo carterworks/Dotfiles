@@ -11,7 +11,6 @@ in
     agent-browser
     claude-code
     codex
-    herdr
     hunk
     opencode-browse
     opencode2

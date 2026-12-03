@@ -92,7 +92,6 @@ The same selection configures:
 | --- | --- |
 | Helix | Built-in `everforest_light` (Light Medium) |
 | OpenCode V2 | Built-in `everforest`, explicitly in light mode |
-| Herdr | Terminal palette inherited from Ghostty; automatic switching disabled |
 | Zed | Pinned upstream Everforest Light Medium (regular) theme |
 | Obsidian | Pinned upstream Everforest theme, in light mode |
 | Zellij | Built-in `everforest-light` |
@@ -101,9 +100,8 @@ The same selection configures:
 
 These are existing application ports, not pixel-identical generated themes.
 Zed's theme is installed locally, so theme extension updates cannot change the
-pinned palette. Edit `opencode/cli.json` and `herdr/config.toml` for non-theme
-settings; Home Manager merges in the selected theme. Do not add a `[theme]`
-table to the Herdr base file.
+pinned palette. Edit `opencode/cli.json` for non-theme settings; Home Manager
+merges in the selected theme.
 The Obsidian build fixes one upstream selector so its light palette works
 without Style Settings; no palette colours are changed.
 

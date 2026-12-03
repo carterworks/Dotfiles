@@ -21,7 +21,6 @@
     git-crypt
     gnupg
     go
-    herdr
     home-assistant-cli
     hunk
     hyperfine
