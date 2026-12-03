@@ -179,6 +179,11 @@ in
     ./tv-screensaver.nix
   ];
 
+  # prostagma is a tagged node, so Rex's owner-only tailnet admission would admit
+  # nobody. Widening it would let every tailnet member and shared user in; Rex
+  # reaches it over SSH instead.
+  dotfiles.rex.tailnet = false;
+
   home-manager.users.carter = ./home.nix;
 
   nix.settings = {
@@ -328,6 +333,15 @@ in
       PasswordAuthentication = false;
       PermitEmptyPasswords = "no";
       PermitRootLogin = "prohibit-password";
+      # NixOS's default allows only the -etm MACs; the Rex iOS app, which
+      # reaches prostagma over SSH (dotfiles.rex.tailnet is off), needs
+      # hmac-sha2-256.
+      Macs = [
+        "hmac-sha2-512-etm@openssh.com"
+        "hmac-sha2-256-etm@openssh.com"
+        "umac-128-etm@openssh.com"
+        "hmac-sha2-256"
+      ];
     };
   };
 
