@@ -1,3 +1,5 @@
+{ lib, ... }:
+
 {
   home.stateVersion = "26.11";
   home.sessionVariables.EZA_ICON_SPACING = "2";
@@ -8,6 +10,13 @@
     enableFishIntegration = true;
   };
   programs.fish.enable = true;
+  # Fish's half of the REX_BIN_DIR hook in nix/modules/common.nix; last, so
+  # nothing moves another directory in front of it.
+  programs.fish.interactiveShellInit = lib.mkAfter ''
+    if set -q REX_BIN_DIR; and test -n "$REX_BIN_DIR"
+        fish_add_path --path --prepend --move "$REX_BIN_DIR"
+    end
+  '';
   programs.zsh.enable = true;
   programs.atuin.enable = true;
   programs.starship.enable = true;

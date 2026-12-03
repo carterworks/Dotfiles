@@ -107,10 +107,14 @@ in
 {
   imports = [
     ../../modules/nixos/common.nix
+    ../../modules/nixos/rex.nix
     ../../modules/nixos/server.nix
     ../../modules/nixos/jellyfin-outside.nix
     ./egress.nix
   ];
+
+  # eltoro has no carter account; its admins work as root.
+  dotfiles.rex.user = "root";
 
   # From eltoro, not prostagma, so the check does not lean on the host it checks.
   dotfiles.jellyfinOutside.enable = true;

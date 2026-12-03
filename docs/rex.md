@@ -1,7 +1,7 @@
 # Rex
 
-Rex runs as an app on the Mac and as a personal server on scylla and
-prostagma, which the Mac reaches over SSH. Both come from Superlogical's public
+Rex runs as an app on the Mac and as a personal server on scylla, prostagma
+and eltoro, which the Mac reaches over SSH. Both come from Superlogical's public
 downloads. The native Linux client is still in early access, so nothing here
 installs it.
 
@@ -22,12 +22,15 @@ new local tabs and splits; existing terminals and remote hosts are unchanged.
 
 ## Linux servers
 
-`nix/modules/nixos/rex.nix`, imported by scylla and prostagma, uses the Home
-Manager module from Rex's public flake (the `rex` input,
+`nix/modules/nixos/rex.nix`, imported by scylla, prostagma and eltoro, uses the
+Home Manager module from Rex's public flake (the `rex` input,
 `https://pkgs.superlogical.com/rex/nix/stable.tar.gz`). It runs a
 [personal server](https://www.superlogical.com/rex/docs/linux/server-modes#personal-server)
-as carter in the systemd user service `rex`, and lingering keeps it, and its
-sessions, running while carter is logged out. It listens only on its Unix
+in the systemd user service `rex`, and lingering keeps it, and its sessions,
+running while its account is logged out. It runs as carter, and on eltoro, which
+has no carter account and whose admins work as root, as root
+(`dotfiles.rex.user`). Rex sends no telemetry, so root's server needs nothing
+from eltoro's egress fence, which covers only `hermes`. It listens only on its Unix
 socket; the Mac reaches it over SSH, with nothing else to open.
 
 The flake's lock records the exact release, and `./update --apply` moves it to
@@ -52,22 +55,21 @@ ssh carter@scylla rex version
 ```
 
 Then, in Rex for Mac, choose **Add Remote Host…** and enter
-`ssh://carter@scylla` (or `ssh://carter@prostagma`). A remote terminal starts
-carter's login shell, bash, unless the saved host sets a startup command
+`ssh://carter@scylla` (or `ssh://carter@prostagma`, `ssh://root@eltoro`). A
+remote terminal starts the account's login shell (bash for carter, Fish for
+root on eltoro) unless the saved host sets a startup command
 (Settings > Remote Hosts); for zsh on scylla, set it to
 `/home/carter/.nix-profile/bin/zsh`. prostagma has no zsh. From a shell,
 `rex -S ssh://carter@scylla ls` lists its sessions. The server's log is in
 `journalctl --user -u rex` on the host.
-
-eltoro runs no Rex: it has no carter account, and its admins work as root.
 
 ## PATH
 
 Each Rex terminal sets `REX_BIN_DIR` to the directory of its server's CLI.
 NixOS and nix-darwin reset `PATH` at every shell start, so
 `nix/modules/common.nix` puts a nonempty `REX_BIN_DIR` back in front for bash
-and zsh on every host, and the Fish and zsh configurations on the workstations
-do the same. This keeps the CLI matched to its server without adding empty
+and zsh on every host, `nix/modules/home/shell.nix` does it for Fish wherever
+Home Manager sets up a shell, and `zsh/zshrc.zsh` for the workstations' zsh. This keeps the CLI matched to its server without adding empty
 path entries outside Rex. See the
 [upstream PATH guidance](https://www.superlogical.com/rex/docs/automate/cli#path).
 
