@@ -138,62 +138,7 @@ in
     '';
   };
 
-  # zsh/zshrc.zsh sets these up itself: a cached compinit, and starship, atuin,
-  # zoxide and direnv from cached init scripts. Home Manager's integrations
-  # would rerun each tool's init on every start, and fzf's would take Tab.
-  programs.starship.enableZshIntegration = false;
-  programs.atuin.enableZshIntegration = false;
-  programs.zoxide.enableZshIntegration = false;
-  programs.direnv.enableZshIntegration = false;
-  programs.fzf.enableZshIntegration = false;
-  programs.zellij.settings.default_shell = "zsh";
-
-  programs.zsh = {
-    enableCompletion = false;
-    history = {
-      size = 20000;
-      save = 20000;
-      ignoreDups = true;
-      ignoreAllDups = true;
-      ignoreSpace = true;
-      saveNoDups = true;
-      share = true;
-    };
-    envExtra = ''
-      path=(~/.local/bin $path)
-      [[ -d ~/.lmstudio/bin ]] && path+=(~/.lmstudio/bin)
-    '';
-    initContent = ''
-      ZSH_PLUGIN_AUTOSUGGESTIONS=${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-      ZSH_PLUGIN_COMPLETIONS=${pkgs.zsh-completions}/share/zsh/site-functions
-      ZSH_PLUGIN_FAST_SYNTAX=${pkgs.zsh-fast-syntax-highlighting}/share/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
-      ZSH_PLUGIN_FZF_TAB=${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
-      source ${lib.escapeShellArg "${checkout}/zsh/zshrc.zsh"}
-
-      _zff_cache_source fnox ${lib.getExe' pkgs.fnox "fnox"} ${lib.getExe' pkgs.fnox "fnox"} activate zsh
-      [[ -x /opt/homebrew/bin/brew ]] && _zff_cache_source brew /opt/homebrew/bin/brew /opt/homebrew/bin/brew shellenv zsh
-
-      if (( $+commands[hx] )); then
-        export EDITOR=hx
-      elif (( $+commands[helix] )); then
-        export EDITOR=helix
-        alias hx=helix
-      else
-        for editor in nvim vim vi micro nano; do
-          (( $+commands[$editor] )) && { export EDITOR=$editor; break; }
-        done
-        unset editor
-      fi
-
-      mkcd() {
-        if (( $# != 1 )); then
-          print -u2 'Usage: mkcd <directory>'
-          return 2
-        fi
-        command mkdir -p -- "$1" && cd -- "$1"
-      }
-    '';
-  };
+  programs.zellij.settings.default_shell = "fish";
 
   programs.atuin = {
     settings = {
@@ -358,7 +303,7 @@ in
         font_family = "Iosevka Term";
         font_size = 16;
         shell = {
-          program = "zsh";
+          program = "fish";
         };
       };
       title_bar = {
@@ -433,7 +378,7 @@ in
     enable = true;
     package = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
     settings = {
-      command = lib.getExe config.programs.zsh.package;
+      command = lib.getExe config.programs.fish.package;
       shell-integration-features = "ssh-terminfo,ssh-env";
     };
   };
