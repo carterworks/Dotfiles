@@ -29,8 +29,8 @@ Home Manager module from Rex's public flake (the `rex` input,
 in the systemd user service `rex`, and lingering keeps it, and its sessions,
 running while its account is logged out. It runs as carter, and on eltoro, which
 has no carter account and whose admins work as root, as root
-(`dotfiles.rex.user`). Rex sends no telemetry, so root's server needs nothing
-from eltoro's egress fence, which covers only `hermes`. It listens only on its Unix
+(`dotfiles.rex.user`). eltoro's egress fence covers only `hermes` and Nix
+builds, so root's server is unrestricted. It listens only on its Unix
 socket; the Mac reaches it over SSH, with nothing else to open.
 
 The flake's lock records the exact release, and `./update --apply` moves it to

@@ -14,6 +14,7 @@ host in this flake: `nix/hosts/eltoro/default.nix` holds the configuration,
   `/var/lib/hermes/.hermes/config.yaml` existing — nothing starts until the
   agent is onboarded
 - key-only SSH for root (deploy target)
+- a lingering Rex personal server for root ([Rex](rex.md#linux-servers))
 - Node.js, pnpm, Git, ripgrep, and fd for application development
 
 ## Application workspace
