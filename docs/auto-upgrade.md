@@ -1,37 +1,10 @@
 # Server auto-upgrade
 
-prostagma and eltoro switch themselves to the `release` branch every night
-(`system.autoUpgrade` in `nix/modules/nixos/server.nix`). Scylla and the Mac
-never do; run `./install` there.
-
-## When it is on
-
-Only once the private binary cache is configured
-(`dotfiles.binaryCache.publicKey`, step 2 of [Binary cache](binary-cache.md)).
-Until then the timer does not exist. `release` moves only to a commit that CI
-built and pushed to that cache, so with the cache a server fetches everything
-and builds nothing. Without it, a server would have to build whatever the
-public caches lack, and on eltoro the egress fence blocks build users from the
-network.
-
-Deploying the commit that sets the key (`./install prostagma`,
-`./install eltoro`) is what turns it on.
-
-## Schedule
-
-Every night at 04:30 America/Denver, plus a random delay of up to 30 minutes.
-If the host was down then, it runs at the next boot. That keeps it clear of
-Nix garbage collection (03:15), carter's profile prune on prostagma (02:45)
-and the weekly Docker prune and fstrim (Monday 00:00).
-
-The service runs, as root:
-
-```sh
-nixos-rebuild switch --refresh --flake github:carterworks/dotfiles/release#<host>
-```
-
-It evaluates on the host (eltoro peaks at about 0.9 GB of its 3 GB), fetches
-from the caches, activates, and sets the boot default. It never reboots.
+prostagma and eltoro switch themselves to the `release` branch every night;
+`system.autoUpgrade` in `nix/modules/nixos/server.nix` holds the schedule and
+why it needs the [binary cache](binary-cache.md). Scylla and the Mac never do;
+run `./install` there. The switch evaluates on the host (eltoro peaks at about
+0.9 GB of its 3 GB) and never reboots.
 
 ## What an unattended switch restarts
 
@@ -68,8 +41,10 @@ upgrade unit itself is never restarted mid-run. What that means here:
   units, and the host runs the new generation with those units failed. NixOS
   does not roll back by itself.
 
-Either way `nixos-upgrade.service` fails. Nothing sends a notification; it
-shows only where you look. On the host:
+Either way `nixos-upgrade.service` fails, and the host's `units` check on
+healthchecks.io alerts ([Monitoring](monitoring.md#alerts-healthchecksio)). On
+the host:
+
 
 ```sh
 systemctl --failed

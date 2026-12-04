@@ -8,8 +8,7 @@ and eltoro. The Mac gets nothing.
   `nix/hosts/prostagma/sso.nix`, published by the `tailscale-services` unit in
   `nix/hosts/prostagma/default.nix`.
 - **Agents:** `nix/modules/nixos/beszel-agent.nix`, imported on every NixOS
-  host by `common.nix`. Everything stays off while `dotfiles.beszel.hubKey` is
-  `null`: no agents, and no systems in the hub.
+  host by `common.nix`.
 
 ## Alerts: healthchecks.io
 
@@ -65,120 +64,74 @@ or a deploy; nothing in the repository does them.
 
 ## How it fits together
 
-- **Login.** On every gated site Caddy first deletes any `Remote-*` header the
-  client sent, then sends the request, except on the agents' path, through
-  Authelia's forward-auth, and passes on the `Remote-*` headers Authelia
-  returns. Beszel trusts `Remote-Email` (`TRUSTED_AUTH_HEADER`) and logs in the
-  user with that address, so one Authelia login is the whole of it. Beszel's
-  own password logins are off (`DISABLE_PASSWORD_AUTH`). Its first start
-  creates the account `carter@carter.works`, the address of the Authelia user,
-  and a PocketBase superuser of the same address, both with a random password
-  that is never stored.
-- **The account is read-only.** Every start sets its role to `readonly`. It
-  sees every dashboard and sets its own alerts and notifications; it cannot
-  read the agents' tokens back, make universal tokens, add network probes,
-  pause systems or send notifications to internal addresses. Systems are
-  declared in the repository, so nothing else is lost.
-- **Agents dial the hub.** Each agent opens a WebSocket to the hub
-  (`/api/beszel/agent-connect`, the one path the gate lets through), so with
-  `DISABLE_SSH` no agent listens on any port, LAN or tailnet. A desktop that
-  sleeps simply reconnects when it wakes. prostagma's own agent uses the hub's
-  loopback port, because a host cannot reach a Tailscale Service it hosts.
-- **Both sides authenticate.** The agent checks the hub's signature against
-  the hub's public key (`dotfiles.beszel.hubKey`, public, committed in plain
-  text). The hub checks the agent's token, and on its first connection pins
-  the agent's fingerprint, so a second machine with the same token is refused.
+The comments in `nix/hosts/prostagma/beszel.nix` and
+`nix/modules/nixos/beszel-agent.nix` cover the login header, the read-only
+account and how agents dial the hub. What they do not say:
+
+- **The hub pins each agent.** On its first connection the hub pins the
+  agent's fingerprint, so a second machine with the same token is refused.
   The fingerprint is a hash of the machine ID, which any user on that host can
-  read, so the token is the only credential an agent holds.
-  Each host has its own token, a secret in fnox (`BESZEL_TOKEN_<HOST>`),
-  encrypted to the hub, that host and the admin key only.
-- **Systems are declared.** On every start the hub writes its `config.yml`
-  from the host list in `beszel.nix` and the tokens, and Beszel syncs its
-  systems to it. A system added in the web interface is deleted at the next
-  restart; add hosts in the repository instead.
+  read, so the token is the only credential an agent holds. Each host's token,
+  `BESZEL_TOKEN_<HOST>` in fnox, is encrypted to the hub, that host and the
+  admin key only.
+- **Systems are declared.** A system added in the web interface is deleted at
+  the next restart; add hosts in the repository instead.
 
-## First deployment
+## The Tailscale Service
 
-1. **Owner:** deploy prostagma. With the hub key in the repository, the hub
-   starts with all three systems configured.
-2. **Owner:** in the Tailscale admin console, approve the `svc:beszel` Service
-   and make sure the tailnet policy lets you, scylla and eltoro reach it on
-   443. Grant it to them by name, not to `*`: tagged nodes match `*`, so such
-   a grant would also reach CI's `tag:ci` runners ("Tailscale policy" in
-   [Binary cache](binary-cache.md#tailscale-policy-you)). Until then
-   `tailscale-services` still succeeds and `tailscale serve status` lists the
-   route; Serve only prints that the Service awaits an admin's approval. If
-   the dashboard does not answer after the approval, restart the unit:
-   `ssh prostagma sudo systemctl restart tailscale-services`.
-3. Open `https://beszel.dropbear-tortoise.ts.net`: Authelia's login, then the
-   Beszel dashboard with prostagma, scylla and eltoro listed. Beszel's own
-   login form means the header did not arrive (see
-   [A host shows as down](#a-host-shows-as-down)).
+**Owner:** in the Tailscale admin console, approve the `svc:beszel` Service
+and make sure the tailnet policy lets you, scylla and eltoro reach it on 443.
+Grant it to them by name, not to `*`: tagged nodes match `*`, so such a grant
+would also reach CI's `tag:ci` runners ("Tailscale policy" in
+[Binary cache](binary-cache.md#tailscale-policy-you)). Until then
+`tailscale-services` still succeeds and `tailscale serve status` lists the
+route; Serve only prints that the Service awaits an admin's approval. If the
+dashboard does not answer after the approval, restart the unit:
+`ssh prostagma sudo systemctl restart tailscale-services`.
 
-   Steps 4 to 7 set the hub key, the providers and the tokens, which are
-   committed, so a rebuild with the hub's data restored skips them. A hub
-   without its data makes a new key: redo steps 4 and 7.
-4. **Owner:** read the hub's public key (also shown in the "Add system"
-   dialog):
+## A new hub key
 
-   ```bash
-   ssh prostagma sudo ssh-keygen -y -f /srv/apps/beszel-hub/beszel_data/id_ed25519
-   ```
+A hub that lost its data makes a new key, and every agent refuses it until
+the key is committed again. **Owner:** read it (also shown in the "Add system"
+dialog), put it as the `default` of `dotfiles.beszel.hubKey` in
+`nix/modules/nixos/beszel-agent.nix`, commit, and deploy prostagma, then scylla
+(`./install`) and eltoro:
 
-5. **Owner:** enrol scylla and eltoro in fnox, if they are not already. Read
-   each host key, confirm its fingerprint on the host's own console ("Enrol a
-   new or rebuilt host" in [Secrets](secrets.md)), and add one provider per host
-   with the admin key, prostagma's key and that host's key, since the hub reads
-   every token:
-
-   ```toml
-   [providers.beszel-scylla]
-   type = "age"
-   recipients = [
-       "age175w5ysy6tncyaelddud60w59hqa2s9ht7p2cezd28pgyy595jp8q2wt0aw",
-       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA+r8NT1FG/Ysn5jehgihrE1KT5r8A+TeZ8bTbovRMTR root@prostagma",
-       "ssh-ed25519 AAAA… root@scylla",
-   ]
-   ```
-
-   and the same for `beszel-eltoro`.
-6. **Owner:** make the tokens, in the shell from "Before any command" in
-   [Secrets](secrets.md). A token is at most 64 characters:
-
-   ```bash
-   token() { nix run nixpkgs#openssl -- rand -hex 24 | tr -d '\n' | base64 -w0 | sfnox set "$1" -p "$2" >/dev/null; }
-   token BESZEL_TOKEN_PROSTAGMA prostagma
-   token BESZEL_TOKEN_SCYLLA beszel-scylla
-   token BESZEL_TOKEN_ELTORO beszel-eltoro
-   for k in BESZEL_TOKEN_PROSTAGMA BESZEL_TOKEN_SCYLLA BESZEL_TOKEN_ELTORO; do
-     printf '%s ' "$k"; sfnox get "$k" | base64 -d | wc -c
-   done
-   ```
-
-   Each token must be 48 bytes; a 0 means the first command failed and an
-   empty token was stored, so make that one again.
-
-7. **Owner:** set the key, the one-line change: in
-   `nix/modules/nixos/beszel-agent.nix`, replace `default = null;` with
-   `default = "ssh-ed25519 AAAA…";`. Run `nix flake check --no-build`, commit,
-   and deploy prostagma first, then scylla (`./install`) and eltoro. Once the
-   binary cache is on, the servers take it in their nightly upgrade. Put the
-   providers, the tokens and the key in one commit: every change to the store
-   restarts all of prostagma's secret units and their services (see
-   [Secrets](secrets.md#how-it-works)). eltoro's fence does not change; if
-   eltoro still runs a generation from before the chain-based fence, this
-   deploy carries the first switch to it, so follow "Deploying fence changes"
-   in [El Toro](eltoro.md#deploying-fence-changes).
-8. The dashboard lists prostagma, scylla and eltoro, each `up` within a minute
-   of its agent starting.
+```bash
+ssh prostagma sudo ssh-keygen -y -f /srv/apps/beszel-hub/beszel_data/id_ed25519
+```
 
 ## Add a host later
 
 1. Add its name to `agents` in `nix/hosts/prostagma/beszel.nix`. Its
    `networking.hostName` must match, and it must import `common.nix` (every
    NixOS host does).
-2. **Owner:** add a `beszel-<host>` provider and its token as in steps 5 and 6.
-3. Commit and deploy prostagma, then the host.
+2. **Owner:** enrol the host in fnox if it is not already. Read its host key,
+   confirm its fingerprint on the host's own console ("Enrol a new or rebuilt
+   host" in [Secrets](secrets.md)), and add a provider with the admin key,
+   prostagma's key and the host's key, since the hub reads every token:
+
+   ```toml
+   [providers.beszel-newhost]
+   type = "age"
+   recipients = [
+       "age175w5ysy6tncyaelddud60w59hqa2s9ht7p2cezd28pgyy595jp8q2wt0aw",
+       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA+r8NT1FG/Ysn5jehgihrE1KT5r8A+TeZ8bTbovRMTR root@prostagma",
+       "ssh-ed25519 AAAA… root@newhost",
+   ]
+   ```
+
+3. **Owner:** make its token, in the shell from "Before any command" in
+   [Secrets](secrets.md). A token is at most 64 characters:
+
+   ```bash
+   nix run nixpkgs#openssl -- rand -hex 24 | tr -d '\n' | base64 -w0 | sfnox set BESZEL_TOKEN_NEWHOST -p beszel-newhost >/dev/null
+   sfnox get BESZEL_TOKEN_NEWHOST | base64 -d | wc -c
+   ```
+
+   It must be 48 bytes; a 0 means the first command failed and an empty token
+   was stored, so make it again.
+4. Commit and deploy prostagma, then the host.
 
 To retire a host, remove it from `agents` and its token from the store. To
 rotate a token, set it again and redeploy prostagma and the host; the
@@ -267,8 +220,8 @@ A hub superuser can make it run network probes from outside the fence (see
 1. On the host: `systemctl status beszel-agent fnox-secret-BESZEL_TOKEN_<HOST>`
    and `journalctl -u beszel-agent`.
    - `invalid signature - check KEY value`: `dotfiles.beszel.hubKey` is not the
-     hub's key (the hub's data was lost and it made a new one; redo steps 4 and
-     7).
+     hub's key (the hub's data was lost and it made a new one; see
+     [A new hub key](#a-new-hub-key)).
    - A failed `fnox-secret-…` unit: the token is missing from the store or not
      encrypted to this host.
    - Connection errors: the host cannot reach the Service. Until the Service
@@ -277,7 +230,8 @@ A hub superuser can make it run network probes from outside the fence (see
      From the host,
      `curl -sI https://beszel.dropbear-tortoise.ts.net/` should answer (with a
      redirect to Authelia). Check `tailscale status`, the Service approval and
-     the tailnet policy.
+     the tailnet policy ([The Tailscale Service](#the-tailscale-service)).
+
 2. On prostagma: `journalctl -u beszel-hub` (`fingerprint mismatch` means a
    rebuilt host kept its token: delete the system's fingerprint, or set a new
    token).

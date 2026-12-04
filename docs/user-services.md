@@ -5,10 +5,7 @@ Programs that run in the owner's own session rather than as system services.
 ## T3 Code and OpenCode
 
 `nix/modules/home/agent-daemons.nix` runs the `t3` and `opencode2` servers at
-login on both workstations (a systemd user unit on scylla, a launchd agent on
-the Mac). `opencode2` listens on port 49374 and stops any server a client
-started (`opencode2 service stop`) before serving, so the managed one owns the
-port.
+login on both workstations.
 
 Pair each client with each host whose `t3` service runs. Pairing is per host
 and per client: two hosts and two clients make four links. T3 Connect is the
@@ -32,17 +29,17 @@ origin or port changes, or a pairing is revoked.
 ## Obsidian Sync
 
 `nix/modules/home/obsidian-sync.nix` runs `ob sync --continuous` for
-`~/Documents/Notes` on scylla (both ways) and prostagma (pull only). scylla's
-`~/.config/obsidian-headless` was seeded from prostagma's login; if sync
-starts failing with an expired session, run `ob login` on that host.
+`~/Documents/Notes` on scylla and prostagma. The direction is `ob`'s own
+per-host setting, not Nix: `bidirectional` on scylla, `pull-only` on
+prostagma (`syncMode` in `~/.config/obsidian-headless/sync/*/config.json`).
+scylla's `~/.config/obsidian-headless` was seeded from prostagma's login; if
+sync starts failing with an expired session, run `ob login` on that host.
 
 ## Hex dictation
 
-Hex replaces Handy. `nix/packages/hex.nix` pins Hex's prebuilt releases (the
-macOS app and the Linux executable), and `./update` bumps both with the `hex`
-flake input's tag. On scylla the `programs.hex` Home Manager module drives it;
-the Mac installs the app system-wide with Hex's own updater off
-(`DisableUpdates`).
+Hex replaces Handy. `nix/packages/hex.nix` pins Hex's prebuilt releases for
+scylla (`programs.hex`) and the Mac (app installed system-wide, its updater
+off).
 
 The Mac has no `hex-model-install`: Hex's `model install` takes a model id and
 drives the running app over its control socket, so a launchd job would race

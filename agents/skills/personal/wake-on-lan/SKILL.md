@@ -9,12 +9,11 @@ Scylla can be powered on with a Wake-on-LAN (WoL) magic packet. Magic packets ar
 
 ## Find the identifiers
 
-Do not hardcode the interface, MAC, or broadcast address here — they belong to the host. Collect them from Scylla while it is running:
+The wake interface is the one `nix/hosts/scylla/default.nix` sets `networking.interfaces.<interface>.wakeOnLan.enable` on (`enp7s0`). Read its MAC and broadcast address from Scylla while it is running:
 
 ```sh
-ip -br link                        # the interface that is UP and has a carrier
-cat /sys/class/net/<interface>/address
-ip -4 addr show <interface>        # read brd and the prefix length
+cat /sys/class/net/enp7s0/address
+ip -4 addr show enp7s0             # read brd and the prefix length
 ```
 
 Use the `brd` value as the broadcast address. If it is missing, derive it from the address/prefix in the same output — for example a `/22` broadcasts on the last address of that /22, not on the gateway.
@@ -44,7 +43,7 @@ Passing `-i` matters on machines with several interfaces; the default destinatio
 Check the layers in order:
 
 1. **BIOS/UEFI.** ErP must be disabled so the slot keeps standby power, and PCIe or onboard-LAN wake must be enabled. This is the most common failure, and the OS cannot fix it.
-2. **Host config.** The machine file sets `networking.interfaces.<interface>.wakeOnLan.enable = true;`, which renders a systemd `.link` with `WakeOnLan=magic`. `.link` files are applied at device add, so reboot after changing it rather than expecting it to take effect immediately.
+2. **Host config.** `nix/hosts/scylla/default.nix` sets `networking.interfaces.enp7s0.wakeOnLan.enable = true;`, which renders a systemd `.link` with `WakeOnLan=magic`. `.link` files are applied at device add, so reboot after changing it rather than expecting it to take effect immediately.
 3. **NetworkManager.** A connection-level `wake-on-lan` of `default` (the default) or `ignore` leaves the setting alone. A value of `0`, or `ethernet.wake-on-lan=0` in `NetworkManager.conf`, disables WoL on every activation.
 4. **Sender.** Confirm the sender is on the same subnet and that the packet goes out the interface facing Scylla. A host on that LAN reachable through Tailscale can relay the packet if you are remote.
 

@@ -1,30 +1,17 @@
 # CI
 
 GitHub-hosted runners build every machine, so none of the weak machines ever
-builds software. Two workflows do it:
+builds software. [Fleet](../.github/workflows/fleet.yml) builds every push,
+and on `main` pushes the NixOS hosts to the [binary cache](binary-cache.md) and
+fast-forwards `release`, which the servers [upgrade to](auto-upgrade.md)
+nightly. [Nightly](../.github/workflows/nightly.yml) runs `./update --apply`,
+builds the result with Fleet, and moves `main` and `release`;
+[`.github/report.py`](../.github/report.py) writes its summary. The workflows'
+comments say why each job is shaped as it is.
 
-| Workflow | Triggers | Jobs | Token permissions |
-|---|---|---|---|
-| [Fleet](../.github/workflows/fleet.yml) | push to any branch, a dispatch, a call from Nightly | `build` (scylla, prostagma, eltoro, checks-linux); `mac`; `release` | `build`: `contents: read`; `release`: `contents: write` |
-| [Nightly](../.github/workflows/nightly.yml) | daily at 07:17 UTC, a dispatch | `update`, `build` and `mac` (each calls Fleet), `promote`, `report` | `update`: `contents: read`; `promote`: `contents: write`; `report`: `actions: read`, `checks: read`, `contents: read` |
-
-The Mac build and checks share one `macos-latest` runner: GitHub's ARM64 Mac
-pool often cannot allocate a runner, so the workflow requests only one.
-They remain separate steps, and checks still run after a failed build if setup
-succeeded. Nothing waits for the Mac job: `release` needs only `build`, and
-Nightly calls Fleet once for `build` and once for `mac`, so `promote` needs only
-the first. Two calls, because a job that never gets a runner leaves its whole
-workflow without outputs, the hosts' push results included. A Mac failure is a
-warning in the Nightly report; its job still shows red.
-`checks-linux` evaluates the Mac's configuration instead
-(`nix eval ... -f .github/ci.nix mac.drvPath`). Evaluation works the same on
-any platform, so an x86_64 Linux runner catches what an update usually breaks:
-a renamed or removed option, a package gone from nixpkgs, a failed assertion.
-It does not compile anything, so a package that fails to build on darwin shows
-up only in the Mac job and in the MacBook's own build. The step turns import-from-derivation off,
-because that would need a Mac build mid-evaluation. Linux jobs
-stay separate for parallelism, independent disk/RAM budgets and individual
-reruns; the VM checks also stay outside jobs holding binary-cache credentials.
+Linux jobs stay separate for parallelism, independent disk/RAM budgets and
+individual reruns; the VM checks also stay outside jobs holding binary-cache
+credentials.
 
 ## Trust roots
 
@@ -60,41 +47,7 @@ reruns; the VM checks also stay outside jobs holding binary-cache credentials.
   through an agent. Nothing checks their content; each nightly commit's diff
   shows any change to them, and reading that diff is the control.
 
-## From a push to a server
-
-1. A push to any branch builds the three NixOS hosts, the Mac and the flake
-   checks (VM tests included), and evaluates the Mac on Linux. On a branch
-   other than `main` that is all.
-2. On `main`, each NixOS host's job then joins the tailnet as an ephemeral
-   `tag:ci` node and pushes its system's closure to the private cache
-   ([binary-cache.md](binary-cache.md)) with the flake's own Attic client.
-3. When every `build` job passed and all three pushes succeeded, the `release` job
-   fast-forwards the `release` branch to that commit, creating it the first
-   time. When every `build` job passed but a host did not push, the `release` job
-   fails with "Not every host pushed", so the run is red rather than green
-   with `release` silently left behind.
-4. The servers upgrade from `github:carterworks/dotfiles/release` every night
-   ([auto-upgrade.md](auto-upgrade.md)), so every path they need is already in
-   the cache or upstream.
-
-`release` only moves forward. A run for an older commit that finishes after a
-newer one leaves it alone.
-
-A cache push ends one of four ways:
-
-| Result | Host job | `release` job | `release` |
-|---|---|---|---|
-| pushed | green | green | advances when all three hosts pushed |
-| skipped: a `binary-cache` Environment secret is unset | green, with a warning naming the unset secrets | red | stays |
-| unreachable: the tailnet join or the cache did not answer | green, with a warning | red | stays |
-| failed: the push started and errored (an expired token, a full disk) | red | skipped | stays |
-
-A skipped or unreachable push does not make a build wrong, so the host job
-stays green, but nothing it built is in the cache, so `release` waits for the
-next run on `main` in which all three push, and the `release` job is red until
-then.
-
-### When `release` does not move
+## When `release` does not move
 
 GitHub refuses the workflow token some pushes that touch
 `.github/workflows/`. A trial (2026-11-10) showed it accepts fast-forwarding a
@@ -110,39 +63,14 @@ git push git@github.com:carterworks/dotfiles.git <commit>:refs/heads/release
 
 ## The nightly loop
 
-At 07:17 UTC, 00:17 in Denver in winter and 01:17 in summer, Nightly:
-
-1. checks out `main` and runs `./update --apply`;
-2. if nothing changed, ends green;
-3. otherwise commits the change as `nix: update` with the script's summary as
-   the body, by `github-actions[bot]`, and hands it to the next jobs as a Git
-   bundle (no branch is pushed);
-4. builds exactly that commit with Fleet, Mac and checks included, pushing the
-   NixOS hosts' builds to the cache;
-5. if the hosts and checks are green, fast-forwards `main` to the commit and
-   then advances `release` as above, without waiting for the Mac;
-6. writes a summary of what it attempted and what happened, and fails the run
-   if anything needs you. On a night with nothing else to report, that
-   includes a `release` that does not exist or is behind `main`, so a
-   `release` left behind by a Fleet run, or never created, does not hide
-   behind "Nothing to update."
-
-When `./update` exits 3, some items failed: they are left out, the rest are
-built and merged as usual, and the run still ends red with the failed items
-named, so GitHub's failure email tells you. Any other failure means the updater
-itself broke; nothing is built or merged.
-
 A push made with the workflow's own token starts no other workflow, so moving
 `main` does not run Fleet again: Nightly has already built, pushed and
 released that commit itself. No personal access token is involved.
 
-The servers upgrade at 04:30 Denver time ([auto-upgrade.md](auto-upgrade.md)),
-over three hours after Nightly is due in either season, enough for a late
-start of up to two hours and a nixpkgs update that takes another hour to build.
-GitHub can start it much later: the first scheduled run (2026-11-11) started at
-15:15 UTC, eight hours after its 07:17 slot and after both servers' upgrade
-time. A run that late is not lost, only a day behind: the servers take its
-commit at their next nightly upgrade.
+GitHub can start Nightly hours late: the first scheduled run (2026-11-11)
+started at 15:15 UTC, eight hours after its 07:17 slot and after both servers'
+04:30 upgrade. A run that late is not lost, only a day behind: the servers take
+its commit at their next nightly upgrade.
 
 ### When Nightly does not start
 
@@ -197,10 +125,10 @@ to save at most a day.
 
 ## What you set up once
 
-1. **Before merging these workflows**, create the `binary-cache` Environment
-   limited to `main`: step 0 of [binary-cache.md](binary-cache.md). Until it
-   exists, the first Fleet run on `main` would create it empty and without a
-   branch rule.
+1. The `binary-cache` Environment limited to `main`: step 0 of
+   [binary-cache.md](binary-cache.md). If it is ever deleted, recreate it
+   before the next run on `main`, which would otherwise create it empty and
+   without a branch rule.
 2. Under **Settings → Actions → General → Approval for running fork pull
    request workflows from contributors**, choose **Require approval for all
    external contributors**. With `gh`:
@@ -243,14 +171,9 @@ to save at most a day.
      -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
    gh api repos/carterworks/dotfiles/actions/permissions/workflow
    ```
-5. Follow [binary-cache.md](binary-cache.md) steps 1 to 4: deploy the cache,
-   create it, mint the push token, write the tailnet policy and create the
-   OAuth client. Nothing in the workflows changes afterwards; the next run on
-   `main` pushes.
-
-Until then, every run on `main` warns "Cache push skipped" with the unset
-secrets' names, its `release` job fails with "Not every host pushed", and
-`release` does not exist yet.
+5. The cache, its push token, the tailnet policy and the OAuth client:
+   [binary-cache.md](binary-cache.md) steps 1 to 4. All are set, and `release`
+   exists.
 
 ## By hand
 
@@ -405,7 +328,8 @@ workflow and open pull requests. The trust roots above come first.
 - **Which runs cannot.** Pushes to other branches, dispatches on other
   branches, and every pull request.
 - **No `pull_request_target` and no `workflow_run`.** This repository's
-  workflows have no pull-request trigger.
+  workflows have no pull-request trigger, and the `repo-lint` check
+  (`nix/tests/repo-lint.py`) refuses those two.
 - **A pull request from a fork** can add its own workflow with
   `on: pull_request`, and GitHub runs it, after your approval for a first-time
   contributor (for every outside contributor once set-up item 2 is done). Such
@@ -416,8 +340,10 @@ workflow and open pull requests. The trust roots above come first.
   on `main`. Review the workflows, `.github/ci.nix`, `.github/advance-release`
   and `./update` in particular, since a merged change to them runs with the
   cache token and with write access.
-- **A compromised action.** Every action is pinned by full commit SHA, so a
-  moved tag or a new release changes nothing until the pin is edited. The
+- **A compromised action.** Every action is pinned by full commit SHA
+  (`repo-lint` enforces it), so a moved tag or a new release changes nothing
+  until the pin is edited. The
+
   pinned code itself runs with the job's token and, in the three NixOS jobs on
   `main`, alongside the push token and tailnet credentials, which any step of
   that job could read from the runner. The worst it could do: steal the push

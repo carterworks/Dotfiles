@@ -15,24 +15,9 @@ identifiers), and the repository is public, so none of that belongs here.
 Nothing in `~/.config` links into `kde/`. When these files were links, every
 KDE program wrote its state straight into the checkout, which is how a list of
 recently opened private documents reached GitHub. Instead, the `kdeConfig`
-activation in `nix/hosts/scylla/home.nix` runs
-`nix/hosts/scylla/apply-kde-config.py` on every `./install`, in one of two
-modes:
-
-| Mode | Files | What it does |
-| --- | --- | --- |
-| merge | `arkrc`, `baloofileinformationrc`, `dolphinrc`, `gwenviewrc`, `kded5rc`, `kwalletrc`, `okularpartrc`, `okularrc`, `xdg-desktop-portal-kderc` | Sets every key the repository file lists in the live file and leaves every other key alone, so the repository file holds only the keys that matter. |
-| seed | `local-share/user-places.xbel` | Writes the file only when the live one is missing. Dolphin and the file dialog keep their places in it, and KDE adds every mounted device to it. |
-
-`kde/kdeglobals` is handled elsewhere: it is the base that `desktopThemeKde`
-(`nix/modules/home/desktop-theme/`) starts from when `~/.config/kdeglobals` is
-missing, and the theme then writes its own colors, so the base has none.
-
-The activation runs before Home Manager's `linkGeneration`. If a live file is
-still a link from an older generation, the script replaces the link with a
-plain file holding what the link pointed at, and never writes through it, so
-Home Manager leaves the file in place (it warns `does not link into a Home
-Manager generation`) instead of deleting it.
+activation in `nix/hosts/scylla/home.nix` merges listed keys into the live
+files, or seeds a file once, on every `./install`; `kde/kdeglobals` is the base
+for `desktopThemeKde` (`nix/modules/home/desktop-theme/`).
 
 `kde/.gitignore` ignores everything, so a KDE file written into the checkout
 by mistake shows up nowhere in `git status`. Add a new file with `git add -f`.

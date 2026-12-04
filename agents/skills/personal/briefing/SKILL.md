@@ -1,6 +1,6 @@
 ---
 name: briefing
-description: Reconstruct what you did on a day (default yesterday) from atuin history, OpenCode sessions, and Chrome history.
+description: Reconstruct what you did on a day (default yesterday) from atuin history, OpenCode sessions, and Chrome history. macOS only, because gather.sh uses BSD `date` and ~/Library paths.
 disable-model-invocation: true
 ---
 

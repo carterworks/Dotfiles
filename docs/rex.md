@@ -7,41 +7,22 @@ installs it.
 
 ## macOS client
 
-`nix/packages/rex-client.nix` installs `Rex.app` from the public stable DMG.
-`./update --apply` reads the stable Sparkle feed
-(`https://blob.superlogical.com/public/rex-app/stable/appcast.xml`) and bumps
-the version and hash like any other package. The app runs from the read-only
-Nix store, so `nix/hosts/carters-macbook-pro/default.nix` turns off Sparkle's
-own update checks.
-
-New local terminals launch Fish without changing the account's login shell
-([Shell](shell.md)). This is managed in
-`nix/hosts/carters-macbook-pro/default.nix` through Rex's macOS preference
-`Workspace.terminalStartupCommand`, not through `init.lua`. It applies to
-new local tabs and splits; existing terminals and remote hosts are unchanged.
+`nix/packages/rex-client.nix` installs `Rex.app` from the public stable DMG,
+and `./update --apply` bumps it from the stable Sparkle feed. The app runs from
+the read-only Nix store, so Sparkle's own update checks are off. New local
+terminals launch Fish through Rex's `Workspace.terminalStartupCommand`
+preference in `nix/hosts/carters-macbook-pro/default.nix` ([Shell](shell.md)).
 
 ## Linux servers
 
-`nix/modules/nixos/rex.nix`, imported by scylla, prostagma and eltoro, uses the
-Home Manager module from Rex's public flake (the `rex` input,
-`https://pkgs.superlogical.com/rex/nix/stable.tar.gz`). It runs a
+`nix/modules/nixos/rex.nix` runs a
 [personal server](https://www.superlogical.com/rex/docs/linux/server-modes#personal-server)
-in the systemd user service `rex`, and lingering keeps it, and its sessions,
-running while its account is logged out. It runs as carter, and on eltoro, which
-has no carter account and whose admins work as root, as root
+from Rex's public flake (the `rex` input) as a lingering systemd user service,
+as carter, and as root on eltoro, which has no carter account
 (`dotfiles.rex.user`). eltoro's egress fence covers only `hermes` and Nix
-builds, so root's server is unrestricted.
-
-Besides its Unix socket, the server listens on the host's tailnet addresses,
-port 7297, through the system tailscaled (`tailnet://:7297`) rather than a
-second, embedded Tailscale node, and the module opens that port on
-`tailscale0`. Rex admits only the Tailscale account that owns the node, which
-is how the iOS app reaches scylla and eltoro
-(`scylla.dropbear-tortoise.ts.net:7297`). prostagma is a tagged node with no
-owner, so owner-only admission would let nobody in, and widening it would let
-every tailnet member and shared user in; `dotfiles.rex.tailnet = false` turns
-its listener off and clients reach it over SSH. Its sshd also offers
-`hmac-sha2-256`, which the iOS app needs.
+builds, so root's server is unrestricted. Scylla and eltoro also listen on
+their tailnet addresses, port 7297, for the iOS app; prostagma, a tagged node,
+does not (see `nix/hosts/prostagma/default.nix`), and clients reach it over SSH.
 
 The flake's lock records the exact release, and `./update --apply` moves it to
 the newest stable release with the other inputs. A switch never restarts a
@@ -52,10 +33,9 @@ keeps its old version, and its old listeners, until you restart it:
 systemctl --user restart rex
 ```
 
-The flake packages Rex's release binary and patches it to run on NixOS with the
-repository's nixpkgs. The `rex` check (`.#checks.x86_64-linux.rex`) runs the
-flake's own checks against that nixpkgs, which catches a patchelf that breaks
-the binary.
+The `rex` check (`.#checks.x86_64-linux.rex`) runs the flake's own checks
+against this repository's nixpkgs, which catches a patchelf that breaks the
+binary.
 
 To check a host after a deploy:
 
@@ -77,22 +57,18 @@ remote terminal starts the account's login shell (bash) unless the saved host se
 
 ## PATH
 
-Each Rex terminal sets `REX_BIN_DIR` to the directory of its server's CLI.
+Each Rex terminal sets `REX_BIN_DIR` to the directory of its server's CLI, and
 NixOS and nix-darwin reset `PATH` at every shell start, so
-`nix/modules/common.nix` puts a nonempty `REX_BIN_DIR` back in front for bash
-on every host, and `nix/modules/home/shell.nix` does it for Fish wherever Home
-Manager sets up a shell. This keeps the CLI matched to its server without
-adding empty path entries outside Rex. See the
+`nix/modules/common.nix` (bash) and `nix/modules/home/shell.nix` (Fish) put it
+back in front. See the
 [upstream PATH guidance](https://www.superlogical.com/rex/docs/automate/cli#path).
 
 ## Configuration
 
-`rex/init.lua` preserves Rex's defaults. On the Mac, Home Manager links it to
-`~/.config/rex/init.lua`, so edits apply at once; on scylla and prostagma,
-`programs.rex.config` copies it there at each switch. Edit that file to
-customize Rex using the
+Edit `rex/init.lua` using the
 [configuration guide](https://www.superlogical.com/rex/docs/customize/config).
-If `XDG_CONFIG_HOME` or `REX_CONFIG` is set, Rex may read a different path.
+The Mac links it, so edits apply at once; the Linux servers copy it at each
+switch.
 
 Validate changes with `rex config check`, then apply them with
 `rex config reload` on the machine running the server. Rex does not watch

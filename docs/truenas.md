@@ -34,11 +34,16 @@ store, it prompts for carter's TrueNAS password instead.
 |---|---|
 | `TRUENAS_TOFU_STATE_PASSPHRASE` | Encrypting the state and plan files |
 | `TRUENAS_CONNECTIVITY_CHECK_URL` | The healthchecks.io URL in the connectivity cron job |
+| `TRUENAS_SNMP_COMMUNITY` | The SNMP community |
+| `TRUENAS_DOCKERHUB_USERNAME`, `TRUENAS_DOCKERHUB_PASSWORD` | The Docker Hub login for the app registry |
 | `TRUENAS_TOFU_API_KEY` | Logging in to TrueNAS: the API key `opentofu`, owned by carter |
-| `HOME_ASSISTANT_TRUENAS_API_KEY` | Home Assistant's TrueNAS integration: the key `home-assistant-readonly`, owned by `homeassistant`, a read-only administrator |
 
-The key is not managed by OpenTofu. To rotate it, in a shell set up as in
-[Secrets, before any command](secrets.md#before-any-command) (which defines
+fnox also holds `HOME_ASSISTANT_TRUENAS_API_KEY`, which the wrapper does not
+read: the key `home-assistant-readonly` for Home Assistant's TrueNAS
+integration, owned by `homeassistant`, a read-only administrator.
+
+The `opentofu` key is not managed by OpenTofu. To rotate it, in a shell set up
+as in [Secrets, before any command](secrets.md#before-any-command) (which defines
 `sfnox` and `pipefail`):
 
 1. Note the current key's id:
@@ -63,22 +68,15 @@ the provider at the LAN address while `insecure = true`.
 
 - Run `plan` and `apply` only from scylla, never from CI: CI would need a key
   that can rewrite every share and ACL.
-- Datasets, ACLs, shares, users, groups and every task have
-  `prevent_destroy`. A plan that would delete or replace one is refused.
-  Changing a dataset's `acltype` or a user's `uid` forces a replacement, and
-  replacing a dataset destroys its data.
-- `prevent_destroy` only protects resources whose block is still in the
-  configuration. Deleting a whole `resource` block (or `acls.tf`) destroys
-  everything it managed; for `truenas_filesystem_acl` that strips those paths'
-  ACLs back to their mode bits. The `truenas-protected` flake check
-  (`nix/tests/truenas-protected.py`) fails when a protected block disappears
-  or loses `prevent_destroy`, and when a new `truenas_*` resource is in
-  neither of its lists.
+- `prevent_destroy` guards every resource that holds data or permissions, but
+  only while its block is in the configuration: deleting a whole block (or
+  `acls.tf`) destroys what it managed, and for an ACL strips those paths back
+  to their mode bits. `nix/tests/truenas-protected.py` lists the protected
+  blocks. Changing a dataset's `acltype` or a user's `uid` forces a
+  replacement, and replacing a dataset destroys its data.
 - Some in-place changes are destructive too: renaming a dataset moves its
   mountpoint out from under the NFS exports, and lowering a snapshot task's
   lifetime prunes existing snapshots on its next run.
-- The provider refuses to destroy a dataset that still has children or
-  snapshots unless `force_destroy` is set; never set it here.
 - A user's `groups` lists only the groups configured for it, so membership
   added in the web interface is invisible to the plan. The
   `admin_group_members` check warns when `builtin_administrators` or `admins`
@@ -120,22 +118,11 @@ keeping the entry after `state rm` re-imports it.
 ## Backrest and the users export
 
 Prostagma's Backrest backs up every home directory through the
-`/mnt/reservoir/users` export, which maps every client to root, read-only, so
-it ignores the homes' ACLs but cannot change anything. TrueNAS trusts any NFS
-request from prostagma's address (reserved on the router) that comes from a
-low port, so anything that holds that address can read every home. On
-prostagma these keep everything but Backrest out
-(`nix/hosts/prostagma/media-apps.nix`, `sso.nix`):
-
-- The mount is at `/mnt/truenas/private/users`, inside a directory only root
-  may enter; Backrest's container gets it as a read-only bind mount.
-- Backrest runs as its own user (`backrest`, uid 970), so no host service
-  running as `apps` can reach its mounts through `/proc/<pid>/root`.
-- The firewall refuses NFS from every container and from every local user but
-  root; the kernel's own NFS client is not affected.
-- Backrest has no login of its own, so the firewall lets only Caddy and root
-  connect to it, and Authelia lets only `admins` through Caddy. Caddy's admin
-  API, which could route around Authelia, is limited to Caddy and root too.
+`/mnt/reservoir/users` export, which maps every client to root, read-only.
+TrueNAS trusts any NFS request from prostagma's address (reserved on the
+router) that comes from a low port, so anything that holds that address can
+read every home. `nix/hosts/prostagma/media-apps.nix` keeps everything but
+Backrest away from the mount, from NFS and from Backrest's web page.
 
 Root on prostagma, and anything equivalent to it, can still reach the homes:
 `beszel-agent` holds the Docker socket, and carter is in `wheel`.
@@ -267,36 +254,10 @@ rewrites far more than the named entry; do not use it for this.
 
 ## What is managed
 
-Everything TrueNAS lets you configure that this NAS uses, file by file in
-`infra/truenas/`:
-
-- `pools.tf`: both pools and their topology. The provider refuses topology
-  and name changes; do those in TrueNAS and reconcile with
-  `tofu apply -refresh-only`.
-- `datasets.tf`, `acls.tf`: datasets (except `.system` and `ix-apps`, which
-  TrueNAS owns) and the ACLs at the top of each shared dataset and home
-  directory.
-- `shares.tf`, `access.tf`: NFS exports, SMB shares and share-level ACLs,
-  both services' settings, the builtin privileges and the web certificate.
-- `accounts.tf`: local users and groups, except email addresses and
-  supplementary memberships of unmanaged groups.
-- `tasks.tf`: snapshot, scrub and cron tasks (including the SMART tests 25.10
-  moved to cron).
-- `services.tf`: which services start at boot (not whether one is running
-  now), and the SSH, UPS, SNMP and FTP settings.
-- `system.tf`, `network.tf`, `settings.tf`: general and advanced settings,
-  NTP, the system dataset, network settings and the interface, and the
-  Docker, catalog, audit, 2FA, TrueNAS Connect, TrueCommand, replication and
-  resilver settings.
-- `alerts.tf`: mail settings, alert services and the alert policy.
-- `apps.tf`: the Tailscale app (version pinned) and the Docker Hub registry.
-
-SSH offers only the `sntrup761x25519` post-quantum key exchange and no weak
-ciphers, so a client needs OpenSSH 9.0 or later (or another client with
-sntrup761). Members of `humans` may log in with a password; everyone else
-needs a key. Password login is set in the `options` text, not with
-`passwordauth`, because TrueNAS writes `options` after its own Match blocks
-and sshd refuses `KexAlgorithms` there. Check a change before it reaches a
+Everything TrueNAS lets you configure that this NAS uses, in `infra/truenas/`.
+The provider refuses pool topology and name changes; do those in TrueNAS and
+reconcile with `tofu apply -refresh-only`. SSH needs OpenSSH 9.0 or later on
+the client (see `services.tf`). Check an sshd change before it reaches a
 restart: `sshd -t` on a copy of `/etc/ssh/sshd_config` with a throwaway host
 key (`-h`) runs without root.
 

@@ -9,9 +9,9 @@ NAS's tailnet address and a LAN host). It got there because `kde/` was linked
 into `~/.config` and KDE wrote through the links ([KDE](kde.md)). Every branch
 and the refs of pull requests #2 to #33 reach it.
 
-The branch `kde-minimal-config` stops the leak. This runbook removes the data
-from every branch on GitHub. The ordered steps are stage 0 of
-[Rollout](rollout.md#0-purge-kde-state-from-the-public-history).
+The branch `kde-minimal-config` (PR #34, merged 2026-11-25) stopped the leak.
+This runbook removed the data from every branch on GitHub on 2026-11-25; step
+10 is still open.
 
 ## What the rewrite changes
 
@@ -111,12 +111,9 @@ Run these on scylla, in bash, in a new empty directory such as
    keeps its display layout, migration markers and the rest of its state, now
    outside Git.
 
-   From here on, run `./install` on scylla only from a branch that contains
-   `kde-minimal-config`. Every other branch, including `main`, which
-   `~/.config/dotfiles` has checked out, still links `kde/` into `~/.config`:
-   Home Manager would rename the copies to `*.hm-backup`, link the files again, and KDE would write recent files into the checkout
-   for the next `git add -A` to commit. Rebase such a branch onto the new
-   `main` first.
+   A branch without `kde-minimal-config` (merged as PR #34) still links `kde/`
+   into `~/.config`, so running `./install` from one makes Home Manager link
+   the files again for KDE to write into; rebase it onto `main` first.
 
 2. **Freeze pushes.** Disable both workflows, then wait for or cancel any run
    still going, and push nothing from any machine or agent until step 7.
@@ -320,8 +317,10 @@ worktree and on stashes, which live in the reflog it expires. Untracked and
 ignored files, such as the OpenTofu state, stay where they are.
 
 - **scylla, `~/.config/dotfiles`.** Done on 2026-11-25 with the script.
-- **The Mac, `~/.config/dotfiles`.** Commit or stash, then drop, any
-  uncommitted work, and run:
+- **The Mac, `~/.config/dotfiles`.** Done on 2026-11-25 with the script. For
+  any other old clone, commit or stash, then drop, any uncommitted work, and
+  run:
+
 
   ```bash
   cd ~/.config/dotfiles

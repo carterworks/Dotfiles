@@ -41,9 +41,7 @@ its systemd units have failed.
 ```
 
 A remote deploy has the target fetch from its own caches and receives only the
-rest over SSH. As with `./update`, the GitHub token comes from `GH_TOKEN`,
-`GITHUB_TOKEN` or `gh auth token`; Nix gets it through `NIX_CONFIG`, never on a
-command line, and root never gets it. `PROSTAGMA_HOST` and `ELTORO_HOST` override the SSH targets.
+rest over SSH. `PROSTAGMA_HOST` and `ELTORO_HOST` override the SSH targets.
 
 When a remote switch ends with a failed unit, `nixos-rebuild`'s last line asks
 whether you forgot `--ask-elevate-password`. That line is generic; the unit
@@ -57,19 +55,8 @@ nix build --no-link .#nixosConfigurations.<host>.config.system.build.toplevel
 
 ## Update
 
-`./update` reports the package and container image updates available and
-changes nothing. `./update --apply` updates every flake input, regenerates
-`agents/skills/generated/`, and bumps the packages in `nix/packages/` and the
-`name:tag@sha256:…` images under `nix/hosts/`.
-
-It never prompts and needs no terminal. Each change prints as one
-`name old -> new` line, followed by `note:` lines worth a look (an image held
-back from a new major version, a held package with a newer release, or an
-image whose newest tag is ambiguous). It exits
-3 if some items failed and keeps the updates that worked, and 1 if the updater
-itself failed. The GitHub token comes from
-`GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`; `nix`, `git`, `curl` and `jq`
-must be on `PATH`.
+`./update` reports what is out of date and changes nothing; `./update --apply`
+updates it. `./update --help` lists the flags and exit codes.
 
 An image moves only within its major version, because a new major usually
 migrates the application's data one way; below 1.0 the second number counts
@@ -138,6 +125,7 @@ must match a flake host.
   reach scylla
 - [History rewrite](docs/history-rewrite.md): removing the KDE application
   state from the public history
+- [Copilot CLI](docs/copilot.md): its instructions, skills and MCP servers
 - [User services](docs/user-services.md): T3 Code and OpenCode, Obsidian Sync,
   Hex
 

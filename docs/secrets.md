@@ -18,19 +18,15 @@ module, `nix/modules/nixos/secrets.nix`.
 
 ## How it works
 
-- `secrets/fnox.toml` is the store, and every value in it is age ciphertext.
-  The `secrets-encrypted` flake check
-  (`nix/tests/secrets-encrypted.py`) parses every value's age header and fails
-  on any of these:
-  - a value that is not a well-formed age file, or whose recipients differ from
-    its provider's;
-  - a recipient that is not a public key;
-  - any key fnox does not need, or a comment;
-  - any other fnox store, age file or age secret key in the tree.
+- `secrets/fnox.toml` is the store, and every value in it is age ciphertext;
+  the `secrets-encrypted` flake check (`nix/tests/secrets-encrypted.py`) fails
+  on anything else.
 - Each `[providers.*]` entry is one set of recipients. `admin` is the admin age
-  key alone, for records no host reads. `prostagma` is the admin key plus
-  prostagma's SSH host key. `workstations` is for values your own login reads
-  on a workstation, such as `ANIMATIONS_DEV_TOKEN`; both scylla
+  key alone, for records no host reads. `prostagma` and `eltoro` are the admin
+  key plus that host's SSH host key. `beszel-scylla` and `beszel-eltoro` add
+  prostagma's key to the host's, because the Beszel hub reads every agent's
+  token ([Monitoring](monitoring.md)). `workstations` is for values your own
+  login reads on a workstation, such as `ANIMATIONS_DEV_TOKEN`; both scylla
   (`~/.config/fnox/age.txt`) and the Mac (macOS Keychain `fnox` / `age-key`)
   hold this key. A host can decrypt only the providers that list its
   key, so eltoro cannot read prostagma's secrets and prostagma's host key cannot
@@ -40,33 +36,16 @@ module, `nix/modules/nixos/secrets.nix`.
 - Hosts decrypt with their existing SSH host key
   (`/etc/ssh/ssh_host_ed25519_key`), which age accepts as an identity, so a
   host needs no key of its own and no bootstrap step.
-- A host declares each secret it uses:
-
-  ```nix
-  dotfiles.fnox.secrets.EXAMPLE_TOKEN = {
-    path = "/run/secrets/example/token"; # must be under /run/secrets
-    owner = "root"; # default
-    group = "root"; # default
-    mode = "0400"; # default
-    requiredBy = [ "example.service" ];
-  };
-  ```
-
-  and points the service at `config.dotfiles.fnox.secrets.EXAMPLE_TOKEN.path`.
+- A host declares each secret it uses under `dotfiles.fnox.secrets` and points
+  the service at `config.dotfiles.fnox.secrets.<KEY>.path`; the options and the
+  `fnox-secret-<KEY>` unit that writes the file are in
+  `nix/modules/nixos/secrets.nix`. If the value is missing or undecryptable,
+  that unit fails, and only the services that require it fail with it.
   A secret that belongs to another flake's project can stay in that project's
   own fnox store, encrypted to the same provider recipients: set `file` to it.
   Copy it with `builtins.path` so the units change only when that file does,
   not on every commit to the other repository. The `secrets-encrypted` check
   covers only this tree.
-  Each secret gets a `fnox-secret-<KEY>.service` oneshot that runs as root,
-  before the units in `requiredBy`, which require it. The unit:
-  - resets `/run/secrets` and every directory down to the file to 0700 root,
-    even if they already exist;
-  - writes the file atomically with its owner and mode;
-  - removes the file when it stops.
-
-  If the value is missing or undecryptable, that unit fails, and only the
-  services that require it fail with it.
 - Files live on `/run`, a tmpfs, so they are never written to a filesystem on
   disk, and every boot rebuilds them from the repository. A tmpfs can be
   swapped out, though: on a host with swap, a decrypted value can reach the swap
@@ -308,114 +287,14 @@ The old key stays in place until a deploy with the new one has succeeded.
    hashes | diff ~/.config/fnox/hashes.old - && echo "still every value"
    ```
 
-5. Run `nix flake check --no-build`, commit, and deploy prostagma. Confirm its
-   `fnox-secret-*` units succeed (see [First deployment](#prostagma)).
+5. Run `nix flake check --no-build`, commit, and deploy prostagma and eltoro.
+   On each, `systemctl list-units 'fnox-secret-*' --all --no-legend` shows
+   every unit succeeded and `systemctl --failed` is empty.
 6. Only then retire the old key: `mv ~/.config/fnox/age.new.txt
    ~/.config/fnox/age.txt`. Remove `~/.config/fnox/hashes.old` and every other
    copy of the old key, including prostagma's. It still opens the old
    ciphertext in Git history, so [change the values](#after-a-key-leaks) it
    must no longer open.
-
-## First deployment
-
-Nothing reads the new files until a host is deployed. The old hand-placed files
-stay until the steps below confirm the services use the new ones.
-
-### prostagma
-
-Deploy from scylla, then run the remaining steps in one shell on prostagma
-(`ssh prostagma`), since later steps reuse the `files` list from step 3. Their
-output shows names, owners and modes only.
-
-1. From scylla: `./install prostagma`.
-2. Every secret unit succeeded, and nothing failed:
-
-   ```bash
-   systemctl list-units 'fnox-secret-*' --all --no-legend
-   systemctl --failed --no-legend
-   ```
-
-3. Each new file is identical to the old one, with the same owner and mode.
-   `cmp -s` prints nothing; only the verdict is shown:
-
-   ```bash
-   files='qbittorrent-vpn.env cloudflared/56e33628-8005-4027-ae33-b55e7f0bd78b.json authelia/jwt_secret authelia/session_secret authelia/storage_encryption_key authelia/oidc_hmac_secret authelia/oidc_issuer_private.pem copyparty/alex_password copyparty/carter_password copyparty/haley_password'
-   sudo bash -c "for f in $files; do
-     cmp -s /run/secrets/\$f /var/lib/secrets/\$f && same=same || same=DIFFERENT
-     echo \"\$same \$(stat -c '%U:%G %a' /run/secrets/\$f) \$(stat -c '%U:%G %a' /var/lib/secrets/\$f) \$f\"
-   done"
-   ```
-
-4. The services point at the new paths:
-
-   ```bash
-   systemctl cat authelia-main cloudflared-tunnel-56e33628-8005-4027-ae33-b55e7f0bd78b | grep '^LoadCredential='
-   systemctl show -p BindReadOnlyPaths copyparty
-   grep -o -- '--env-file [^ ]*' "$(systemctl show -p ExecStart --value docker-qbittorrent-vpn | grep -o 'path=[^ ;]*' | head -1 | cut -d= -f2)"
-   ```
-
-   `systemctl show -p LoadCredential` prints `[unprintable]`, and the
-   container's `--env-file` flag is in its start script, not in the unit.
-
-5. Prove that nothing reads the old files. Rename only those ten files, restart
-   the services, and check that they come back. Nothing else under
-   `/var/lib/secrets` moves (the binary cache's generated secret, if present,
-   stays where it is). Then log in to Authelia, copyparty and qBittorrent, and
-   confirm the tunnel serves `files.cartermcbri.de`. qBittorrent's page takes
-   a few minutes to answer, until its VPN has connected:
-
-   ```bash
-   sudo bash -c "for f in $files; do mv -n /var/lib/secrets/\$f /var/lib/secrets/\$f.pre-fnox; done"
-   sudo systemctl restart authelia-main cloudflared-tunnel-56e33628-8005-4027-ae33-b55e7f0bd78b copyparty docker-qbittorrent-vpn
-   systemctl is-active authelia-main cloudflared-tunnel-56e33628-8005-4027-ae33-b55e7f0bd78b copyparty docker-qbittorrent-vpn
-   ```
-
-6. Clean up (below) once you are satisfied.
-
-**Rolling back:** put the files back, then return to the previous generation,
-which reads the old paths:
-
-```bash
-sudo bash -c "for f in $files; do mv -n /var/lib/secrets/\$f.pre-fnox /var/lib/secrets/\$f; done"
-sudo nixos-rebuild switch --rollback
-```
-
-`/run/secrets` is tmpfs and goes away at the next boot.
-
-### eltoro
-
-Nothing moves on eltoro: the agent keeps its own fnox store, and the
-repository only holds an admin-only backup of what a rebuild would lose (see
-below). The only secret eltoro reads from this store is its Beszel agent's
-token, once [Monitoring](monitoring.md#first-deployment) enrols it.
-
-### Clean-up: removing the old plain-text files
-
-This is the owner's step, after the checks above.
-
-prostagma: the ten files the services read, now in fnox and renamed in step 5:
-
-```bash
-sudo bash -c "for f in $files; do rm -v -- /var/lib/secrets/\$f.pre-fnox; done"
-```
-
-Plain text left on the hosts besides those, removed by the same rule:
-
-- **Operator records under `/var/lib/secrets`** that no service reads (OIDC
-  client secrets, an Authelia user password, app credentials). Each is now an
-  admin-only record in fnox, so the host copies can go. Leave
-  `/var/lib/secrets/attic/` alone: atticd generated that secret on the host,
-  it is not in fnox, and deleting it revokes every cache token (see
-  [Binary cache](binary-cache.md#revoke-every-token)).
-- **Stray copies and backups** of values that fnox now manages, on both hosts.
-- **Leftovers of services that are not in the Nix configuration.** A
-  hand-started container could still use them, so check before deleting.
-  Revoke their credentials at the source regardless.
-- **A stale copy of eltoro's agent state** under root's home.
-
-The exact paths and removal commands for each host are kept privately, outside
-this repository, so that this public file is not a map of where plain text
-sits. Review that list before running it.
 
 ## eltoro's agent store
 
@@ -477,8 +356,10 @@ ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway h
 - **Tailscale authentication.** By the owner's choice no auth key is stored;
   each host is logged in by hand with `sudo tailscale up`.
 - **The binary cache's token-signing secret**, `/var/lib/secrets/attic/environment`.
-  It is generated on the host on first start by design (see
-  [Binary cache](binary-cache.md)).
+  It is generated on the host on first start by design, and deleting it
+  revokes every cache token (see
+  [Binary cache](binary-cache.md#revoke-every-token)).
+
 - **State applications generate and rewrite themselves**: databases, session
   stores, keys an app created in its own config directory, Tailscale's
   certificates. fnox cannot manage files an application rewrites; they belong

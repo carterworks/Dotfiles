@@ -13,9 +13,8 @@ to read logins from the vault; agents follow the `bitwarden` skill
   so sharing it with agents means writing that key to a file, and it never
   expires on its own.
 - **It locks itself.** The agent forgets the keys after `lock_timeout` seconds
-  without a vault read (7200 here, set in `rbw.nix`; `rbw unlocked` does not
-  count as one). `bw` stays unlocked until
-  something runs `bw lock`.
+  without a vault read (set in `rbw.nix`). `bw` stays unlocked until something
+  runs `bw lock`.
 - **It is fast.** `rbw get` answers in milliseconds; `bw` starts Node and
   decrypts the vault on every call.
 
@@ -48,25 +47,8 @@ Do this once on scylla and once on the Mac, after an `./install` that includes
 ## Unlocking
 
 - **You:** `rbw unlock`, or any `rbw` command, which unlocks first.
-- **An agent:** it asks for the master password through T3 Code's secret
-  request and runs `rbw-unlock-file FILE`. That command copies the password
-  into a fresh directory only you can read, under `$XDG_RUNTIME_DIR` (on the
-  Mac, `$TMPDIR`), and runs `rbw unlock` with
-  `PINENTRY_USER_DATA=rbw-unlock-file:<that directory>`. rbw passes that
-  variable to its pinentry, `rbw-pinentry`, which answers from the directory
-  instead of opening a dialog and deletes the password as it reads it;
-  `rbw-unlock-file` removes the directory when it exits. Only that one
-  `rbw unlock` sees the directory, so another `rbw` command running at the
-  same time still gets a normal prompt. A wrong password, or a further prompt
-  such as a two-step code, fails at once with a message instead of a dialog.
-- **Agents reading the vault** run `rbw` with `PINENTRY_USER_DATA=batch`, which
-  makes `rbw-pinentry` cancel any prompt, so a vault that locked mid-task fails
-  the command instead of leaving a dialog open on scylla's desktop.
-- **Anything else** gets the real pinentry: pinentry-curses in the terminal
-  `rbw` was run from, or, when its input is not a terminal (a launcher, a
-  piped script), a dialog (pinentry-qt on scylla, pinentry-mac on the Mac) on
-  the machine's own screen. An interactive SSH session gets the terminal
-  prompt; `ssh host rbw …` without `-t` has neither and fails.
+- **An agent:** the `bitwarden` skill, through `rbw-unlock-file`; `rbw/` holds
+  it, the pinentry wrapper that answers it, and their tests.
 - **Lock now:** `rbw lock`. A reboot, or `rbw stop-agent`, also ends the agent.
 
 The unlocked agent outlives the shell that unlocked it: once anyone unlocks it,
@@ -82,18 +64,11 @@ the point; lock it when you step away from a session you do not trust.
   the file fetch the encrypted vault again, not decrypt it; `rbw purge` or
   revoking sessions in the web vault ends it.
 - `~/.config/rbw/config.json` (Mac: `~/Library/Application Support/rbw/`):
-  email, server, `pinentry` and `lock_timeout`. Activation sets the last two
-  only when they differ, because every `rbw config set` stops the agent and
-  locks the vault.
+  email, server, `pinentry` and `lock_timeout`.
 - `~/.local/share/rbw/device_id` (Mac: under `~/Library/Application
   Support/rbw/`): the device id registered in step 3.
 
 No master password, API key or decryption key is stored anywhere.
 
-## Change the settings
-
-Edit `lockTimeout` in `nix/modules/home/rbw.nix` and run `./install`; the next
-activation applies it and locks the vault once. On the Mac the activation may
-not reach a running agent; `rbw stop-agent` applies the change at once. `rbw-pinentry` is reached
-through the stable link `~/.local/libexec/rbw-pinentry`, so a nixpkgs update
-that rebuilds it does not lock the vault.
+On the Mac a changed `lockTimeout` may not reach a running agent; `rbw
+stop-agent` applies it at once.

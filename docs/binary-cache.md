@@ -5,24 +5,13 @@ binary cache for the Linux hosts. It holds only what the public caches lack:
 `attic push` skips any path signed by an upstream cache's key, and anything not
 fetched for 14 days is garbage-collected.
 
-| | |
-|---|---|
-| Server | `nix/hosts/prostagma/binary-cache.nix` |
-| Client (scylla, prostagma, eltoro) | `nix/modules/nixos/binary-cache.nix`, off until its public key is set |
-| VM test | `nix build .#checks.x86_64-linux.binary-cache` (`nix/tests/binary-cache.nix`) |
-| URL | `http://prostagma.dropbear-tortoise.ts.net:8199/fleet` |
-| Storage | `/srv/apps/attic` (chunks), Postgres database `atticd` |
-| Token signing secret | `/var/lib/secrets/attic/environment`, generated on first start |
-| Size guard | `atticd-size-guard.timer`, stops atticd above 30 GiB (see "Size cap") |
-
-The MacBook never uses this cache: only the NixOS hosts import the client,
-through `nix/modules/nixos/common.nix`.
-
-Only the tailnet can reach the cache. atticd listens on port 8199 on every
-interface, and the firewall opens that port on `tailscale0` alone. The cache is
-an Attic "public" cache, so tailnet clients pull without a token; pushing needs
-one. Nix checks every path against the cache's signing key, so plain HTTP is
-fine inside the tailnet.
+The server is `nix/hosts/prostagma/binary-cache.nix`, the client on the NixOS
+hosts `nix/modules/nixos/binary-cache.nix`, and the VM test
+`nix/tests/binary-cache.nix`. The cache is
+`http://prostagma.dropbear-tortoise.ts.net:8199/fleet`, reachable from the
+tailnet only. It is an Attic "public" cache, so tailnet clients pull without a
+token; pushing needs one. Nix checks every path against the cache's signing
+key, so plain HTTP is fine inside the tailnet.
 
 ## What is sensitive
 
@@ -89,9 +78,7 @@ From scylla, on a checkout that contains this change:
 ./install prostagma
 ```
 
-This is also prostagma's first deployment in [Secrets](secrets.md#prostagma)
-and [Monitoring](monitoring.md#first-deployment); do their checks after the
-same deploy. Check the result on prostagma:
+Check the result on prostagma:
 
 ```sh
 systemctl status atticd.service atticd-secret.service atticd-size-guard.timer --no-pager
@@ -153,50 +140,19 @@ attic cache create prostagma:fleet --public $(nix eval --json .#nixosConfigurati
 attic cache info prostagma:fleet
 ```
 
-Before turning the client on, check that eltoro may reach the cache. Its own
-firewall lets the Nix daemon through (see "El Toro"), but the tailnet policy
-may not. From scylla:
+`attic cache info` prints a line `Public Key: fleet:…`; put it as the
+`default` of `dotfiles.binaryCache.publicKey` in
+`nix/modules/nixos/binary-cache.nix`, commit, and deploy every Linux host. The
+same key gates `system.autoUpgrade` on the servers.
+
+eltoro's own firewall lets the Nix daemon through, but the tailnet policy may
+not. If a host cannot reach the cache, each lookup there waits about 30
+seconds before falling back to the other caches. From scylla, this prints
+`Store URL: …` at once if eltoro can reach it:
 
 ```sh
 ssh root@eltoro nix store info --connect-timeout 5 --store http://prostagma.dropbear-tortoise.ts.net:8199/fleet
 ```
-
-It prints `Store URL: …` at once if eltoro can reach the cache. If it fails
-after about 30 seconds instead, eltoro cannot, and with the client on, each
-lookup there would wait out those 30 seconds before falling back to the other
-caches. Either grant eltoro `tcp:8199` on `prostagma` in the tailnet policy and
-check again, or keep eltoro's client off with
-`dotfiles.binaryCache.publicKey = null;` in `nix/hosts/eltoro/default.nix`.
-The same option gates `system.autoUpgrade`, so keeping the client off also
-keeps eltoro from upgrading itself; it is then deployed only by hand.
-
-### Turn the client on
-
-Setting the key turns on unattended upgrades on both servers, so first:
-
-- eltoro must run the chain-based egress fence, deployed by hand ("Deploying
-  fence changes" in [El Toro](eltoro.md#deploying-fence-changes)).
-- Preferably, finish steps 3 and 4 and let CI create `release` first. The key
-  can be set before that, but then every server upgrade fails until `release`
-  exists (see below).
-
-`attic cache info` prints a line `Public Key: fleet:…`. In
-`nix/modules/nixos/binary-cache.nix`, replace `default = null;` with that key in
-quotes:
-
-```nix
-    default = "fleet:…";
-```
-
-Commit, then deploy every Linux host: `./install` on scylla, then
-`./install prostagma` and `./install eltoro` from scylla. Every host's system derivation changes
-(new `substituters`, `trusted-public-keys`, `connect-timeout = 5`,
-`stalled-download-timeout = 30`, `fallback = true` in `nix.conf`); the
-MacBook's must not. prostagma and eltoro also gain `nixos-upgrade.timer` and
-from then on upgrade themselves every night (see
-[Server auto-upgrade](auto-upgrade.md)). Until CI first creates `release`
-(after steps 3 and 4), that upgrade fails every night because the branch does
-not exist. That is harmless; it only shows in `systemctl --failed`.
 
 Check on any Linux host:
 
@@ -249,7 +205,10 @@ until you mint a new one with the pipe at the start of this step.
 
 The push is in `.github/workflows/fleet.yml` and is described in
 [ci.md](ci.md). A leaked push token or tailnet credential is the main risk this
-cache adds (step 3), so any change to it must keep all of these:
+cache adds (step 3), so any change to it must keep all of these. The
+`repo-lint` check (`nix/tests/repo-lint.py`) enforces SHA-pinned actions, no
+`pull_request_target` or `workflow_run` trigger, and read-only top-level
+`permissions`.
 
 - **Secrets in a GitHub Environment limited to `main`.** `ATTIC_TOKEN`,
   `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` live in an Environment named
@@ -258,13 +217,10 @@ cache adds (step 3), so any change to it must keep all of these:
   cannot read them.
 - **Only trusted triggers.** Push to the cache only in a run for `main`: a push
   to `main`, a dispatch of Fleet on `main`, or Nightly (scheduled or
-  dispatched, always on `main`), which calls Fleet. Never use
-  `pull_request_target`, and never `workflow_run` on a run that built
-  pull-request code.
-- **Pinned and minimal.** Every action is pinned by full commit SHA. Attic is
-  the flake-pinned client (`nix run --inputs-from . nixpkgs#attic-client --`).
-  The workflow sets `permissions: contents: read`, and only a job that needs
-  more gets more. The Nix sandbox stays on. Secret values reach only the
+  dispatched, always on `main`), which calls Fleet.
+- **Minimal.** Attic is the flake-pinned client
+  (`nix run --inputs-from . nixpkgs#attic-client --`). Only a job that needs
+  more than `contents: read` gets more. The Nix sandbox stays on. Secret values reach only the
   Tailscale and push steps, which run after the build; the push step writes
   the token to Attic's config file with a shell builtin, so it is in no
   process's arguments. The Tailscale action puts the OAuth secret on
@@ -469,8 +425,8 @@ prostagma, and the reason in its journal:
 journalctl -u atticd-size-guard.service -n 5 --no-pager
 ```
 
-While atticd is stopped, hosts fall back to other caches (see "Behaviour when
-the cache is down") and CI reports the cache unreachable, so `release` waits.
+While atticd is stopped, hosts fall back to other caches and CI reports the
+cache unreachable, so `release` waits.
 To recover (**You**), on prostagma, pick one:
 
 - **Collect with the current retention.** Garbage collection runs when atticd
@@ -536,31 +492,10 @@ because tokens depend only on the signing secret, not on the database.
 
 ## Behaviour when the cache is down
 
-Hosts keep working. With the tailnet or prostagma unreachable, the first
-lookup costs about 30 seconds (five 5-second connection attempts with backoff).
-Nix then disables the cache for 60 seconds and uses the other caches or builds.
+Hosts keep working; the timeouts in `nix/modules/nixos/binary-cache.nix` bound
+the wait. A host that looks up a path before CI has pushed it remembers the
+miss for an hour (Nix's `narinfo-cache-negative-ttl`), so it may build or
+download that path elsewhere during that hour. `fallback = true` trades an
+error for a build: a host may start a long local build where it would otherwise
+have stopped; remove it if you would rather see the error.
 
-A host that looks up a path before CI has pushed it remembers the miss for an
-hour (Nix's `narinfo-cache-negative-ttl`), so it may build or download that
-path elsewhere during that hour.
-
-Nix drops a download that receives no data for 30 seconds
-(`stalled-download-timeout`), so a server that accepts connections and then
-hangs cannot stall a rebuild for Nix's default five minutes.
-
-`fallback = true` trades an error for a build: when the cache lists a path but
-serving it fails, Nix builds the path locally instead of stopping. Rebuilds keep
-working through a broken cache, but a host may start a long local build where
-it would otherwise have stopped. Remove `fallback` from
-`nix/modules/nixos/binary-cache.nix` if you would rather see the error.
-
-## El Toro
-
-eltoro's egress fence (`nix/hosts/eltoro/egress.nix`) restricts only the
-`hermes` user and Nix build users. The Nix daemon substitutes as root, which
-the first rule of the `hermes-egress` chain accepts in both address families,
-so it reaches the cache. `hermes` and build users get no new connection on
-`tailscale0` except MagicDNS, so they cannot reach the cache themselves.
-
-The tailnet policy is a separate fence, which step 2 checks before eltoro's
-client is turned on.
