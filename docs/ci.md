@@ -340,13 +340,15 @@ workflow and open pull requests. The trust roots above come first.
   on `main`. Review the workflows, `.github/ci.nix`, `.github/advance-release`
   and `./update` in particular, since a merged change to them runs with the
   cache token and with write access.
-- **A compromised action.** Every action is pinned by full commit SHA
-  (`repo-lint` enforces it), so a moved tag or a new release changes nothing
-  until the pin is edited. The
-
-  pinned code itself runs with the job's token and, in the three NixOS jobs on
-  `main`, alongside the push token and tailnet credentials, which any step of
-  that job could read from the runner. The worst it could do: steal the push
+- **A compromised action.** `.github/workflows/actions.lock` pins every
+  action, transitive ones included, to a commit, and GitHub runs only that
+  commit, so a moved tag or a new release changes nothing until
+  `gh actions-lock` is rerun and its diff reviewed. The `actions-lock` check
+  fails a `uses:` the lockfile lacks. Calls to reusable workflows are not
+  locked; the only ones here are same-repository `./` paths. The pinned code
+  itself runs with the job's token and, in the three NixOS jobs on `main`,
+  alongside the push token and tailnet credentials, which any step of that
+  job could read from the runner. The worst it could do: steal the push
   token (root on every Linux host at their next upgrade, see
   [binary-cache.md](binary-cache.md) step 3); join the tailnet as `tag:ci`,
   which reaches only `prostagma:8199`; and read the repository. The Tailscale

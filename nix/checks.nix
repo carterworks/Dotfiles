@@ -104,6 +104,15 @@ let
         python3 -I ${source}/nix/tests/test-repo-lint.py
         touch "$out"
       '';
+      # Offline: catches a uses: the lockfile lacks. GitHub itself refuses a
+      # locked tag that has moved.
+      actions-lock =
+        pkgs.runCommandLocal "actions-lock-check" { nativeBuildInputs = [ pkgs.gh-actions-lock ]; }
+          ''
+            cp -r ${source}/.github .github
+            HOME=$TMPDIR gh-actions-lock --verify-local --fail-on-warning
+            touch "$out"
+          '';
       agent-guard = pkgs.runCommandLocal "agent-guard-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 -I ${source}/agents/guard/test_guard.py
         touch "$out"

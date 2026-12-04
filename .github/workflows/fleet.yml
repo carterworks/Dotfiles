@@ -41,7 +41,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -91,11 +91,11 @@ jobs:
             target: --impure -f .github/ci.nix checks
     steps: &steps
       - run: df -h
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.base }}
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         if: inputs.commit
         with:
           name: update
@@ -125,13 +125,13 @@ jobs:
       # runner's network occasionally drops that download.
       - name: Install Nix
         id: nix
-        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        uses: cachix/install-nix-action@v31.11.3
         continue-on-error: true
         with:
           github_access_token: ${{ github.token }}
       - name: Install Nix, second attempt
         if: steps.nix.outcome == 'failure'
-        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        uses: cachix/install-nix-action@v31.11.3
         with:
           github_access_token: ${{ github.token }}
       - name: Use the flake's binary caches
@@ -171,7 +171,7 @@ jobs:
       # cached tailscale and tailscaled as root unverified, under a key any job
       # for main can write first, including ones running unreviewed upstream
       # code; false skips both the restore and the save.
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+      - uses: tailscale/github-action@v4.4.0
         id: tailnet
         if: steps.secrets.outputs.present
         continue-on-error: true
@@ -244,7 +244,7 @@ jobs:
             echo "::error title=Not every host pushed::Not every host is in the binary cache ($CACHE), so release stays where it was (docs/ci.md, \"When it goes red\")."
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - run: .github/advance-release "$GITHUB_SHA"

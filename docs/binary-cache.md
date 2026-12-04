@@ -206,9 +206,10 @@ until you mint a new one with the pipe at the start of this step.
 The push is in `.github/workflows/fleet.yml` and is described in
 [ci.md](ci.md). A leaked push token or tailnet credential is the main risk this
 cache adds (step 3), so any change to it must keep all of these. The
-`repo-lint` check (`nix/tests/repo-lint.py`) enforces SHA-pinned actions, no
-`pull_request_target` or `workflow_run` trigger, and read-only top-level
-`permissions`.
+`actions-lock` check fails an action missing from
+`.github/workflows/actions.lock`, and `repo-lint` (`nix/tests/repo-lint.py`)
+fails a `pull_request_target` or `workflow_run` trigger and top-level
+`permissions` that grant writes.
 
 - **Secrets in a GitHub Environment limited to `main`.** `ATTIC_TOKEN`,
   `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` live in an Environment named

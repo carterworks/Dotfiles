@@ -11,7 +11,6 @@ from pathlib import Path
 TODO_SECTIONS = ["Watch items", "Follow-up work", "Awaiting a decision"]
 TODO_ITEM = re.compile(r"- \[( |x)\] (.+)")
 TODO_MAX_ITEM = 450
-PINNED = re.compile(r"uses: (\./\S+|[\w.-]+/[\w./-]+@[0-9a-f]{40}|docker://\S+@sha256:[0-9a-f]{64})(\s+#.*)?$")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 errors = []
@@ -82,10 +81,6 @@ def lint_workflows(root):
         text = path.read_text()
         rel = path.relative_to(root)
         for number, line in enumerate(text.splitlines(), 1):
-            stripped = line.strip()
-            if stripped.startswith(("uses:", "- uses:")):
-                if not PINNED.search(stripped.removeprefix("- ")):
-                    fail(rel, number, "pin every action to a full commit SHA")
             for trigger in ("pull_request_target", "workflow_run"):
                 if re.search(rf"\b{trigger}\b", line.split("#", 1)[0]):
                     fail(rel, number, f"{trigger} runs untrusted code with this repository's secrets")
