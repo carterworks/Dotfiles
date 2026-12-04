@@ -41,6 +41,11 @@ in
     pkgs.carapace
     pkgs.inter
     pkgs.iosevka-bin
+    # Agents and shebangs reach for python3; route them through uv so project
+    # environments and the no-imperative-installs rule still apply.
+    (pkgs.writeShellScriptBin "python3" ''
+      exec ${lib.getExe pkgs.uv} run --quiet python "$@"
+    '')
   ];
 
   lib.dotfiles = {
