@@ -40,7 +40,7 @@
     # Pinned to the tag that matches the prebuilt Linux release in
     # nix/packages/hex.nix; ./update bumps both together.
     hex = {
-      url = "github:anomalyco/hex/v3.5.2";
+      url = "github:anomalyco/hex/v3.6.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
