@@ -77,7 +77,13 @@
    "favorites": [
       "clipboard:history"
    ],
-   "fallbacks": [
-      "files:search"
-   ]
+   "fallbacks": [],
+   "providers": {
+      "files": {
+         "enabled": false,
+         "preferences": {
+            "autoIndexing": false
+         }
+      }
+   }
 }
