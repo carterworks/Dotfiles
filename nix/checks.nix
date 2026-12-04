@@ -99,6 +99,23 @@ let
             python3 -I ${source}/agents/animations-dev/test_sync.py
             touch "$out"
           '';
+      repo-lint = pkgs.runCommandLocal "repo-lint" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 -I ${./tests/repo-lint.py} ${source}
+        python3 -I ${source}/nix/tests/test-repo-lint.py
+        touch "$out"
+      '';
+      agent-guard = pkgs.runCommandLocal "agent-guard-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 -I ${source}/agents/guard/test_guard.py
+        touch "$out"
+      '';
+      opencode-plugins =
+        pkgs.runCommandLocal "opencode-plugins-check" { nativeBuildInputs = [ pkgs.nodejs ]; }
+          ''
+            for plugin in complaints-box idle-compaction; do
+              (cd ${source}/opencode/$plugin && node --test *.test.js)
+            done
+            touch "$out"
+          '';
       rbw = pkgs.runCommandLocal "rbw-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 -I ${source}/rbw/test_rbw.py
         touch "$out"
@@ -222,6 +239,22 @@ in
         inherit (self.nixosConfigurations.prostagma) config;
       };
       nixpkgs.legacyPackages.x86_64-linux.runCommandLocal "backrest-mounts-check" { } ''
+        touch "$out"
+      '';
+    agent-harness-hosts =
+      let
+        harnessesOn = import ./tests/agent-harness-hosts.nix { inherit lib; };
+        servers = lib.removeAttrs self.nixosConfigurations [ "scylla" ];
+        found = lib.filterAttrs (_: packages: packages != [ ]) (
+          lib.mapAttrs (_: host: map lib.getName (harnessesOn host.config)) servers
+        );
+      in
+      assert lib.assertMsg (found == { })
+        "Agent harnesses run only on scylla and the Mac (each needs its own logins); found: ${builtins.toJSON found}";
+      assert lib.assertMsg (
+        harnessesOn scylla.config != [ ]
+      ) "agent-harness-hosts no longer recognises scylla's harnesses";
+      nixpkgs.legacyPackages.x86_64-linux.runCommandLocal "agent-harness-hosts-check" { } ''
         touch "$out"
       '';
     binary-cache = import ./tests/binary-cache.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };

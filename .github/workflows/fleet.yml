@@ -36,6 +36,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A finished follow-up is marked [x] rather than deleted, so the diff shows it was done.
+  todo:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Open TODO items are checked off, not deleted
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            base=$BEFORE
+          else
+            base=$(git merge-base HEAD origin/main)
+          fi
+          git show "$base:TODO.md" >"$RUNNER_TEMP/TODO.base.md"
+          python3 -I nix/tests/repo-lint.py . --todo-base "$RUNNER_TEMP/TODO.base.md"
   build:
     if: inputs.part != 'mac'
     name: ${{ matrix.name }}
