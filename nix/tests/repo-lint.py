@@ -4,6 +4,7 @@ Usage: repo-lint.py SOURCE_TREE
        repo-lint.py SOURCE_TREE --todo-base OLD_TODO_MD   (CI, against the pushed-over TODO.md)
 """
 
+import fnmatch
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ TODO_SECTIONS = ["Watch items", "Follow-up work", "Awaiting a decision"]
 TODO_ITEM = re.compile(r"- \[( |x)\] (.+)")
 TODO_MAX_ITEM = 450
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+CODE = re.compile(r"`([^`\s]+)`")
 
 errors = []
 
@@ -68,12 +70,14 @@ def todo_items(text, section):
 
 
 def lint_todo_history(root, old_path):
-    """An unfinished follow-up may be checked off or reworded, but not deleted in the same change."""
-    new = todo_items((root / "TODO.md").read_text(), "Follow-up work")
-    prefixes = {text[:60] for _, text in new}
-    for done, text in todo_items(Path(old_path).read_text(), "Follow-up work"):
+    """A follow-up is checked off in the change that finishes it and deleted by the next change to TODO.md."""
+    new_text, old_text = (root / "TODO.md").read_text(), Path(old_path).read_text()
+    prefixes = {text[:60] for _, text in todo_items(new_text, "Follow-up work")}
+    for done, text in todo_items(old_text, "Follow-up work"):
         if not done and text[:60] not in prefixes:
             fail("TODO.md", 1, f"open follow-up deleted instead of marked [x] (delete [x] items in a later change): {text[:80]}…")
+        if done and text[:60] in prefixes and new_text != old_text:
+            fail("TODO.md", 1, f"item checked off in an earlier change; delete it now: {text[:80]}…")
 
 
 def lint_workflows(root):
@@ -90,6 +94,40 @@ def lint_workflows(root):
             fail(rel, 1, "top-level permissions must be '{}' or read-only scopes; grant writes per job")
 
 
+def slugs(path):
+    text = re.sub(r"^```.*?^```", "", path.read_text(), flags=re.M | re.S)
+    return {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)}
+
+
+def ignored(root, token):
+    """Whether a .gitignore beside or above the path covers it, so it is local state."""
+    target = root / token
+    for directory in [target.parent, *target.parent.parents]:
+        rules = directory / ".gitignore"
+        if rules.is_file():
+            relative = target.relative_to(directory).as_posix()
+            for rule in (r.strip() for r in rules.read_text().splitlines()):
+                if not rule or rule.startswith(("#", "!")):
+                    continue
+                pattern = rule.strip("/")
+                if fnmatch.fnmatch(relative if "/" in pattern else target.name, pattern):
+                    return True
+        if directory == root:
+            return False
+    return False
+
+
+def stale_paths(root, path, line, number):
+    """A backticked path whose first segment is a top-level entry of the repository must exist."""
+    tops = {entry.name for entry in root.iterdir()}
+    for token in CODE.findall(line):
+        token = token.rstrip(".,:;)")
+        if "/" not in token or re.search(r"[*?<>${}#]", token) or token.split("/", 1)[0] not in tops:
+            continue
+        if not (root / token).exists() and not ignored(root, token):
+            fail(path.relative_to(root), number, f"`{token}` does not exist")
+
+
 def lint_docs(root):
     readme = root / "README.md"
     docs = sorted((root / "docs").glob("*.md"))
@@ -97,14 +135,18 @@ def lint_docs(root):
         text = readme.read_text() if readme.exists() else ""
         if f"docs/{doc.name}" not in text:
             fail("README.md", 1, f"docs/{doc.name} is not linked from README.md")
-    for path in [p for p in (readme, root / "AGENTS.md") if p.exists()] + docs:
+    for path in [p for p in (readme, root / "AGENTS.md", root / "TODO.md") if p.exists()] + docs:
         for number, line in enumerate(path.read_text().splitlines(), 1):
+            stale_paths(root, path, line, number)
             for target in LINK.findall(line):
-                if re.match(r"[a-z]+:", target) or target.startswith("#"):
+                if re.match(r"[a-z]+:", target):
                     continue
-                file = target.split("#", 1)[0]
-                if not (path.parent / file).exists():
+                file, _, anchor = target.partition("#")
+                linked = (path.parent / file) if file else path
+                if not linked.exists():
                     fail(path.relative_to(root), number, f"dead link {target}")
+                elif anchor and linked.suffix == ".md" and anchor not in slugs(linked):
+                    fail(path.relative_to(root), number, f"no heading for {target}")
 
 
 def lint_skills(root):

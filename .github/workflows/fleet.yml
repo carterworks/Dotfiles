@@ -36,7 +36,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A finished follow-up is marked [x] rather than deleted, so the diff shows it was done.
+  # A finished follow-up is marked [x] rather than deleted, so the diff shows it was done,
+  # and the next change to TODO.md deletes it.
   todo:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
