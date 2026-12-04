@@ -43,7 +43,10 @@ in
     pkgs.iosevka-bin
   ];
 
-  lib.dotfiles = { inherit link linkEach; };
+  lib.dotfiles = {
+    inherit link linkEach;
+    agentGuard = "${pkgs.python3}/bin/python3 -I ${../../../agents/guard/guard.py}";
+  };
 
   home.file = linkEach ".local/bin" "bin" // {
     ".npmrc" = link "npm/npmrc";
@@ -52,6 +55,16 @@ in
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
     ".config/opencode/AGENTS.md" = link "agents/AGENTS.md";
     ".copilot/copilot-instructions.md" = link "agents/AGENTS.md";
+    ".copilot/hooks/guard.json".text = builtins.toJSON {
+      version = 1;
+      hooks.preToolUse = [
+        {
+          type = "command";
+          bash = config.lib.dotfiles.agentGuard;
+          timeoutSec = 10;
+        }
+      ];
+    };
     # Takes over the hand-written one, which only added ~/.local/bin to PATH.
     ".profile".force = true;
   };

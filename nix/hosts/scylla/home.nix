@@ -36,6 +36,19 @@ let
     attribution = {
       commit = "";
     };
+    # Durable instructions belong in AGENTS.md and skills, which every harness reads.
+    autoMemoryEnabled = false;
+    hooks.PreToolUse = [
+      {
+        matcher = "Bash|WebFetch";
+        hooks = [
+          {
+            type = "command";
+            command = config.lib.dotfiles.agentGuard;
+          }
+        ];
+      }
+    ];
   };
   claudeSettingsFile = pkgs.writeText "claude-settings.json" (builtins.toJSON claudeSettings);
 
