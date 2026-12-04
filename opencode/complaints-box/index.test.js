@@ -98,26 +98,64 @@ test("complaints_box appends signed harness and codebase entries to one file", a
   await dispose();
 });
 
-test("context hook adds system prompt and recency reminder on tool turns until logged", async (t) => {
+test("context hook throttles recency reminder to tool errors or interval, and suppresses after logging", async (t) => {
   const tmp = makeTempDir(t);
   const { tools, hooks, dispose } = await setupPlugin({
-    options: { path: path.join(tmp, "complaints-box.jsonl") },
+    options: { path: path.join(tmp, "complaints-box.jsonl"), reminderInterval: 2 },
   });
   const onContext = hooks.get("context");
 
-  const toolTurn = {
+  const cleanTurn1 = {
     sessionID: "ses_2",
     system: [],
     messages: [
       { role: "user", content: [{ type: "text", text: "run tests" }] },
       { role: "assistant", content: [{ type: "tool-call" }] },
-      { role: "tool", content: [{ type: "tool-result" }] },
+      { role: "tool", content: [{ type: "text", text: "ok" }] },
     ],
   };
-  onContext(toolTurn);
-  assert.equal(toolTurn.system.length, 1);
-  assert.equal(toolTurn.messages.length, 4);
-  assert.match(toolTurn.messages[3].content[0].text, /<system-reminder>/);
+  onContext(cleanTurn1);
+  assert.equal(cleanTurn1.system.length, 1);
+  assert.equal(cleanTurn1.messages.length, 3);
+
+  const cleanTurn2 = {
+    sessionID: "ses_2",
+    system: [],
+    messages: [
+      { role: "user", content: [{ type: "text", text: "run tests" }] },
+      { role: "assistant", content: [{ type: "tool-call" }] },
+      { role: "tool", content: [{ type: "text", text: "still ok" }] },
+    ],
+  };
+  onContext(cleanTurn2);
+  assert.equal(cleanTurn2.messages.length, 4);
+  assert.match(cleanTurn2.messages[3].content[0].text, /<system-reminder>/);
+
+  const repeatSameTurn = {
+    sessionID: "ses_2",
+    system: [],
+    messages: [
+      { role: "user", content: [{ type: "text", text: "run tests" }] },
+      { role: "assistant", content: [{ type: "tool-call" }] },
+      { role: "tool", isError: true, content: [{ type: "text", text: "exit code 1" }] },
+    ],
+  };
+  onContext(repeatSameTurn);
+  assert.equal(repeatSameTurn.messages.length, 3);
+
+  const errorNextTurn = {
+    sessionID: "ses_2",
+    system: [],
+    messages: [
+      { role: "user", content: [{ type: "text", text: "run tests" }] },
+      { role: "user", content: [{ type: "text", text: "try again" }] },
+      { role: "assistant", content: [{ type: "tool-call" }] },
+      { role: "tool", isError: true, content: [{ type: "text", text: "exit code 1" }] },
+    ],
+  };
+  onContext(errorNextTurn);
+  assert.equal(errorNextTurn.messages.length, 5);
+  assert.match(errorNextTurn.messages[4].content[0].text, /<system-reminder>/);
 
   await tools.get("complaints_box").execute(
     { scope: "harness", summary: "Bump", details: "Details" },
@@ -129,12 +167,45 @@ test("context hook adds system prompt and recency reminder on tool turns until l
     system: [],
     messages: [
       { role: "user", content: [{ type: "text", text: "run tests" }] },
+      { role: "user", content: [{ type: "text", text: "try again" }] },
       { role: "assistant", content: [{ type: "tool-call" }] },
-      { role: "tool", content: [{ type: "tool-result" }] },
+      { role: "tool", isError: true, content: [{ type: "text", text: "exit code 1" }] },
     ],
   };
   onContext(afterLog);
-  assert.equal(afterLog.messages.length, 3);
+  assert.equal(afterLog.messages.length, 4);
+
+  await dispose();
+});
+
+test("context hook skips auxiliary, title-gen, and toolless requests", async (t) => {
+  const tmp = makeTempDir(t);
+  const { hooks, dispose } = await setupPlugin({
+    options: { path: path.join(tmp, "complaints-box.jsonl") },
+  });
+  const onContext = hooks.get("context");
+
+  const cases = [
+    { sessionID: "ses_a", kind: "title", system: [], messages: [], tools: { complaints_box: {}, read: {} } },
+    { sessionID: "ses_b", agent: "title", system: [], messages: [], tools: { complaints_box: {}, read: {} } },
+    { sessionID: "ses_c", agent: "build", system: [], messages: [], tools: { complaints_box: {} } },
+    {
+      sessionID: "ses_d",
+      agent: "build",
+      system: [],
+      tools: { complaints_box: {}, read: {} },
+      messages: [
+        { role: "user", content: [{ type: "text", text: "title" }] },
+        { role: "tool", content: [{ type: "text", text: "Tools are not available while generating text." }] },
+      ],
+    },
+  ];
+
+  for (const event of cases) {
+    onContext(event);
+    assert.equal(event.system.length, 0);
+    assert.equal("complaints_box" in event.tools, false);
+  }
 
   await dispose();
 });
