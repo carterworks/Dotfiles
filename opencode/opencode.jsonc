@@ -9,7 +9,8 @@
   },
   "disabled_providers": [],
   "plugins": [
-    "./complaints-box"
+    "./complaints-box",
+    "./agent-guard"
   ],
   "mcp": {
     "servers": {

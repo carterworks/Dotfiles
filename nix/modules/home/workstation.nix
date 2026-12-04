@@ -53,6 +53,10 @@ in
     ".config/opencode/opencode.jsonc" = link "opencode/opencode.jsonc";
     ".config/opencode/idle-compaction" = link "opencode/idle-compaction";
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
+    ".config/opencode/agent-guard" = link "opencode/agent-guard";
+    ".config/opencode/agent-guard-hook".source = pkgs.writeShellScript "agent-guard-hook" ''
+      exec ${config.lib.dotfiles.agentGuard}
+    '';
     ".config/opencode/AGENTS.md" = link "agents/AGENTS.md";
     ".copilot/copilot-instructions.md" = link "agents/AGENTS.md";
     ".copilot/hooks/guard.json".text = builtins.toJSON {

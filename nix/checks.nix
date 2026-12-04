@@ -118,9 +118,15 @@ let
         touch "$out"
       '';
       opencode-plugins =
-        pkgs.runCommandLocal "opencode-plugins-check" { nativeBuildInputs = [ pkgs.nodejs ]; }
+        pkgs.runCommandLocal "opencode-plugins-check"
+          {
+            nativeBuildInputs = [
+              pkgs.nodejs
+              pkgs.python3
+            ];
+          }
           ''
-            for plugin in complaints-box idle-compaction; do
+            for plugin in agent-guard complaints-box idle-compaction; do
               (cd ${source}/opencode/$plugin && node --test *.test.js)
             done
             touch "$out"
