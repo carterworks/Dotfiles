@@ -18,6 +18,16 @@ for file in "${here}"/terraform.tfvars{,.json} "${here}"/*.auto.tfvars{,.json}; 
 done
 shopt -u nullglob
 
+# The state is untracked, so a worktree has none and would plan to import or
+# create everything into a second state beside the main checkout's. An
+# inherited GIT_DIR, as in a git hook, would override -C.
+unset GIT_DIR GIT_WORK_TREE
+if common="$(git -C "${here}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
+  [[ "${common}" != "$(git -C "${here}" rev-parse --path-format=absolute --git-dir)" ]]; then
+  printf 'refusing to run in a worktree: the state is in %s/infra/truenas, so run it there\n' "$(dirname "${common}")" >&2
+  exit 1
+fi
+
 export FNOX_CONFIG_DIR=/var/empty
 export FNOX_AGE_KEY_FILE="${FNOX_AGE_KEY_FILE:-${HOME}/.config/fnox/age.txt}"
 

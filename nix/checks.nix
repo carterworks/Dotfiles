@@ -60,6 +60,7 @@ let
           {
             nativeBuildInputs = [
               pkgs.bash
+              pkgs.git
               pkgs.jq
               pkgs.python3
             ];
