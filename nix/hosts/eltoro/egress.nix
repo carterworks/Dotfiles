@@ -125,11 +125,6 @@ let
       while $ipt -w -D OUTPUT -j ${chain} 2>/dev/null; do :; done
       $ipt -w -F ${chain} 2>/dev/null || true
       $ipt -w -X ${chain} 2>/dev/null || true
-      # TODO: delete after eltoro first switches to this generation. Older
-      # generations appended straight to OUTPUT, and a switch only reloads.
-      $ipt -w -S OUTPUT | grep -E '^-A OUTPUT .*-o (${uplink}|tailscale0) ' | while read -r _ rule; do
-        $ipt -w -D $rule || true
-      done
     done
   '';
 in

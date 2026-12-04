@@ -363,41 +363,6 @@ in
         assert_rules_once()
         assert_fence()
 
-    with subtest("no rule survives from an earlier generation"):
-        # The stale-uid incident: an old generation's rule, for a uid the current
-        # delete commands would no longer match.
-        for ipt in ("iptables", "ip6tables"):
-            eltoro.succeed(f"{ipt} -w -A OUTPUT -o eth1 -m owner ! --uid-owner 1234 -j ACCEPT")
-        eltoro.succeed("systemctl reload firewall")
-        assert_rules_once()
-        assert_fence()
-
-    with subtest("a switch from the generation before the chain leaves only the chain"):
-        for ipt in ("iptables", "ip6tables"):
-            eltoro.succeed(f"{ipt} -w -D OUTPUT -j hermes-egress", f"{ipt} -w -F hermes-egress", f"{ipt} -w -X hermes-egress")
-        # Verbatim from that generation's extraCommands, with eth1 for its eth0.
-        eltoro.succeed(
-            "iptables  -w -A OUTPUT -o tailscale0 -d 100.64.0.0/10 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
-            "iptables  -w -A OUTPUT -o tailscale0 -m owner ! --uid-owner hermes -j ACCEPT",
-            "iptables  -w -A OUTPUT -o tailscale0 -d 100.100.100.100 -p udp -m udp --dport 53 -j ACCEPT",
-            "iptables  -w -A OUTPUT -o tailscale0 -d 100.100.100.100 -p tcp -m tcp --dport 53 -j ACCEPT",
-            "iptables  -w -A OUTPUT -o tailscale0 -d 100.64.0.0/10 -j REJECT --reject-with icmp-admin-prohibited",
-            "ip6tables -w -A OUTPUT -o tailscale0 -d fd7a:115c:a1e0::/48 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
-            "ip6tables -w -A OUTPUT -o tailscale0 -d fd7a:115c:a1e0::/48 -j REJECT --reject-with icmp6-adm-prohibited",
-            "iptables  -w -A OUTPUT -o eth1 -m owner ! --uid-owner hermes -j ACCEPT",
-            "iptables  -w -A OUTPUT -o eth1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
-            "iptables  -w -A OUTPUT -o eth1 -m set --match-set egress-allowed dst -j ACCEPT",
-            "iptables  -w -A OUTPUT -o eth1 -m owner --uid-owner hermes -j REJECT --reject-with icmp-admin-prohibited",
-            "ip6tables -w -A OUTPUT -o eth1 -m owner ! --uid-owner hermes -j ACCEPT",
-            "ip6tables -w -A OUTPUT -o eth1 -m owner --uid-owner hermes -j REJECT --reject-with icmp6-adm-prohibited",
-        )
-        eltoro.succeed("systemctl reload firewall")
-        for save in ("iptables-save", "ip6tables-save"):
-            hooks = [rule for rule in output_rules(save) if rule.startswith("-A OUTPUT ")]
-            assert hooks == ["-A OUTPUT -j hermes-egress"], f"{save}: {hooks}"
-        assert_rules_once()
-        assert_fence()
-
     with subtest("an empty allowlist lets hermes reach nothing on the uplink"):
         # Stop the service too: a refresh the timer had just started would
         # refill the set behind the flush.

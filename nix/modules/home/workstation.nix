@@ -130,9 +130,6 @@ in
       if test -e /opt/homebrew/bin/brew
           /opt/homebrew/bin/brew shellenv fish | source
       end
-      if test -e ~/.lmstudio/bin
-          fish_add_path ~/.lmstudio/bin
-      end
       fish_add_path ~/.local/bin
     '';
     interactiveShellInit = ''
