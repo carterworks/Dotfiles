@@ -22,12 +22,11 @@ Temporary pins and workarounds, each with the condition for removing it.
 
 ## Follow-up work
 
-- [ ] Ask GitHub Support to purge the old KDE commits: cached views, the 32 affected pull requests (dereference, not delete) and garbage collection, from `0bd4bb9e` on, as a sensitive-data removal of personal document names, not a credential. Runbook: step 10 of `git show d44a958:docs/history-rewrite.md`.
+- [x] Ask GitHub Support to purge the old KDE commits: cached views, the 32 affected pull requests (dereference, not delete) and garbage collection, from `0bd4bb9e` on, as a sensitive-data removal of personal document names, not a credential. Runbook: step 10 of `git show d44a958:docs/history-rewrite.md`. Dropped by the owner on 2026-12-04.
 - [ ] The Mac's Claude Code gets neither `agents/AGENTS.md` nor the guard hook: only `nix/hosts/scylla/home.nix` manages `~/.claude`; move `claudeSettings` and the `CLAUDE.md` link into a module both workstations import, if Claude Code is used there.
 - [ ] Run `./install` on scylla and the Mac to activate the agent guard hook (Claude Code, Copilot and the OpenCode `agent-guard` plugin), `autoMemoryEnabled = false` and the pruned `agents/AGENTS.md`; then delete the Claude auto-memory files in `~/.claude/projects/*/memory/` after moving anything durable into AGENTS.md.
 - [ ] Mac `~/.copilot/mcp-config.json`: finish local MCP OAuth sign-in in Copilot and verify header-authenticated work servers from a fnox-activated shell.
 - [ ] Roll out the fleet: follow [docs/rollout.md](docs/rollout.md).
-- [x] `nix/hosts/eltoro/egress.nix`: delete the one-time block in `removeRules` that strips the pre-chain generation's rules from `OUTPUT`, together with the egress test's "no rule survives from an earlier generation" and "a switch from the generation before the chain leaves only the chain" subtests, which exercise it. eltoro runs a chain-based generation, so this can be done now.
 - [ ] prostagma: find out why the Beszel agent does not report the Intel GPU, which `nix/hosts/prostagma/beszel.nix` configures from sysfs; the cause is unknown ("What each agent collects" in [docs/monitoring.md](docs/monitoring.md#what-each-agent-collects)).
 - [ ] Move scylla's `truenas-smb` credential into fnox and back up scylla's SSH host keys as admin-only records; both need `sudo` on scylla ("Still outside fnox" in `docs/secrets.md`).
 - [ ] eltoro: close DNS exfiltration. `hermes` can send any name to the local resolver and MagicDNS, which forward it upstream as another user; this needs a filtering resolver.
@@ -35,8 +34,6 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] Re-enable idle-compaction in `opencode/opencode.jsonc`: restore the chosen timers (54 minutes for configured GPT-5.6+ models, 3 for Claude, a 200k-token default with per-model overrides), set `options.logLevel` to `debug` while validating, and confirm a real Copilot session emits `session.compaction.ended` after admission and its summary request reports cache reads; then remove the log override.
 - [ ] Sign `rbw` in to Bitwarden on the Mac (scylla is done): `./install`, then email, `rbw register`, `rbw login` ([docs/bitwarden.md](docs/bitwarden.md#set-up-a-workstation)).
 - [ ] Deploy the Rex personal servers (scylla with `./install`, prostagma and eltoro by their auto-upgrades once merged), then check each and add it as a remote host on the Mac, with `/run/current-system/sw/bin/fish` as scylla's startup command ([docs/rex.md](docs/rex.md#linux-servers)).
-- [x] Authenticate the `cloudflare` MCP server in Claude Code on scylla with `/mcp`; `claude mcp list` says it needs authentication.
-- [x] `nix/modules/home/workstation.nix`: remove the `~/.lmstudio/bin` PATH entry left over from LM Studio, which scylla no longer installs.
 - [ ] prostagma: report a Postgres collation mismatch before it breaks a deploy, for example in `./drift`. After a glibc bump the next new database fails `postgresql-setup` and takes Immich down ([docs/binary-cache.md](docs/binary-cache.md#postgres-refuses-to-create-the-database)); the VM tests start from a fresh cluster and cannot see it.
 - [ ] `nix/hosts/prostagma/default.nix`: correct the `tailscale-services` comment that says the unit fails until `svc:beszel` is approved; it succeeds. The comment is inside the unit's script, so the edit restarts the unit; make it with the next change to that file.
 - [ ] TrueNAS: delete the `@pre-builtin-users-read` snapshots of `reservoir/media` and `reservoir/users` (13) and `reservoir/users@pre-apps-users-drop`, all taken 2026-11-24 before ACL rewrites, once nothing has turned up missing access, say after 2026-12-08; the rewrite of `users/` also left a restore file in carter's `~/.local/state/acl-backups` on TrueNAS.
@@ -52,6 +49,9 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
+- [x] `nix/hosts/eltoro/egress.nix`: delete the one-time block in `removeRules` that strips the pre-chain generation's rules from `OUTPUT`, together with the egress test's "no rule survives from an earlier generation" and "a switch from the generation before the chain leaves only the chain" subtests, which exercise it. eltoro runs a chain-based generation, so this can be done now.
+- [x] Authenticate the `cloudflare` MCP server in Claude Code on scylla with `/mcp`; `claude mcp list` says it needs authentication.
+- [x] `nix/modules/home/workstation.nix`: remove the `~/.lmstudio/bin` PATH entry left over from LM Studio, which scylla no longer installs.
 
 ## Awaiting a decision
 

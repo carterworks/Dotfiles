@@ -26,14 +26,6 @@ cannot show the two checks below.
 1. Reboot: a new kernel has been pending since before 2026-11-10. Then confirm
    `opencode2` and `t3` are running and Obsidian Sync resumed, with scylla in
    the vault's version history ([User services](user-services.md)).
-2. Confirm `./install` left no new `*.hm-backup` files and every config link
-   resolves through `home-manager-files`
-   ([README, config files](../README.md#config-files)). The `*.hm-backup`
-   files from before 2026-11-10 come from earlier Home Manager runs and can be
-   deleted. Delete the links Dotbot left that Home Manager does not own: the
-   dangling links in `~/.local/bin`, `~/.config`, `~/.claude` and `~/.agents`.
-   Home Manager now writes `~/.config/rex/init.lua` and moves Dotbot's link
-   there to `init.lua.hm-backup`; delete that too.
 
 ## 3. Monitoring
 
@@ -54,18 +46,19 @@ cannot show the two checks below.
 1. prostagma: log in to Authelia, copyparty, qBittorrent, Immich and
    Audiobookshelf. In Immich, check search and faces after the reindex
    ([Binary cache, Postgres](binary-cache.md#postgres-refuses-to-create-the-database)).
-2. prostagma: delete every link Dotbot left in carter's home; Home Manager owns
-   none of them.
-3. eltoro: confirm the agent still answers on Discord.
+2. eltoro: confirm the agent still answers on Discord.
 
 ## 6. The Mac
 
 1. Confirm Rex opens from Finder ([Rex](rex.md#macos-client)). Rex now
    installs from its public download, so delete
    `~/.config/dotfiles-private/sources.json`, which nothing reads.
-2. Run the same link checks as on scylla (stage 2, step 2). Delete Dotbot's
-   leftover KDE, Hyprland, Quickshell and Vicinae links, and Handy's speech
-   models (`~/.cache/huggingface/hub/models--handy-computer--*`,
+2. Confirm `./install` left no new `*.hm-backup` files and every config link
+   resolves through `home-manager-files`
+   ([README, config files](../README.md#config-files)). Delete the older
+   `*.hm-backup` files and every link Dotbot left that Home Manager does not
+   own (`find ~ -maxdepth 4 -xtype l`), among them the KDE, Hyprland,
+   Quickshell and Vicinae links, and Handy's speech models (`~/.cache/huggingface/hub/models--handy-computer--*`,
    `~/Library/Application Support/com.pais.handy/models`).
 3. Confirm the managed `opencode2` owns port 49374:
    `launchctl print gui/$(id -u)/org.nix-community.home.opencode2` shows
@@ -102,7 +95,7 @@ Terminals start Fish and every login shell is bash ([Shell](shell.md)).
    lists `bash` under `arguments`.
 3. In Rex for Mac, set scylla's saved host startup command to
    `/run/current-system/sw/bin/fish` (Settings > Remote Hosts).
-4. **No return.** On scylla and the Mac, delete what zsh and Herdr left behind:
+4. **No return.** On the Mac (scylla is done), delete what zsh and Herdr left behind:
    `rm -rf ~/.zsh_history ~/.cache/zsh ~/.config/herdr ~/.local/state/herdr`.
    Atuin keeps the shell history.
 
