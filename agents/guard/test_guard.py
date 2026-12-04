@@ -129,6 +129,17 @@ class Guard(unittest.TestCase):
         self.assertDenied(claude_bash("sudo pkill -9 -f 'python server.py'"), "saved PID")
         self.assertAllowed(claude_bash("pkill -f '[p]ython server.py'"))
 
+    def test_pkill_bracket_still_matching_own_command(self):
+        for command in [
+            "pkill -f '[f]1c-head'; ./build/f1c-head &",
+            "cd /x/f1c-head && pkill -f '[f]1c-head'",
+            "bash -c \"pkill -f '[v]ite'; vite --port 5173\"",
+        ]:
+            with self.subTest(command=command):
+                self.assertDenied(claude_bash(command), "own command")
+        self.assertAllowed(claude_bash("pkill -f '[f]1c-head'; sleep 1"))
+        self.assertAllowed(claude_bash("pkill -f '[unclosed'"))
+
     def test_github_fetch(self):
         for url in [
             "https://github.com/o/r/blob/main/x",

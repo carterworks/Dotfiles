@@ -100,7 +100,7 @@ def has_npm_lockfile(cwd):
         directory = parent
 
 
-def check_argv(argv, cwd):
+def check_argv(argv, cwd, script=""):
     argv = strip_prefix(argv)
     if not argv:
         return None
@@ -113,7 +113,7 @@ def check_argv(argv, cwd):
     if program in SHELLS and "-c" in args:
         inner = args[args.index("-c") + 1 : args.index("-c") + 2]
         for nested in simple_commands(inner[0] if inner else ""):
-            reason = check_argv(nested, cwd)
+            reason = check_argv(nested, cwd, script)
             if reason:
                 return reason
 
@@ -151,7 +151,20 @@ def check_argv(argv, cwd):
                 "`pkill -f <pattern>` can match its own wrapper shell and kill it. "
                 "Kill a saved PID, or bracket the first character: `pkill -f \"[p]attern\"`."
             )
+        if matches_own_command(operands[-1], script):
+            return (
+                f"`pkill -f {shlex.quote(operands[-1])}` still matches this command's own text "
+                "(the wrapper shell's command line), so it would kill itself. "
+                "Kill a saved PID, or run the pkill in its own command."
+            )
     return None
+
+
+def matches_own_command(pattern, script):
+    try:
+        return re.search(pattern, script) is not None
+    except re.error:
+        return False
 
 
 def check_url(url):
@@ -183,7 +196,7 @@ def decide(payload):
     name = tool.lower()
     if name in {"bash", "shell", "powershell"} or "command" in arguments:
         for argv in simple_commands(str(arguments.get("command", ""))):
-            reason = check_argv(argv, cwd)
+            reason = check_argv(argv, cwd, str(arguments.get("command", "")))
             if reason:
                 return reason
     if "fetch" in name and "url" in arguments:
