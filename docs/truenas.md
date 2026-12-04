@@ -12,7 +12,9 @@ prostagma's `apps` GID.
 
 ## Run it
 
-From the checkout on scylla:
+From the main checkout on scylla, `~/.config/dotfiles`, which alone holds the
+state (see [State](#state)). The wrapper refuses to run in a linked worktree,
+which has no state and would start a second one:
 
 ```bash
 infra/truenas/tofu init      # once, and after a provider bump
@@ -22,8 +24,10 @@ infra/truenas/tofu apply     # only after reading the whole plan
 
 `./drift` also plans TrueNAS, read-only, and reports it as `in sync`,
 `drifted` (with the plan's summary) or `plan failed`. It compares the server
-with this checkout's configuration, not with `release`, because TrueNAS is
-applied from scylla. Either of the last two makes `./drift` exit 1.
+with the main checkout's configuration, not with `release`, because TrueNAS is
+applied from scylla; run from a worktree, it plans the main checkout's
+configuration, not the worktree's. Either of the last two makes `./drift` exit
+1.
 `TRUENAS_TOFU` overrides the wrapper's path, which the tests use.
 
 The wrapper decrypts its secrets from fnox into its own environment and runs

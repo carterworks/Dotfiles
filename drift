@@ -50,9 +50,15 @@ for host in scylla prostagma eltoro; do
   printf '%-10s %-10s activated %s%s\n' "${host}" "${state}" "${activated}" "${warning}"
 done
 
-# TrueNAS is applied from this checkout, not from the ref, so it is compared
-# with the local configuration and state.
-tofu="${TRUENAS_TOFU:-$(dirname "${BASH_SOURCE[0]}")/infra/truenas/tofu}"
+# TrueNAS is applied from the main checkout, not from the ref, and only that
+# checkout has OpenTofu's untracked state, so it is compared with that
+# checkout's configuration and state even when this runs from a worktree.
+checkout="$(dirname "${BASH_SOURCE[0]}")"
+unset GIT_DIR GIT_WORK_TREE
+if common="$(git -C "${checkout}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
+  checkout="$(dirname "${common}")"
+fi
+tofu="${TRUENAS_TOFU:-${checkout}/infra/truenas/tofu}"
 if plan="$("${tofu}" plan -input=false -no-color -detailed-exitcode 2>&1)"; then
   result=0
 else
