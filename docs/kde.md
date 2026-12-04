@@ -52,8 +52,7 @@ files that held only state or a default value: `KDE/UserFeedback.conf`,
 `kded6rc`, `khelpcenterrc`, `kio_fishrc`, `kiorc`, `ktimezonedrc`,
 `plasmaparc`, `spectaclerc`, `systemmonitorrc` and `trashrc`.
 
-Scylla keeps all of them: step 1 of
-[the history rewrite](history-rewrite.md#steps) copies the live files out of
-the checkout before the change reaches it, so the Plasma fallback session
+Scylla keeps all of them: they were copied out of the checkout as live files
+before the history rewrite removed them, so the Plasma fallback session
 keeps its panel, shortcuts, display modes and HDR settings, outside Git. A new
 profile's Plasma session starts from KDE's defaults.

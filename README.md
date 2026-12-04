@@ -118,8 +118,6 @@ must match a flake host.
 - [Shell](docs/shell.md): bash for logins and agents, Fish in terminals
 - [KDE](docs/kde.md): which KDE settings the repository holds, and how they
   reach scylla
-- [History rewrite](docs/history-rewrite.md): removing the KDE application
-  state from the public history
 - [Copilot CLI](docs/copilot.md): its instructions, skills and MCP servers
 - [User services](docs/user-services.md): T3 Code and OpenCode, Obsidian Sync,
   Hex

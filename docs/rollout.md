@@ -1,49 +1,10 @@
 # Rollout
 
 What is left of the owner's first rollout of the fleet configuration, in order.
-Pull requests #3 and #4 are merged, all four hosts are deployed from `main`,
-the cache `fleet` exists, and Nightly is active on `main` (2026-11-10). CI
-pushes to the cache and created `release`, and GitHub started Nightly on its
-schedule for the first time (2026-11-11). The cache's public key is set, and
-prostagma and eltoro upgraded themselves to `release` overnight, with nothing
-built locally (2026-11-13). Each step
-names what to do and links to the runbook section that has the commands. You
-can stop safely at the end of any stage. **No return** marks a step that cannot
-simply be undone.
-
-## Decisions still open
-
-1. **Backups of prostagma's `/srv/apps`.** The cache's signing key, the Beszel
-   hub's key and every agent token live there. The runbooks assume "whatever
-   backs up `/srv/apps`", and none says what that is or how it is protected.
-2. **A branch rule on `main`.** Nothing reviews a push to `main`, and GitHub
-   takes no bypass for GitHub Actions on a personal repository, so a rule
-   would need Nightly to push with another credential
-   ([CI, trust roots](ci.md#trust-roots)).
-3. **Short account passwords.** Change them only if a person chose them
-   ([Secrets](secrets.md#what-the-public-repository-reveals)).
-4. **`opencode2` on the LAN.** On both workstations it listens on every
-   interface (`--hostname 0.0.0.0` in `nix/modules/home/agent-daemons.nix`),
-   and Scylla's firewall is off, so anything on the LAN reaches it behind only
-   its pairing password, on the machine that holds the keys to both servers.
-   Binding it to loopback and reaching it through Tailscale Serve, as
-   [User services](user-services.md#t3-code-and-opencode) already describes,
-   closes that; a client would then always need Tailscale.
-5. **`hermes-settings-repair` on eltoro.** This timer is a root process working
-   inside the agent's own directory every minute, and it only repairs what
-   running the `hermes` CLI as root breaks, which the docs now say never to do.
-   Removing it and its test takes a root process out of the agent's territory;
-   a slip with the CLI as root would then stay broken until fixed by hand.
-6. **`copyparty`'s input.** It tracks upstream's default branch, so any
-   nightly can bring unreleased code to a service the internet reaches through
-   the Cloudflare tunnel. Pinning it to release tags narrows that, at the cost
-   of waiting for releases and moving the tag by hand.
-
-## 0. Purge KDE state from the public history
-
-Done on 2026-11-25 (PR #34), with both clones moved. What is left, asking
-GitHub Support to purge the old commits, is step 10 of
-[History rewrite](history-rewrite.md#steps).
+Each step names what to do and links to the runbook section that has the
+commands. You can stop safely at the end of any stage. **No return** marks a
+step that cannot simply be undone. Questions still open are in `TODO.md`,
+under "Awaiting a decision".
 
 ## 1. Push access
 
@@ -67,7 +28,7 @@ cannot show the two checks below.
    the vault's version history ([User services](user-services.md)).
 2. Confirm `./install` left no new `*.hm-backup` files and every config link
    resolves through `home-manager-files`
-   ([README, config files](../README.md#config-files)). The 31 `*.hm-backup`
+   ([README, config files](../README.md#config-files)). The `*.hm-backup`
    files from before 2026-11-10 come from earlier Home Manager runs and can be
    deleted. Delete the links Dotbot left that Home Manager does not own: the
    dangling links in `~/.local/bin`, `~/.config`, `~/.claude` and `~/.agents`.
@@ -86,7 +47,7 @@ cannot show the two checks below.
    root reaches it ([El Toro, post-deploy checks](eltoro.md#deploying-fence-changes)).
 4. Back up the hub's private key; losing it means a new key and redeploying
    every agent ([Monitoring, data and backups](monitoring.md#data-and-backups),
-   decision 1).
+   and the `/srv/apps` question in `TODO.md`).
 
 ## 4. Servers
 
@@ -96,11 +57,6 @@ cannot show the two checks below.
 2. prostagma: delete every link Dotbot left in carter's home; Home Manager owns
    none of them.
 3. eltoro: confirm the agent still answers on Discord.
-
-## 5. Binary cache and `release`
-
-Nothing left; rotating `ATTIC_TOKEN` before it expires is a watch item in
-`TODO.md`.
 
 ## 6. The Mac
 
@@ -125,11 +81,8 @@ hash against fnox first, the removed Bifrost service's keys are revoked, and
 PodMaker's feed token is rotated after it stopped logging it (2026-11-11). What
 remains:
 
-1. Change the short passwords, if decision 3 says so
+1. Change the short passwords, if you decide to (`TODO.md`)
    ([Secrets, rotate a secret](secrets.md#rotate-a-secret)).
-2. Two leftovers on prostagma are not secrets and can go any time:
-   `/root/reindex`, and the unreferenced store paths, which a garbage
-   collection removes.
 
 ## 8. Fish in terminals, bash for logins
 
@@ -149,9 +102,7 @@ Terminals start Fish and every login shell is bash ([Shell](shell.md)).
    lists `bash` under `arguments`.
 3. In Rex for Mac, set scylla's saved host startup command to
    `/run/current-system/sw/bin/fish` (Settings > Remote Hosts).
-4. eltoro, after its auto-upgrade: `ssh root@eltoro 'echo $0'` prints
-   `bash`.
-5. **No return.** On scylla and the Mac, delete what zsh and Herdr left behind:
+4. **No return.** On scylla and the Mac, delete what zsh and Herdr left behind:
    `rm -rf ~/.zsh_history ~/.cache/zsh ~/.config/herdr ~/.local/state/herdr`.
    Atuin keeps the shell history.
 
@@ -165,7 +116,7 @@ Terminals start Fish and every login shell is bash ([Shell](shell.md)).
 
 ## 10. Agent skills
 
-1. On scylla and the Mac, run `./install`. Activation removes the old
+1. On the Mac, run `./install` (scylla is done). Activation removes the old
    skill-sync links in `~/.claude/skills`, fetches the `animations.dev` skills
    into `~/.local/state/agent-skills/animations-dev/current/`, and removes the
    legacy `animations.dev` copies from `~/.agents/skills/`

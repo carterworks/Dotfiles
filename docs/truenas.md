@@ -160,8 +160,7 @@ What the library holds (2026-11-25):
 
 The originals are useless without the database, which holds the albums,
 people, faces and every edit. Postgres keeps it in `/srv/apps/postgresql`,
-which nothing backs up (decision 1 in
-[the rollout](rollout.md#decisions-still-open)), so the
+which nothing backs up (the `/srv/apps` question in `TODO.md`), so the
 off-site copy is Immich's own dump. Immich runs `pg_dump` of `immich` every
 night at 02:00 through `gzip --rsyncable`, writes it to
 `backups/immich-db-backup-<time>-v<immich>-pg<postgres>.sql.gz` and keeps 14.
