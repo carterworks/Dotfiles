@@ -4,7 +4,7 @@
 }:
 
 let
-  version = "0.54.1";
+  version = "0.55.0";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 in
 # The tarball rather than the AppImage: the AppImage's AppRun writes desktop
@@ -18,7 +18,7 @@ pkgs.stdenv.mkDerivation {
     repo = "solidcraft";
     inherit version;
     asset = "solidcraft-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-cdP3rb866XG/uCF9Ns/eZWcI8iHQI9jj4UX3IchIVxE=";
+    hash = "sha256-3GICrJ/xRS+JaJpgtJUoTf+cdEi6ywBKSHz71FdklKs=";
   };
 
   nativeBuildInputs = [
