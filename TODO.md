@@ -15,6 +15,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `opencode/idle-compaction/`: revisit background summary preparation when OpenCode's plugin API can prepare and hold a summary without applying it; leave the global `experimental.background_compaction` flag unchanged.
 - [ ] `nix/packages/ardia.nix`: move to stable (drop `channel` and `requiredAssets`) once a stable Ardia release ships the Linux AppImage. Until then both machines follow nightlies, and `./update` skips any nightly that lacks the Linux or Mac build.
 - [ ] `nix/hosts/prostagma/default.nix`: Immich is temporarily bound to `0.0.0.0` and allowed through the firewall on `immichPort` for LAN access from the Mac; revert both (and this item) once the Mac is back on the tailnet, since Tailscale Serve should stay the sole ingress.
+- [ ] `nix/hosts/prostagma/media-apps.nix`: `prowlarr` and `flaresolverr` pin DNS to `1.1.1.1`/`1.0.0.1` because the LAN's DHCP hands out Cloudflare for Families (`1.1.1.3`/`1.0.0.3`), which answers their domains (`1337x.to`, `eztvx.to`, `rutracker.org`) with `0.0.0.0`; the host and every other container keep the filtered resolver. Drop the pin if the LAN's filter no longer null-routes them.
 - [ ] `nix/hosts/carters-macbook-pro/default.nix`: remove the `chmod -R u+w` `postActivation` hook for `Ardia.app/Contents/Resources/Plugins` once upstream Ardia's `PluginPrograms.payloadDigest` stops depending on the owner write bit (`0o200`).
 - [ ] `nix/packages/discord.nix` (and its entry in `nix/packages/overlay.nix`): drop it once the pinned nixpkgs contains 6199c76f81d2 ("discord: Fix updater patch to align with the new updater"); without it Discord 1.0.171 exits with "Cannot find module 'discord_desktop_core'".
 
@@ -22,7 +23,6 @@ Temporary pins and workarounds, each with the condition for removing it.
 
 ## Follow-up work
 
-- [x] Ask GitHub Support to purge the old KDE commits: cached views, the 32 affected pull requests (dereference, not delete) and garbage collection, from `0bd4bb9e` on, as a sensitive-data removal of personal document names, not a credential. Runbook: step 10 of `git show d44a958:docs/history-rewrite.md`. Dropped by the owner on 2026-12-04.
 - [ ] The Mac's Claude Code gets neither `agents/AGENTS.md` nor the guard hook: only `nix/hosts/scylla/home.nix` manages `~/.claude`; move `claudeSettings` and the `CLAUDE.md` link into a module both workstations import, if Claude Code is used there.
 - [ ] Run `./install` on scylla and the Mac to activate the agent guard hook (Claude Code, Copilot and the OpenCode `agent-guard` plugin), `autoMemoryEnabled = false` and the pruned `agents/AGENTS.md`; then delete the Claude auto-memory files in `~/.claude/projects/*/memory/` after moving anything durable into AGENTS.md.
 - [ ] Mac `~/.copilot/mcp-config.json`: finish local MCP OAuth sign-in in Copilot and verify header-authenticated work servers from a fnox-activated shell.
@@ -44,14 +44,12 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] Backrest: move `basic-plan`'s start hook script out of `users/carter/.local/bin`; anything that can write carter's home runs code as Backrest, which reads every home.
 - [ ] Backrest: notify on a failed backup or check; neither plan has an error hook, so a failure shows only in its web interface.
 - [ ] Proxmox: back up VM 101 with `vzdump` into TrueNAS's `users/proxmox/dump`, which Backrest copies off-site; its disk `users/proxmox/images/101/vm-101-disk-0.qcow2` is excluded from Backrest because a running disk copied as a file is not consistent.
+- [ ] prostagma: 1337x fails separately from the DNS block: Prowlarr logged Cloudflare challenge timeouts and FlareSolverr HTTP 500s from at least 2026-11-18, before the resolver changed. After the indexer DNS pin lands, check the Cardigann definition and whether FlareSolverr can solve its current challenge.
 - [ ] prostagma: move Jellyfin, which the internet reaches, out of the privileged LXC (an unprivileged container or a VM); root in prostagma is root on the Proxmox host ([docs/jellyfin.md](docs/jellyfin.md#what-it-does-not-cover)).
 - [ ] prostagma: Sonarr, Radarr and Prowlarr have no login of their own on their loopback ports, and qBittorrent trusts the Docker gateway, so any local user but Jellyfin reaches them; allow only Caddy, as the Backrest rule in `media-apps.nix` does.
 - [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
-- [x] `nix/hosts/eltoro/egress.nix`: delete the one-time block in `removeRules` that strips the pre-chain generation's rules from `OUTPUT`, together with the egress test's "no rule survives from an earlier generation" and "a switch from the generation before the chain leaves only the chain" subtests, which exercise it. eltoro runs a chain-based generation, so this can be done now.
-- [x] Authenticate the `cloudflare` MCP server in Claude Code on scylla with `/mcp`; `claude mcp list` says it needs authentication.
-- [x] `nix/modules/home/workstation.nix`: remove the `~/.lmstudio/bin` PATH entry left over from LM Studio, which scylla no longer installs.
 
 ## Awaiting a decision
 

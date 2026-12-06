@@ -44,6 +44,17 @@ let
     "--security-opt=no-new-privileges=true"
   ];
 
+  # The LAN's DHCP hands out Cloudflare for Families (1.1.1.3/1.0.0.3), which
+  # answers the indexer domains in use (1337x.to, eztvx.to and rutracker.org)
+  # with 0.0.0.0. Only the indexer-facing containers get an unfiltered
+  # resolver; the host and the rest of the network keep the filtered one.
+  # Docker's embedded DNS still resolves container names such as `prowlarr`
+  # and `flaresolverr` locally.
+  indexerDnsOptions = [
+    "--dns=1.1.1.1"
+    "--dns=1.0.0.1"
+  ];
+
   rootExtraOptions = [
     "--pull=missing"
   ];
@@ -112,6 +123,7 @@ let
       instanceName,
       port,
       volumes,
+      extraOptions ? [ ],
     }:
     {
       inherit image;
@@ -122,7 +134,7 @@ let
         "${envPrefix}__SERVER__PORT" = toString port;
       };
       volumes = [ "${torrentData}:/data" ] ++ volumes;
-      extraOptions = appExtraOptions ++ dockerNetworkOptions;
+      extraOptions = appExtraOptions ++ extraOptions ++ dockerNetworkOptions;
     };
 in
 {
@@ -170,6 +182,7 @@ in
       instanceName = "Prowlarr";
       port = 30050;
       volumes = [ "${appRoot}/prowlarr/config:/config" ];
+      extraOptions = indexerDnsOptions;
     };
 
     # FlareSolverr lets Prowlarr reach Cloudflare-protected indexers (1337x and
@@ -183,6 +196,7 @@ in
       };
       extraOptions =
         rootExtraOptions
+        ++ indexerDnsOptions
         ++ dockerNetworkOptions
         ++ [
           "--hostname=flaresolverr"
