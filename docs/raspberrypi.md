@@ -32,11 +32,12 @@ The first `apply` imports the resources that already exist; it must report
 `No changes. Your infrastructure matches the configuration.`
 
 `./drift` also plans the Pi, read-only, and reports it as `in sync`, `drifted`
-(with the plan's summary) or `plan failed`. `RASPBERRYPI_TOFU` overrides the
-wrapper's path, which the tests use. Like TrueNAS, it is compared with the main
-checkout's configuration and state, even when `./drift` itself runs from a
-worktree. Before the first apply, `drift` reports `13 to import`; after it, a
-clean host.
+(with the plan's summary) or `plan failed`; the last two make it exit 1.
+`plan failed` also covers an unreachable Pi, SSH host-key verification and a
+missing fnox age key. `RASPBERRYPI_TOFU` overrides the wrapper's path, which the
+tests use. Like TrueNAS, it is compared with the main checkout's configuration
+and state, even when `./drift` itself runs from a worktree. Before the first
+apply, `drift` reports `13 to import`; after it, a clean host.
 
 `tofu validate`, `tofu fmt -check` and `init -backend=false` work in a worktree.
 Do not point a worktree at the real state or apply with a throwaway one.
@@ -87,15 +88,18 @@ no-op and needs its own review.
   particular never restarts the print server. If the CUPS drop-in changes, apply
   writes the file but does not reload systemd or restart CUPS; do that by hand:
   `sudo systemctl daemon-reload && sudo systemctl restart cups`, then check
-  `ss -ln | grep ':631 '` and `lpstat -p Epson_ET_2988`.
+  `ss -lntH | awk '$4 ~ /:631$/ && $4 !~ /^(127\.|\\[::1\\])/'` and
+  `lpstat -p Epson_ET_2988`.
 - `linux_package` is configured without a version, so any installed version is
   accepted and an apply never upgrades a package. Destroying one of these
   resources leaves the package installed because OpenTofu did not install it.
-- `ipp-usb` is D-Bus activated and reports `static`; only its `active` state is
-  managed, because systemd refuses to enable a unit with no `[Install]` section.
+- `ipp-usb` is started by udev when the printer is plugged in and reports
+  `static`; only its `active` state is managed, because systemd refuses to
+  enable a unit with no `[Install]` section.
 - Read-only checks in `checks.tf` run on every plan: `lpstat`, `ss` and `grep`.
   If CUPS stops reporting the queue, port 631 stops listening, or
-  `IdleExitTimeout` comes back in `cupsd.conf`, the plan fails rather than
+  `IdleExitTimeout` comes back in `cupsd.conf` (or that file is unreadable),
+  the plan fails rather than
   reporting a clean host. Fix CUPS by hand first; a failing check blocks every
   apply on this host, which is the point while the print server is the host's
   job.
@@ -153,16 +157,17 @@ never `create`.
 | `RASPBERRYPI_TOFU_STATE_PASSPHRASE` | Encrypting the state and plan files |
 
 No SSH key was minted for this: the wrapper reuses carter's existing key at
-`~/.ssh/bitwarden`, or the path in `RASPBERRYPI_SSH_KEY` when that environment
-variable is set. The key is read by the provider from its path and never written
+`~/.ssh/bitwarden`, or the path in `RASPBERRYPI_SSH_KEY_PATH` when that
+environment variable is set. The key is read by the provider from its path and never written
 to the configuration or the state. The host key is verified from `~/.ssh/known_hosts`; provisioning a
 new client means adding the Pi's host key there by hand, not in this repository
 (host keys are not committed).
 
 The wrapper reads the passphrase with `fnox get` and base64-decodes it, like
 the TrueNAS wrapper does. Changing the fnox value without re-encrypting the
-state leaves the existing state unreadable; the import blocks rebuild it, so
-read the plan before applying. A new passphrase is stored the same way as the
+state leaves the existing state unreadable; remove the unreadable
+`terraform.tfstate*` files (OpenTofu cannot refresh what it cannot decrypt), then
+let the import blocks rebuild the state, reading the plan before applying. A new passphrase is stored the same way as the
 TrueNAS one:
 
 ```bash

@@ -47,7 +47,7 @@ for host in scylla prostagma eltoro; do
     warning="   FAILED UNITS: ${failed} (systemctl --failed)"
     status=1
   fi
-  printf '%-10s %-10s activated %s%s\n' "${host}" "${state}" "${activated}" "${warning}"
+  printf '%-12s %-12s activated %s%s\n' "${host}" "${state}" "${activated}" "${warning}"
 done
 
 # OpenTofu hosts are applied from the main checkout, not from the ref, and only
@@ -60,21 +60,21 @@ if common="$(git -C "${checkout}" rev-parse --path-format=absolute --git-common-
 fi
 
 drift_tofu() {
-  local name="$1" wrapper="$2" path="$3" plan="" result
+  local name="$1" wrapper="$2" path="$3" plan="" result summary=""
   if plan="$("${wrapper}" plan -input=false -no-color -detailed-exitcode 2>&1)"; then
     result=0
   else
     result=$?
   fi
   case "${result}" in
-    0) printf '%-10s %s\n' "${name}" 'in sync' ;;
+    0) printf '%-12s %s\n' "${name}" 'in sync' ;;
     2)
       summary="$(grep -m1 '^Plan:' <<<"${plan}" || true)"
-      printf '%-10s %-10s %s\n' "${name}" drifted "${summary#Plan: }"
+      printf '%-12s %-12s %s\n' "${name}" drifted "${summary#Plan: }"
       status=1
       ;;
     *)
-      printf '%-10s plan failed (run %s plan)\n' "${name}" "${path}"
+      printf '%-12s plan failed (run %s plan)\n' "${name}" "${path}"
       status=1
       ;;
   esac
@@ -83,5 +83,5 @@ drift_tofu() {
 drift_tofu truenas "${TRUENAS_TOFU:-${checkout}/infra/truenas/tofu}" infra/truenas/tofu
 drift_tofu raspberrypi "${RASPBERRYPI_TOFU:-${checkout}/infra/raspberrypi/tofu}" infra/raspberrypi/tofu
 
-printf '%-10s not checked: not reachable over SSH; run ./install on it\n' mac
+printf '%-12s not checked: not reachable over SSH; run ./install on it\n' mac
 exit "${status}"

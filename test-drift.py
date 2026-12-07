@@ -210,6 +210,7 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("drifted", self.line(result, "truenas"))
         self.assertEqual(self.line(result, "truenas").split(None, 2)[2], "0 to add, 1 to change, 0 to destroy.")
+        self.assertIn("in sync", self.line(result, "raspberrypi"))
         self.assertNotIn("noise", result.stdout)
 
     def test_truenas_plan_failure_is_reported(self):
@@ -236,6 +237,7 @@ class DriftTests(unittest.TestCase):
         result = self.run_drift(**self.in_sync_hosts(), raspberrypi=(1, "Error: connection refused"))
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("plan failed", self.line(result, "raspberrypi"))
+        self.assertIn("run infra/raspberrypi/tofu plan", self.line(result, "raspberrypi"))
 
     def test_tofu_hosts_are_only_planned_never_applied(self):
         result = self.run_drift(**self.in_sync_hosts())

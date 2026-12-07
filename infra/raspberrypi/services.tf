@@ -1,7 +1,8 @@
 locals {
   # Whether each unit starts at boot and runs now, as found on 2026-12-07.
-  # ipp-usb has no [Install] section (it is D-Bus activated), so `enabled` is
-  # left unset: systemd reports it as static and refuses to enable it.
+  # ipp-usb has no [Install] section (udev starts it when the printer is
+  # plugged in), so `enabled` is left unset: systemd reports it as static and
+  # refuses to enable it.
   services = {
     avahi-daemon  = { enabled = true, active = true }
     cups          = { enabled = true, active = true }

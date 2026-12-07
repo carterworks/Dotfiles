@@ -27,7 +27,7 @@ data "linux_command" "cups_listener" {
 }
 
 data "linux_command" "cups_on_demand" {
-  command       = "! grep -qE '^[[:space:]]*IdleExitTimeout' /etc/cups/cupsd.conf"
+  command       = "test -r /etc/cups/cupsd.conf && ! grep -qE '^[[:space:]]*IdleExitTimeout' /etc/cups/cupsd.conf"
   allow_failure = true
 
   lifecycle {

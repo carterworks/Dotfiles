@@ -2,7 +2,7 @@
 # Runs OpenTofu for the Raspberry Pi with its secrets decrypted from fnox into
 # the environment of this process only. Usage: infra/raspberrypi/tofu <plan|apply|...>
 #
-# Logs in as carter with RASPBERRYPI_SSH_KEY, or ~/.ssh/bitwarden when it is
+# Logs in as carter with RASPBERRYPI_SSH_KEY_PATH, or ~/.ssh/bitwarden when it is
 # unset. Passwordless sudo on the host lets the provider manage system files and
 # units.
 
@@ -44,7 +44,7 @@ secret() {
 }
 
 TF_VAR_state_passphrase="$(secret RASPBERRYPI_TOFU_STATE_PASSPHRASE)"
-TF_VAR_ssh_private_key_path="${RASPBERRYPI_SSH_KEY:-${HOME}/.ssh/bitwarden}"
+TF_VAR_ssh_private_key_path="${RASPBERRYPI_SSH_KEY_PATH:-${HOME}/.ssh/bitwarden}"
 TF_VAR_fleet="$(nix eval --json --file "${repo}/nix/lib/fleet.nix" --apply 'f: { lan = { raspberrypi = f.lan.raspberrypi; }; }')"
 export TF_VAR_state_passphrase TF_VAR_ssh_private_key_path TF_VAR_fleet
 

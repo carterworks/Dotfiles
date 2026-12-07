@@ -29,7 +29,8 @@ host, `nixos/server.nix` for the two servers.
 
 `./drift [ref]`, run from scylla, shows whether each NixOS host runs what
 `release` (or `ref`) says it should, when it last switched, and how many of
-its systemd units have failed.
+its systemd units have failed; it also plans TrueNAS and the Raspberry Pi
+read-only.
 
 ## Deploy by hand
 

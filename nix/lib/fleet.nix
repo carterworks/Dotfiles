@@ -4,7 +4,7 @@
 
   # LAN addresses that hosts depend on. TrueNAS exports NFS only to
   # prostagma's (DHCP, see TODO.md). The Pi's address is DHCP too; the router
-  # must keep it reserved, since infra/raspberrypi and ./drift reach it by IP.
+  # must keep it reserved, since infra/raspberrypi reaches it by IP.
   lan = {
     truenas = "192.168.5.252";
     prostagma = "192.168.4.29";
