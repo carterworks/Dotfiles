@@ -31,6 +31,13 @@ The first `apply` imports the resources that already exist; it must report
 `13 to import, 0 to add, 0 to change, 0 to destroy`. A later `plan` must say
 `No changes. Your infrastructure matches the configuration.`
 
+`./drift` also plans the Pi, read-only, and reports it as `in sync`, `drifted`
+(with the plan's summary) or `plan failed`. `RASPBERRYPI_TOFU` overrides the
+wrapper's path, which the tests use. Like TrueNAS, it is compared with the main
+checkout's configuration and state, even when `./drift` itself runs from a
+worktree. Before the first apply, `drift` reports `13 to import`; after it, a
+clean host.
+
 `tofu validate`, `tofu fmt -check` and `init -backend=false` work in a worktree.
 Do not point a worktree at the real state or apply with a throwaway one.
 

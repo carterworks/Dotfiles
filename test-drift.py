@@ -46,17 +46,22 @@ printf '%s\\n' "$*" >> "$STATE/tofu.log"
 cat "$STATE/tofu-output"
 exit "$(cat "$STATE/tofu-exit")"
 '''
+TOFU_RPI = '''#!/bin/sh
+printf '%s\\n' "$*" >> "$STATE/tofu-rpi.log"
+cat "$STATE/tofu-rpi-output"
+exit "$(cat "$STATE/tofu-rpi-exit")"
+'''
 
 
 class DriftTests(unittest.TestCase):
-    def run_drift(self, args=(), running=None, expected=None, env=None, truenas=(0, "No changes."), script=ROOT / "drift", setup=None):
+    def run_drift(self, args=(), running=None, expected=None, env=None, truenas=(0, "No changes."), raspberrypi=(0, "No changes."), script=ROOT / "drift", setup=None):
         with tempfile.TemporaryDirectory() as state:
             state = Path(state)
             bin_dir = state / "bin"
             bin_dir.mkdir()
             if setup:
                 script = setup(state, bin_dir)
-            for name, body in (("ssh", SSH), ("nix", NIX), ("tofu", TOFU)):
+            for name, body in (("ssh", SSH), ("nix", NIX), ("tofu", TOFU), ("tofu-rpi", TOFU_RPI)):
                 (bin_dir / name).write_text(body)
                 (bin_dir / name).chmod(0o755)
             for target, (path, activated, *failed) in (running or {}).items():
@@ -65,12 +70,15 @@ class DriftTests(unittest.TestCase):
                 (state / f"expected-{host}").write_text(path)
             (state / "tofu-exit").write_text(str(truenas[0]))
             (state / "tofu-output").write_text(truenas[1] + "\n")
+            (state / "tofu-rpi-exit").write_text(str(raspberrypi[0]))
+            (state / "tofu-rpi-output").write_text(raspberrypi[1] + "\n")
             script_env = {
                 **hermetic_env(state, bin_dir),
                 "STATE": str(state),
                 "REVISION": REVISION,
                 "TZ": "UTC",
                 "TRUENAS_TOFU": str(bin_dir / "tofu"),
+                "RASPBERRYPI_TOFU": str(bin_dir / "tofu-rpi"),
                 **(env or {}),
             }
             script_env = {name: value for name, value in script_env.items() if value is not None}
@@ -80,6 +88,8 @@ class DriftTests(unittest.TestCase):
             result.ssh = ssh_log.read_text().splitlines() if ssh_log.exists() else []
             tofu_log = state / "tofu.log"
             result.tofu = tofu_log.read_text().splitlines() if tofu_log.exists() else []
+            tofu_rpi_log = state / "tofu-rpi.log"
+            result.tofu_rpi = tofu_rpi_log.read_text().splitlines() if tofu_rpi_log.exists() else []
             return result
 
     def line(self, result, host):
@@ -207,14 +217,36 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("plan failed", self.line(result, "truenas"))
 
-    def test_truenas_is_only_planned_never_applied(self):
+    def test_raspberrypi_matching_its_configuration_is_in_sync(self):
+        result = self.run_drift(**self.in_sync_hosts())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("in sync", self.line(result, "raspberrypi"))
+
+    def test_raspberrypi_drift_fails_the_run_and_shows_the_plan_summary(self):
+        result = self.run_drift(
+            **self.in_sync_hosts(),
+            raspberrypi=(2, "noise\nPlan: 1 to add, 0 to change, 0 to destroy.\nmore noise"),
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("drifted", self.line(result, "raspberrypi"))
+        self.assertEqual(self.line(result, "raspberrypi").split(None, 2)[2], "1 to add, 0 to change, 0 to destroy.")
+        self.assertNotIn("noise", result.stdout)
+
+    def test_raspberrypi_plan_failure_is_reported(self):
+        result = self.run_drift(**self.in_sync_hosts(), raspberrypi=(1, "Error: connection refused"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("plan failed", self.line(result, "raspberrypi"))
+
+    def test_tofu_hosts_are_only_planned_never_applied(self):
         result = self.run_drift(**self.in_sync_hosts())
         self.assertEqual(len(result.tofu), 1)
-        args = result.tofu[0].split()
-        self.assertEqual(args[0], "plan")
-        self.assertIn("-detailed-exitcode", args)
-        self.assertIn("-input=false", args)
-        self.assertNotIn("apply", args)
+        self.assertEqual(len(result.tofu_rpi), 1)
+        for call in (result.tofu[0], result.tofu_rpi[0]):
+            args = call.split()
+            self.assertEqual(args[0], "plan")
+            self.assertIn("-detailed-exitcode", args)
+            self.assertIn("-input=false", args)
+            self.assertNotIn("apply", args)
 
     def test_truenas_is_planned_from_the_main_checkout_when_run_from_a_worktree(self):
         def setup(state, bin_dir):
@@ -227,6 +259,18 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("in sync", self.line(result, "truenas"))
         self.assertEqual(len(result.tofu), 1)
+
+    def test_raspberrypi_is_planned_from_the_main_checkout_when_run_from_a_worktree(self):
+        def setup(state, bin_dir):
+            main, worktree = make_checkout_with_worktree(state, bin_dir)
+            (main / "infra/raspberrypi/tofu").unlink()
+            (main / "infra/raspberrypi/tofu").symlink_to(bin_dir / "tofu-rpi")
+            return worktree / "drift"
+
+        result = self.run_drift(**self.in_sync_hosts(), env={"RASPBERRYPI_TOFU": None}, setup=setup)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("in sync", self.line(result, "raspberrypi"))
+        self.assertEqual(len(result.tofu_rpi), 1)
 
 
 class TofuWrapperTests(unittest.TestCase):
@@ -253,13 +297,38 @@ class TofuWrapperTests(unittest.TestCase):
         self.assertNotIn("refusing", result.stderr)
         self.assertIn("cannot read TRUENAS_TOFU_STATE_PASSPHRASE from fnox", result.stderr)
 
+    def test_raspberrypi_refuses_to_run_in_a_worktree(self):
+        with tempfile.TemporaryDirectory() as home:
+            home = Path(home)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            main, worktree = make_checkout_with_worktree(home, bin_dir)
+            env = hermetic_env(home, bin_dir)
+            result = run(["bash", str(worktree / "infra/raspberrypi/tofu"), "plan"], env, bin_dir)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(f"refusing to run in a worktree: the state is in {main}/infra/raspberrypi", result.stderr)
+        self.assertNotIn("unexpected call", result.stderr)
+
+    def test_raspberrypi_runs_in_the_main_checkout_even_with_a_worktrees_git_dir_exported(self):
+        with tempfile.TemporaryDirectory() as home:
+            home = Path(home)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            main, worktree = make_checkout_with_worktree(home, bin_dir)
+            env = {**hermetic_env(home, bin_dir), "GIT_DIR": str(main / ".git/worktrees/worktree")}
+            result = run(["bash", str(main / "infra/raspberrypi/tofu"), "plan"], env, bin_dir)
+        self.assertNotIn("refusing", result.stderr)
+        self.assertIn("cannot read RASPBERRYPI_TOFU_STATE_PASSPHRASE from fnox", result.stderr)
+
 
 def make_checkout_with_worktree(home, bin_dir):
     (bin_dir / "git").symlink_to(shutil.which("git"))
     main = home / "checkout"
     (main / "infra/truenas").mkdir(parents=True)
+    (main / "infra/raspberrypi").mkdir(parents=True)
     shutil.copy(ROOT / "drift", main / "drift")
     shutil.copy(ROOT / "infra/truenas/tofu", main / "infra/truenas/tofu")
+    shutil.copy(ROOT / "infra/raspberrypi/tofu", main / "infra/raspberrypi/tofu")
     git = ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main"]
     git_env = {"HOME": str(home), "PATH": str(bin_dir), "GIT_CONFIG_NOSYSTEM": "1"}
     for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "--detach", str(home / "worktree")]):
