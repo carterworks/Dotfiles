@@ -118,12 +118,8 @@ in
   system.defaults = {
     # Hex runs from the read-only Nix store; ./update bumps it instead.
     CustomUserPreferences."anomaly.hex".DisableUpdates = true;
-    # Likewise for Ardia, Helium and Rex, which Sparkle would otherwise try to
+    # Likewise for Helium and Rex, which Sparkle would otherwise try to
     # replace.
-    CustomUserPreferences."com.ardia.browser" = {
-      SUEnableAutomaticChecks = false;
-      SUAutomaticallyUpdate = false;
-    };
     CustomUserPreferences."net.imput.helium" = {
       SUEnableAutomaticChecks = false;
       SUAutomaticallyUpdate = false;
@@ -176,13 +172,4 @@ in
     enableKeyMapping = true;
     remapCapsLockToEscape = true;
   };
-
-  # Ardia's built-in plugin digest hashes `st_mode & 0o755` (including u+w),
-  # which nix-darwin's `rsync --chmod=-w` strips; restore u+w on the bundled
-  # plugins so Settings › Plugins can install the CLI.
-  system.activationScripts.postActivation.text = ''
-    if [ -d "/Applications/Nix Apps/Ardia.app/Contents/Resources/Plugins" ]; then
-      chmod -R u+w "/Applications/Nix Apps/Ardia.app/Contents/Resources/Plugins"
-    fi
-  '';
 }

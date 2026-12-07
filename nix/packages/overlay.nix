@@ -19,7 +19,6 @@ in
     ;
   hermes-agent = inputs.hermes-agent.packages.${system}.default;
   zen-browser = inputs.zen-browser.packages.${system}.beta;
-  ardia = localPackage ./ardia.nix;
   helium = localPackage ./helium.nix;
   hex = final.callPackage ./hex.nix { hexSource = inputs.hex; };
   klad = final.callPackage ./klad.nix { kladSource = inputs.klad; };
