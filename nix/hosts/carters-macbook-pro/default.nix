@@ -118,8 +118,13 @@ in
   system.defaults = {
     # Hex runs from the read-only Nix store; ./update bumps it instead.
     CustomUserPreferences."anomaly.hex".DisableUpdates = true;
-    # Likewise for Ardia and Rex, which Sparkle would otherwise try to replace.
+    # Likewise for Ardia, Helium and Rex, which Sparkle would otherwise try to
+    # replace.
     CustomUserPreferences."com.ardia.browser" = {
+      SUEnableAutomaticChecks = false;
+      SUAutomaticallyUpdate = false;
+    };
+    CustomUserPreferences."net.imput.helium" = {
       SUEnableAutomaticChecks = false;
       SUAutomaticallyUpdate = false;
     };
