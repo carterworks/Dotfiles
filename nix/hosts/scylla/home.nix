@@ -9,29 +9,6 @@
 let
   home = config.home.homeDirectory;
 
-  claudeMcpServers = {
-    browse = {
-      type = "stdio";
-      command = "browse";
-      args = [ "mcp" ];
-    };
-    context7 = {
-      type = "http";
-      url = "https://mcp.context7.com/mcp";
-      headers.CONTEXT7_API_KEY = "\${CONTEXT7_API_KEY:-}";
-    };
-    cloudflare = {
-      type = "http";
-      url = "https://mcp.cloudflare.com/mcp";
-    };
-    fff = {
-      type = "stdio";
-      command = "fff-mcp";
-      args = [ ];
-    };
-  };
-  claudeMcpServersFile = pkgs.writeText "claude-mcp-servers.json" (builtins.toJSON claudeMcpServers);
-
   claudeSettings = {
     attribution = {
       commit = "";
@@ -186,23 +163,6 @@ in
   };
 
   home.packages = [ pkgs.claude-code ];
-
-  # Claude Code stores user-scoped MCP servers in ~/.claude.json, which it also
-  # mutates at runtime; merge our entries instead of replacing the file.
-  home.activation.claudeMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    set -eu
-    config_file=${lib.escapeShellArg "${home}/.claude.json"}
-    tmp="$(mktemp "$config_file.XXXXXX")"
-    if [ -f "$config_file" ]; then
-      ${pkgs.jq}/bin/jq --slurpfile servers ${claudeMcpServersFile} \
-        '.mcpServers = ((.mcpServers // {}) + $servers[0])' "$config_file" >"$tmp"
-    else
-      ${pkgs.jq}/bin/jq -n --slurpfile servers ${claudeMcpServersFile} \
-        '{ mcpServers: $servers[0] }' >"$tmp"
-    fi
-    chmod 600 "$tmp"
-    mv "$tmp" "$config_file"
-  '';
 
   # Claude Code mutates ~/.claude/settings.json at runtime; merge our entries
   # instead of replacing the file.

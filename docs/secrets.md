@@ -373,9 +373,8 @@ ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway h
   [Binary cache](binary-cache.md)).
 - **The owner's personal fnox store** on each workstation,
   `~/.config/fnox/config.toml`, which holds API tokens for workstation tools
-  such as `CONTEXT7_API_KEY` and is loaded by `fnox activate` in
-  `nix/modules/home/workstation.nix`. It is encrypted with fnox to the admin
-  key, but lives outside this repository.
+  and is loaded by `fnox activate` in `nix/modules/home/workstation.nix`. It is
+  encrypted with fnox to the admin key, but lives outside this repository.
 - **eltoro's workspace deploy key**, the write-enabled GitHub key for
   `/var/lib/hermes/workspace`. It is configured out of band (see
   [eltoro](eltoro.md#application-workspace)); if lost, add a new one on GitHub.
