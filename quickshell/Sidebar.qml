@@ -16,9 +16,14 @@ PanelWindow {
     readonly property var defaultSink: Pipewire.defaultAudioSink
     readonly property bool defaultSinkMuted: defaultSink && defaultSink.audio ? defaultSink.audio.muted : false
     readonly property int defaultSinkPercent: defaultSink && defaultSink.audio ? Math.round(defaultSink.audio.volume * 100) : 0
-    readonly property var monitor: Hyprland.monitorFor(screen)
+    // monitorFor() does not depend on Hyprland's monitor list, so once Hyprland
+    // removes and re-adds a monitor (all outputs briefly dropping out) it keeps
+    // the deleted object and stays null; this re-resolves on every list change.
+    readonly property var monitor: Hyprland.monitors.values.find(m => screen && m.name === screen.name) ?? null
     readonly property var workspace: monitor ? monitor.activeWorkspace : null
-    readonly property var windows: Hyprland.toplevels.values.filter(w => w.workspace === workspace)
+    // Steam keeps dozens of unmapped XWayland windows with no workspace; they
+    // must not match a workspace that is also unknown.
+    readonly property var windows: workspace ? Hyprland.toplevels.values.filter(w => w.workspace === workspace) : []
     readonly property var notifications: notificationServer.trackedNotifications.values.filter(n => !n.transient)
 
     function nudgeDefaultSink(delta) {
