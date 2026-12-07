@@ -88,7 +88,7 @@ no-op and needs its own review.
   particular never restarts the print server. If the CUPS drop-in changes, apply
   writes the file but does not reload systemd or restart CUPS; do that by hand:
   `sudo systemctl daemon-reload && sudo systemctl restart cups`, then check
-  `ss -lntH | awk '$4 ~ /:631$/ && $4 !~ /^(127\.|\[::1\])/'` and
+  `ss -lntH | awk '$4 ~ /:631$/ && $4 !~ /^(127\.|\[::1\])/ { f = 1 } END { exit !f }'` and
   `lpstat -p Epson_ET_2988`.
 - `linux_package` is configured without a version, so any installed version is
   accepted and an apply never upgrades a package. Destroying one of these
@@ -96,7 +96,7 @@ no-op and needs its own review.
 - `ipp-usb` is started by udev when the printer is plugged in and exits when
   it disconnects, so its unit is not managed at all; the package is. That keeps
   a plan from fighting the printer's power state.
-- Read-only checks in `checks.tf` run on every plan: `lpstat`, `ss` and `grep`.
+- Read-only checks in `checks.tf` run on every plan: `lpstat`/`lpoptions`, `ss` and `grep`.
   If CUPS stops reporting the queue, port 631 stops listening, or
   `IdleExitTimeout` comes back in `cupsd.conf` (or that file is unreadable),
   the plan fails rather than
@@ -201,8 +201,8 @@ inactive.
   proof of concept for driverless queues, not sharing or enablement, and its own
   documentation says not to use it on an active production queue. So
   `Epson_ET_2988`, its driver, options, sharing and `/etc/cups/printers.conf`
-  stay manual. `checks.tf` fails the plan if the queue disappears or cupsd stops
-  listening on port 631, so it cannot go missing silently.
+  stay manual. `checks.tf` fails the plan if the queue disappears, stops being
+  shared, or cupsd stops listening on port 631, so it cannot go missing silently.
 - **`/etc/cups/cupsd.conf`.** Managing the whole file would overwrite CUPS's own
   edits; the one setting that matters, `IdleExitTimeout`, is asserted absent
   instead.
