@@ -94,6 +94,20 @@ in
     fi
   '';
 
+  # Helium is the browser; without this the session keeps Ardia as the handler
+  # for links opened from other applications, including Ardia's HTML and
+  # extension aliases.
+  home.activation.defaultBrowser = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${pkgs.xdg-utils}/bin/xdg-settings set default-web-browser helium.desktop
+      run ${pkgs.xdg-utils}/bin/xdg-mime default helium.desktop \
+        application/x-extension-htm application/x-extension-html \
+        application/x-extension-shtml application/x-extension-xhtml \
+        application/x-extension-xht application/xhtml+xml application/xhtml_xml \
+        x-scheme-handler/chrome
+    ''
+  );
+
   home.shell.enableShellIntegration = true;
   xdg.configFile."git/aliases".source = ../../../git/aliases;
   xdg.configFile."fish/completions/codex.fish".source = ../../../fish/completions/codex.fish;
