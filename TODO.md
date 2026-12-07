@@ -20,6 +20,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `nix/packages/discord.nix` (and its entry in `nix/packages/overlay.nix`): drop it once the pinned nixpkgs contains 6199c76f81d2 ("discord: Fix updater patch to align with the new updater"); without it Discord 1.0.171 exits with "Cannot find module 'discord_desktop_core'".
 
 - [ ] `nix/modules/home/agent-skills.nix`: remove `home.activation.agentSkillsMigration` once the Mac has run `./install` with the module (scylla has, 2026-12-03), which removes the old skill-sync script's links from `~/.claude/skills`.
+- [ ] `infra/raspberrypi/versions.tf`: `labbs/linux` is a young, single-maintainer provider (227 downloads when adopted); re-read its changelog and diff a plan against the Pi before every bump, and move to a maintained provider once one imports files, packages and system units. Remove this item when the provider is no longer a risk.
 
 ## Follow-up work
 
@@ -50,6 +51,10 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
+- [ ] Raspberry Pi: from the main checkout on scylla, run `infra/raspberrypi/tofu apply` to import the 13 existing resources, then `plan` must say `No changes`; the adoption PR does not apply.
+- [ ] Raspberry Pi: `Epson_ET_2988` and `/etc/cups/printers.conf` stay manual because `harryvince/cups` is a proof of concept that warns against active queues and cannot manage sharing; `infra/raspberrypi/checks.tf` asserts the queue, port 631 and `IdleExitTimeout`. Adopt the queue if that provider matures.
+- [ ] Raspberry Pi: `caddy` on 80 and `copyparty` on 3923 are carter's `systemctl --user` units, which `linux_systemd_unit` cannot drive; manage them if the provider gains user scope, or move them to system units with an explicit user.
+- [ ] Raspberry Pi: decide whether `picoclaw-gateway.service` should run; it is installed but disabled and inactive (2026-12-07), so `infra/raspberrypi/services.tf` leaves it alone rather than starting or stopping it.
 
 ## Awaiting a decision
 

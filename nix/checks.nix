@@ -40,7 +40,7 @@ let
         touch "$out"
       '';
       shellcheck = pkgs.runCommandLocal "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-        shellcheck --severity=warning ${source}/drift ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu
+        shellcheck --severity=warning ${source}/drift ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu ${source}/infra/raspberrypi/tofu
         touch "$out"
       '';
       install =
@@ -92,6 +92,12 @@ let
         pkgs.runCommandLocal "truenas-protected-check" { nativeBuildInputs = [ pkgs.python3 ]; }
           ''
             python3 -I ${./tests/truenas-protected.py} ${source}
+            touch "$out"
+          '';
+      raspberrypi-protected =
+        pkgs.runCommandLocal "raspberrypi-protected-check" { nativeBuildInputs = [ pkgs.python3 ]; }
+          ''
+            python3 -I ${./tests/raspberrypi-protected.py} ${source} ${./tests/truenas-protected.py}
             touch "$out"
           '';
       animations-dev-sync =

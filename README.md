@@ -114,6 +114,8 @@ must match a flake host.
 - [Jellyfin](docs/jellyfin.md): family access from the internet, and what protects it
 - [TrueNAS](docs/truenas.md): the NAS's shares, ACLs, accounts and tasks, managed
   with OpenTofu from `infra/truenas/`
+- [Raspberry Pi](docs/raspberrypi.md): the Debian print server, managed with
+  OpenTofu from `infra/raspberrypi/`
 - [Rex](docs/rex.md): the macOS client, and the personal servers on scylla, prostagma and eltoro
 - [Shell](docs/shell.md): bash for logins and agents, Fish in terminals
 - [KDE](docs/kde.md): which KDE settings the repository holds, and how they
