@@ -50,10 +50,11 @@ Temporary pins and workarounds, each with the condition for removing it.
 - [ ] `./drift`: report Jellyfin accounts that drift from [docs/jellyfin.md](docs/jellyfin.md#accounts): an admin allowed remote connections, a user shown on the login screen, or family allowed deletion or subtitle management.
 - [ ] prostagma: retire Plex once family use Jellyfin: drop `services.plex` (its `openFirewall` opens 32400 to the LAN) and its homepage link, move Home Assistant and Music Assistant to their Jellyfin integrations, and remove the eero forward of 32401.
 - [ ] `nix/hosts/prostagma/default.nix`: make `tailscale-services` wait for tailscaled to be up. It runs `tailscale serve reset` first, so when a switch restarts tailscaled under it (2026-11-28) it fails with `netMap is nil` and leaves every Service route removed until restarted by hand.
-- [ ] Raspberry Pi: from the main checkout on scylla, run `infra/raspberrypi/tofu apply` to import the 12 existing resources, then `plan` must say `No changes`; the adoption PR does not apply.
+- [x] Raspberry Pi: from the main checkout on scylla, run `infra/raspberrypi/tofu apply` to import the 12 existing resources, then `plan` must say `No changes`; applied 2026-12-07 (12 imported, no changes).
 - [ ] Raspberry Pi: `Epson_ET_2988` and `/etc/cups/printers.conf` stay manual because `harryvince/cups` is a proof of concept that warns against active queues and cannot manage sharing; `infra/raspberrypi/checks.tf` asserts the queue and its sharing, port 631 and `IdleExitTimeout`. Adopt the queue if that provider matures.
 - [ ] Raspberry Pi: `caddy` on 80 and `copyparty` on 3923 are carter's `systemctl --user` units, which `linux_systemd_unit` cannot drive; manage them if the provider gains user scope, or move them to system units with an explicit user.
 - [ ] Raspberry Pi: decide whether `picoclaw-gateway.service` should run; it is installed but disabled and inactive (2026-12-07), so `infra/raspberrypi/services.tf` leaves it alone rather than starting or stopping it.
+- [ ] Raspberry Pi: `/home/carter/vault` and the `ob` CLI remain after removing `obsidian-sync`; delete them once nothing needs them.
 
 ## Awaiting a decision
 
