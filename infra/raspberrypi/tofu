@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Runs OpenTofu for the Raspberry Pi with its secrets decrypted from fnox into
+# the environment of this process only. Usage: infra/raspberrypi/tofu <plan|apply|...>
+#
+# Logs in as carter with RASPBERRYPI_SSH_KEY_PATH, or ~/.ssh/bitwarden when it is
+# unset. Passwordless sudo on the host lets the provider manage system files and
+# units.
+
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "${here}/../.." && pwd)"
+
+# OpenTofu loads these automatically and they would override the values below,
+# and .gitignore hides them, so refuse to run while one exists.
+shopt -s nullglob
+for file in "${here}"/terraform.tfvars{,.json} "${here}"/*.auto.tfvars{,.json}; do
+  [[ -e "${file}" ]] && { printf 'refusing to run: %s would override fleet.nix and fnox\n' "${file}" >&2; exit 1; }
+done
+shopt -u nullglob
+
+# The state is untracked, so a worktree has none and would plan to import or
+# create everything into a second state beside the main checkout's. An
+# inherited GIT_DIR, as in a git hook, would override -C.
+unset GIT_DIR GIT_WORK_TREE
+if common="$(git -C "${here}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
+  [[ "${common}" != "$(git -C "${here}" rev-parse --path-format=absolute --git-dir)" ]]; then
+  printf 'refusing to run in a worktree: the state is in %s/infra/raspberrypi, so run it there\n' "$(dirname "${common}")" >&2
+  exit 1
+fi
+
+export FNOX_CONFIG_DIR=/var/empty
+export FNOX_AGE_KEY_FILE="${FNOX_AGE_KEY_FILE:-${HOME}/.config/fnox/age.txt}"
+
+fnox_get() {
+  fnox --no-daemon --non-interactive --if-missing "$2" -c "${repo}/secrets/fnox.toml" get "$1"
+}
+
+secret() {
+  local value
+  value="$(fnox_get "$1" error)" || { printf 'cannot read %s from fnox\n' "$1" >&2; exit 1; }
+  [[ -n "${value}" ]] || { printf 'fnox has an empty value for %s\n' "$1" >&2; exit 1; }
+  printf '%s' "${value}" | base64 -d
+}
+
+TF_VAR_state_passphrase="$(secret RASPBERRYPI_TOFU_STATE_PASSPHRASE)"
+TF_VAR_ssh_private_key_path="${RASPBERRYPI_SSH_KEY_PATH:-${HOME}/.ssh/bitwarden}"
+TF_VAR_fleet="$(nix eval --json --file "${repo}/nix/lib/fleet.nix" --apply 'f: { lan = { raspberrypi = f.lan.raspberrypi; }; }')"
+export TF_VAR_state_passphrase TF_VAR_ssh_private_key_path TF_VAR_fleet
+
+exec nix shell --inputs-from "${repo}" nixpkgs#opentofu --command tofu -chdir="${here}" "$@"
