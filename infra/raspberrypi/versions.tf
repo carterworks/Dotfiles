@@ -34,8 +34,9 @@ provider "linux" {
   sudo = true
 
   ssh = {
-    host             = var.fleet.lan.raspberrypi
-    user             = "carter"
-    private_key_path = var.ssh_private_key_path
+    host                 = var.fleet.lan.raspberrypi
+    user                 = "carter"
+    private_key_path     = var.ssh_private_key_path
+    connect_max_attempts = 1
   }
 }

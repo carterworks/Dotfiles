@@ -3,7 +3,7 @@
 # print server work disappear, so they are not silently unmanaged.
 
 data "linux_command" "print_queue" {
-  command       = "lpstat -p Epson_ET_2988"
+  command       = "lpstat -p Epson_ET_2988 >/dev/null && lpoptions -p Epson_ET_2988 | tr ' ' '\\n' | grep -qx 'printer-is-shared=true'"
   allow_failure = true
 
   lifecycle {

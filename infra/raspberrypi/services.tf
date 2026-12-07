@@ -1,12 +1,12 @@
 locals {
   # Whether each unit starts at boot and runs now, as found on 2026-12-07.
-  # ipp-usb has no [Install] section (udev starts it when the printer is
-  # plugged in), so `enabled` is left unset: systemd reports it as static and
-  # refuses to enable it.
+  # ipp-usb is not here: udev starts it when the printer is plugged in and it
+  # exits when the printer disconnects, so its run state follows the hardware.
+  # Managing `active` would report drift whenever the printer is switched off
+  # and would start a daemon with no printer attached. The package is managed.
   services = {
     avahi-daemon  = { enabled = true, active = true }
     cups          = { enabled = true, active = true }
-    ipp-usb       = { enabled = null, active = true }
     obsidian-sync = { enabled = true, active = true }
     tailscaled    = { enabled = true, active = true }
   }

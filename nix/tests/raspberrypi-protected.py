@@ -39,7 +39,10 @@ def main(root, parser_path):
     found, errors, targets = {}, [], set()
     for path in sorted((Path(root) / "infra" / "raspberrypi").glob("*.tf")):
         text = path.read_text()
-        targets.update(IMPORT_TARGET.findall(text))
+        blanked = parser.blank(text)
+        for match in re.finditer(r"\bimport\s*\{", blanked):
+            body = blanked[match.end():parser.matching(blanked, match.end() - 1)]
+            targets.update(IMPORT_TARGET.findall(body))
         for address, body in parser.blocks(text):
             if address in found:
                 errors.append(f"{'.'.join(address)} is declared twice")

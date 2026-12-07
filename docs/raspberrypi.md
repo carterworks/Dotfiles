@@ -28,7 +28,7 @@ infra/raspberrypi/tofu apply     # only after reading the whole plan
 ```
 
 The first `apply` imports the resources that already exist; it must report
-`13 to import, 0 to add, 0 to change, 0 to destroy`. A later `plan` must say
+`12 to import, 0 to add, 0 to change, 0 to destroy`. A later `plan` must say
 `No changes. Your infrastructure matches the configuration.`
 
 `./drift` also plans the Pi, read-only, and reports it as `in sync`, `drifted`
@@ -37,7 +37,7 @@ The first `apply` imports the resources that already exist; it must report
 missing fnox age key. `RASPBERRYPI_TOFU` overrides the wrapper's path, which the
 tests use. Like TrueNAS, it is compared with the main checkout's configuration
 and state, even when `./drift` itself runs from a worktree. Before the first
-apply, `drift` reports `13 to import`; after it, a clean host.
+apply, `drift` reports `12 to import`; after it, a clean host.
 
 `tofu validate`, `tofu fmt -check` and `init -backend=false` work in a worktree.
 Do not point a worktree at the real state or apply with a throwaway one.
@@ -80,22 +80,22 @@ no-op and needs its own review.
 
 ## Safety
 
-- Every resource existed before OpenTofu: 7 packages, 5 system units and the
-  CUPS drop-in. All 13 have an `import` block, so a lost state re-imports them.
+- Every resource existed before OpenTofu: 7 packages, 4 system units and the
+  CUPS drop-in. All 12 have an `import` block, so a lost state re-imports them.
 - `prevent_destroy` guards every resource. Deleting a whole block removes the
   guard too, so stop managing something in the order under [State](#state).
 - No resource has `triggers`. A no-op plan therefore restarts nothing, and in
   particular never restarts the print server. If the CUPS drop-in changes, apply
   writes the file but does not reload systemd or restart CUPS; do that by hand:
   `sudo systemctl daemon-reload && sudo systemctl restart cups`, then check
-  `ss -lntH | awk '$4 ~ /:631$/ && $4 !~ /^(127\.|\\[::1\\])/'` and
+  `ss -lntH | awk '$4 ~ /:631$/ && $4 !~ /^(127\.|\[::1\])/'` and
   `lpstat -p Epson_ET_2988`.
 - `linux_package` is configured without a version, so any installed version is
   accepted and an apply never upgrades a package. Destroying one of these
   resources leaves the package installed because OpenTofu did not install it.
-- `ipp-usb` is started by udev when the printer is plugged in and reports
-  `static`; only its `active` state is managed, because systemd refuses to
-  enable a unit with no `[Install]` section.
+- `ipp-usb` is started by udev when the printer is plugged in and exits when
+  it disconnects, so its unit is not managed at all; the package is. That keeps
+  a plan from fighting the printer's power state.
 - Read-only checks in `checks.tf` run on every plan: `lpstat`, `ss` and `grep`.
   If CUPS stops reporting the queue, port 631 stops listening, or
   `IdleExitTimeout` comes back in `cupsd.conf` (or that file is unreadable),
@@ -185,14 +185,15 @@ sfnox get RASPBERRYPI_TOFU_STATE_PASSPHRASE | base64 -d | wc -c   # 64
 | Address | What |
 |---|---|
 | `linux_package.this` | `avahi-daemon`, `cups`, `cups-bsd`, `cups-client`, `cups-daemon`, `ipp-usb`, `tailscale` |
-| `linux_systemd_unit.this` | `avahi-daemon`, `cups`, `ipp-usb` (active only), `obsidian-sync`, `tailscaled` |
+| `linux_systemd_unit.this` | `avahi-daemon`, `cups`, `obsidian-sync`, `tailscaled` |
 | `linux_file.cups_service_override` | `/etc/systemd/system/cups.service.d/override.conf` |
-| `data.linux_command.*` | Read-only assertions for the queue, port 631 and `IdleExitTimeout` |
+| `data.linux_command.*` | Read-only assertions for the queue and its sharing, a non-loopback port 631 listener, and `IdleExitTimeout` |
 
 As found on 2026-12-07: CUPS 2.4.10 on `:631` with queue `Epson_ET_2988`,
-`ipp-usb` 0.9.23 on `:60000`, Avahi 0.8, Tailscale 1.106.4, `obsidian-sync` as a
-system unit, Caddy on `:80` and copyparty on `:3923` as carter's user units.
-`picoclaw-gateway.service` is installed but disabled and inactive.
+`ipp-usb` 0.9.23 on `:60000` (udev-started), Avahi 0.8, Tailscale 1.106.4,
+`obsidian-sync` as a system unit, Caddy on `:80` and copyparty on `:3923` as
+carter's user units. `picoclaw-gateway.service` is installed but disabled and
+inactive.
 
 ## What is not managed
 
@@ -208,6 +209,9 @@ system unit, Caddy on `:80` and copyparty on `:3923` as carter's user units.
 - **Caddy and copyparty.** They are `systemctl --user` services under carter;
   `linux_systemd_unit` drives the system manager through `sudo`, not a user
   manager. Their unit files live in `~/.config/systemd/user/` and stay manual.
+- **The `ipp-usb` unit.** udev starts and stops it with the printer; only its
+  package is managed. Its run state is not in `services.tf`, so a plan follows
+  the hardware instead of starting a bridge with no printer attached.
 - **`picoclaw-gateway`.** It is installed but was disabled and inactive at
   adoption, so nothing here asserts that it runs; a plan must not start or stop
   it.
