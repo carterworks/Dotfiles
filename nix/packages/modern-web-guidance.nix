@@ -5,7 +5,7 @@
 
 let
   pname = "modern-web-guidance";
-  version = "1.0.3";
+  version = "1.0.4";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # The tarball is the whole product: the CLI, the guides, and the offline
@@ -18,7 +18,7 @@ pkgs.stdenv.mkDerivation {
   src = packageUtils.fetchNpmTarball {
     name = pname;
     inherit version;
-    hash = "sha256-7dAu5G27zE41fFr1pWIm9Ak6Fw3Zt0/1vCUiYCSpubU=";
+    hash = "sha256-D3KNLsgfz22c8r1t9g8fO+nwDpcshfIj7F61RU6HcuY=";
   };
 
   passthru = {

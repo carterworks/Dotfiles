@@ -8,18 +8,18 @@
 
 let
   pname = "hex";
-  version = "3.6.1";
+  version = "3.7.0";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # Fetch the prebuilt releases and skip the Rust/Vulkan compile.
   platformPackages = {
     aarch64-darwin = {
       asset = "hex-${version}-macos-arm64.zip";
-      hash = "sha256-rcnXfFhM/ovX5YmLmRZAoQURYNBVnW08t3bvVbDdQzE=";
+      hash = "sha256-jR+lrQFVa86BuZHvNdhz6QqmYahMd1k1h0dkObjx26I=";
     };
     x86_64-linux = {
       asset = "hex-${version}-linux-x64";
-      hash = "sha256-4L0OCAah1kSsQSxieV8Sr0QWiNIZkEExlXwj1Zlq1Bs=";
+      hash = "sha256-OpJV02wb06SXqgJHLxc/gODKD1v9eqPpfq1dS1ePb7k=";
     };
   };
   platformPackage = packageUtils.selectPlatformPackage pname platformPackages;

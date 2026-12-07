@@ -4,8 +4,8 @@
 }:
 
 let
-  version = "9.3.1";
-  assetName = "SoH-Dewey-Bravo.appimage";
+  version = "9.3.2";
+  assetName = "SoH-Dewey-Charlie.appimage";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   appimageSource = packageUtils.fetchGitHubRelease {
@@ -14,7 +14,7 @@ let
     tag = version;
     asset = assetName;
     inherit version;
-    hash = "sha256-5Lt3XJoMNinrrFfktsy6bQtiHXGrIB6RBazu+RQa0fQ=";
+    hash = "sha256-R/1g+bG1C+Q4LIEdaUO5vSnWZuTgclDaxwkmxv0f04w=";
   };
 
   appimageContents = pkgs.appimageTools.extract {
