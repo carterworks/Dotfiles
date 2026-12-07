@@ -1,12 +1,13 @@
 # Raspberry Pi
 
 The Raspberry Pi (`raspberrypi`, LAN `192.168.5.230`, a DHCP address the router
-must keep reserved) is a Debian 13 trixie arm64 host, not a NixOS machine. It is the LAN print server: CUPS shares the
-Epson ET-2988 as `Epson_ET_2988`, and `ipp-usb` exposes the printer over USB.
-It also runs Avahi and Tailscale, plus two user services, Caddy and copyparty. `infra/raspberrypi/` brings the host's packages, system units and one
-CUPS drop-in under OpenTofu, import-first. The provider is not official: it logs
-in over SSH and drives `apt` and `systemctl` directly (see
-[Provider](#provider)).
+must keep reserved) is a Debian 13 trixie arm64 host, not a NixOS machine. It is
+the LAN print server: CUPS shares the Epson ET-2988 as `Epson_ET_2988`, and
+`ipp-usb` exposes the printer over USB. It also runs Avahi and Tailscale, plus
+two user services, Caddy and copyparty. `infra/raspberrypi/` brings the host's
+packages, system units and one CUPS drop-in under OpenTofu, import-first. The
+provider is not official: it logs in over SSH and drives `apt` and `systemctl`
+directly (see [Provider](#provider)).
 
 The login is `carter` with `~/.ssh/bitwarden`; sudo needs no password. The login
 shell is fish, so send multi-line scripts as
@@ -157,17 +158,17 @@ never `create`.
 
 No SSH key was minted for this: the wrapper reuses carter's existing key at
 `~/.ssh/bitwarden`, or the path in `RASPBERRYPI_SSH_KEY_PATH` when that
-environment variable is set. The key is read by the provider from its path and never written
-to the configuration or the state. The host key is verified from `~/.ssh/known_hosts`; provisioning a
-new client means adding the Pi's host key there by hand, not in this repository
-(host keys are not committed).
+environment variable is set. The key is read by the provider from its path and
+never written to the configuration or the state. The host key is verified from
+`~/.ssh/known_hosts`; provisioning a new client means adding the Pi's host key
+there by hand, not in this repository (host keys are not committed).
 
 The wrapper reads the passphrase with `fnox get` and base64-decodes it, like
 the TrueNAS wrapper does. Changing the fnox value without re-encrypting the
 state leaves the existing state unreadable; remove the unreadable
-`terraform.tfstate*` files (OpenTofu cannot refresh what it cannot decrypt), then
-let the import blocks rebuild the state, reading the plan before applying. A new passphrase is stored the same way as the
-TrueNAS one:
+`terraform.tfstate*` files (OpenTofu cannot refresh what it cannot decrypt),
+then let the import blocks rebuild the state, reading the plan before applying.
+A new passphrase is stored the same way as the TrueNAS one:
 
 ```bash
 cd ~/.config/dotfiles
@@ -191,8 +192,8 @@ sfnox get RASPBERRYPI_TOFU_STATE_PASSPHRASE | base64 -d | wc -c   # 64
 As found on 2026-12-07: CUPS 2.4.10 on `:631` with queue `Epson_ET_2988`,
 `ipp-usb` 0.9.23 on `:60000` (udev-started), Avahi 0.8, Tailscale 1.106.4,
 Caddy on `:80` and copyparty on `:3923` as carter's user units. Obsidian Sync
-was removed on 2026-12-07; its vault stays at `/home/carter/vault`. `picoclaw-gateway.service` is installed but disabled and
-inactive.
+was removed afterwards; its vault stays at `/home/carter/vault`.
+`picoclaw-gateway.service` is installed but disabled and inactive.
 
 ## What is not managed
 
