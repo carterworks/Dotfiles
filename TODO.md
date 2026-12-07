@@ -23,6 +23,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 
 - [ ] The Mac's Claude Code gets neither `agents/AGENTS.md` nor the guard hook: only `nix/hosts/scylla/home.nix` manages `~/.claude`; move `claudeSettings` and the `CLAUDE.md` link into a module both workstations import, if Claude Code is used there.
 - [ ] Run `./install` on scylla and the Mac to activate the agent guard hook (Claude Code, Copilot and the OpenCode `agent-guard` plugin), `autoMemoryEnabled = false` and the pruned `agents/AGENTS.md`; then delete the Claude auto-memory files in `~/.claude/projects/*/memory/` after moving anything durable into AGENTS.md.
+- [ ] Mac: agents get MCP servers only from T3 Code now; add `fff` and browse to the Mac environment's T3 MCP settings, and delete any left in its `~/.claude.json` and `~/.config/opencode/opencode.json`.
 - [ ] Mac `~/.copilot/mcp-config.json`: finish local MCP OAuth sign-in in Copilot and verify header-authenticated work servers from a fnox-activated shell.
 - [ ] Roll out the fleet: follow [docs/rollout.md](docs/rollout.md).
 - [ ] prostagma: find out why the Beszel agent does not report the Intel GPU, which `nix/hosts/prostagma/beszel.nix` configures from sysfs; the cause is unknown ("What each agent collects" in [docs/monitoring.md](docs/monitoring.md#what-each-agent-collects)).
