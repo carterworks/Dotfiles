@@ -3,8 +3,7 @@
 The Raspberry Pi (`raspberrypi`, LAN `192.168.5.230`, a DHCP address the router
 must keep reserved) is a Debian 13 trixie arm64 host, not a NixOS machine. It is the LAN print server: CUPS shares the
 Epson ET-2988 as `Epson_ET_2988`, and `ipp-usb` exposes the printer over USB.
-It also runs Avahi, Tailscale, Obsidian Sync, and two user services, Caddy and
-copyparty. `infra/raspberrypi/` brings the host's packages, system units and one
+It also runs Avahi and Tailscale, plus two user services, Caddy and copyparty. `infra/raspberrypi/` brings the host's packages, system units and one
 CUPS drop-in under OpenTofu, import-first. The provider is not official: it logs
 in over SSH and drives `apt` and `systemctl` directly (see
 [Provider](#provider)).
@@ -28,7 +27,7 @@ infra/raspberrypi/tofu apply     # only after reading the whole plan
 ```
 
 The first `apply` imports the resources that already exist; it must report
-`12 to import, 0 to add, 0 to change, 0 to destroy`. A later `plan` must say
+`11 to import, 0 to add, 0 to change, 0 to destroy`. A later `plan` must say
 `No changes. Your infrastructure matches the configuration.`
 
 `./drift` also plans the Pi, read-only, and reports it as `in sync`, `drifted`
@@ -37,7 +36,7 @@ The first `apply` imports the resources that already exist; it must report
 missing fnox age key. `RASPBERRYPI_TOFU` overrides the wrapper's path, which the
 tests use. Like TrueNAS, it is compared with the main checkout's configuration
 and state, even when `./drift` itself runs from a worktree. Before the first
-apply, `drift` reports `12 to import`; after it, a clean host.
+apply, `drift` reports `11 to import`; after it, a clean host.
 
 `tofu validate`, `tofu fmt -check` and `init -backend=false` work in a worktree.
 Do not point a worktree at the real state or apply with a throwaway one.
@@ -80,8 +79,8 @@ no-op and needs its own review.
 
 ## Safety
 
-- Every resource existed before OpenTofu: 7 packages, 4 system units and the
-  CUPS drop-in. All 12 have an `import` block, so a lost state re-imports them.
+- Every resource existed before OpenTofu: 7 packages, 3 system units and the
+  CUPS drop-in. All 11 have an `import` block, so a lost state re-imports them.
 - `prevent_destroy` guards every resource. Deleting a whole block removes the
   guard too, so stop managing something in the order under [State](#state).
 - No resource has `triggers`. A no-op plan therefore restarts nothing, and in
@@ -185,14 +184,14 @@ sfnox get RASPBERRYPI_TOFU_STATE_PASSPHRASE | base64 -d | wc -c   # 64
 | Address | What |
 |---|---|
 | `linux_package.this` | `avahi-daemon`, `cups`, `cups-bsd`, `cups-client`, `cups-daemon`, `ipp-usb`, `tailscale` |
-| `linux_systemd_unit.this` | `avahi-daemon`, `cups`, `obsidian-sync`, `tailscaled` |
+| `linux_systemd_unit.this` | `avahi-daemon`, `cups`, `tailscaled` |
 | `linux_file.cups_service_override` | `/etc/systemd/system/cups.service.d/override.conf` |
 | `data.linux_command.*` | Read-only assertions for the queue and its sharing, a non-loopback port 631 listener, and `IdleExitTimeout` |
 
 As found on 2026-12-07: CUPS 2.4.10 on `:631` with queue `Epson_ET_2988`,
 `ipp-usb` 0.9.23 on `:60000` (udev-started), Avahi 0.8, Tailscale 1.106.4,
-`obsidian-sync` as a system unit, Caddy on `:80` and copyparty on `:3923` as
-carter's user units. `picoclaw-gateway.service` is installed but disabled and
+Caddy on `:80` and copyparty on `:3923` as carter's user units. Obsidian Sync
+was removed on 2026-12-07; its vault stays at `/home/carter/vault`. `picoclaw-gateway.service` is installed but disabled and
 inactive.
 
 ## What is not managed

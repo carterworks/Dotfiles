@@ -5,10 +5,9 @@ locals {
   # Managing `active` would report drift whenever the printer is switched off
   # and would start a daemon with no printer attached. The package is managed.
   services = {
-    avahi-daemon  = { enabled = true, active = true }
-    cups          = { enabled = true, active = true }
-    obsidian-sync = { enabled = true, active = true }
-    tailscaled    = { enabled = true, active = true }
+    avahi-daemon = { enabled = true, active = true }
+    cups         = { enabled = true, active = true }
+    tailscaled   = { enabled = true, active = true }
   }
 }
 
