@@ -1,6 +1,6 @@
 {
   "permissions": {
-    "deny": [
+    "ask": [
       "Bash(gh pr merge:*)",
       "mcp__t3-code__pull_request_merge"
     ]
