@@ -135,6 +135,7 @@ in
     bibata-cursors
     discord
     dolphin-emu
+    godot-mono
     heroic
     kdePackages.karousel
     papirus-icon-theme
