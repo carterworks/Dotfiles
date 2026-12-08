@@ -1,6 +1,6 @@
 # CI
 
-GitHub-hosted runners build every machine, so none of the weak machines ever
+GitHub-hosted runners build every NixOS host, so none of the weak machines ever
 builds software. [Fleet](../.github/workflows/fleet.yml) builds every push,
 and on `main` pushes the NixOS hosts to the [binary cache](binary-cache.md) and
 fast-forwards `release`, which the servers [upgrade to](auto-upgrade.md)
@@ -12,6 +12,10 @@ comments say why each job is shaped as it is.
 Linux jobs stay separate for parallelism, independent disk/RAM budgets and
 individual reruns; the VM checks also stay outside jobs holding binary-cache
 credentials.
+
+The Mac is not built in CI: GitHub's Mac runners are rarely allocated, so
+`checks-linux` evaluates its configuration instead, and the MacBook builds
+itself when you run `./install` on it.
 
 ## Trust roots
 
@@ -202,9 +206,8 @@ excerpts, direct log links and target-specific reproduction commands.
 [`.github/report.py`](../.github/report.py) reads the current attempt only,
 including cancelled jobs that never got a runner. An unavailable log or API
 does not turn a failure green. Infrastructure failures in `build` still block
-promotion; they do not mean the updated code is broken. The Mac job's failures,
-of any kind, are warnings: they leave the report green and block nothing.
-"Evaluate the Mac" in `checks-linux` blocks like any other check.
+promotion; they do not mean the updated code is broken. "Evaluate the Mac" in
+`checks-linux` blocks like any other check.
 
 - **Runner allocation failure**: no runner was assigned and no steps ran.
   The summary includes the acquisition/capacity annotations. The update has
@@ -313,8 +316,8 @@ workflow and open pull requests. The trust roots above come first.
   Fleet on `main`, or Nightly, which always runs on `main`. Those jobs alone
   name the `binary-cache` Environment, and GitHub hands its secrets only to
   jobs running for `main`, so a workflow edited on any other branch that names
-  it is refused. The Mac, the checks, `release`, `promote`, `update` and
-  `report` never see them.
+  it is refused. The checks, `release`, `promote`, `update` and `report` never
+  see them.
 - **Who holds the push token.** Inside a host job, only the Tailscale step and
   the push step receive secret values; the step before them sees only whether
   they are set. The push step writes the token to Attic's config file with a
@@ -322,8 +325,8 @@ workflow and open pull requests. The trust roots above come first.
   passes the OAuth secret to `tailscale up` on its command line; that is the
   action's code, outside this repository. In a nightly, the Attic client is
   built from the update's new lock, so freshly updated upstream code that no
-  check has gated handles the token, while the checks and the Mac job may still
-  be running. Each host also pushes before the gate, so a nightly that later
+  check has gated handles the token, while the checks may still be running.
+  Each host also pushes before the gate, so a nightly that later
   fails leaves signed but unreferenced paths in the cache until they expire.
 - **Which runs cannot.** Pushes to other branches, dispatches on other
   branches, and every pull request.
@@ -369,8 +372,8 @@ workflow and open pull requests. The trust roots above come first.
 
 ### Accepted limits
 
-- A Mac package that evaluates but does not build reaches `main`; the Mac job
-  warns, and the MacBook's own build is where it fails.
+- A Mac package that evaluates but does not build reaches `main`; nothing in
+  CI builds the Mac, so the MacBook's own `./install` is where it fails.
 - If one host's push fails, `release` waits for the next nightly with changes,
   your next push, or a Fleet run started by hand.
 - Re-running an old Fleet run weeks later can reuse its earlier "pushed"

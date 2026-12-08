@@ -64,7 +64,7 @@ def category(job, steps, log, notes):
         return "Promotion failure"
     if "Push to the binary cache" in steps:
         return "Cache push failure"
-    if any(step in ("Build", "Checks", "Evaluate the Mac") for step in steps):
+    if any(step in ("Build", "Evaluate the Mac") for step in steps):
         if re.search(r"(?im)^error:.*(?:unable to download|failed to download|some substitutes.*failed)", log):
             if re.search(r"builder.*failed with exit code", log):
                 return "Build/check and download failures"
@@ -79,12 +79,8 @@ def reproduce(job, steps):
     if "Build" in steps:
         if name in ("scylla", "prostagma", "eltoro"):
             commands.append(f"nix build -L .#nixosConfigurations.{name}.config.system.build.toplevel")
-        elif name == "mac":
-            commands.append("nix build -L --impure -f .github/ci.nix mac")
-        elif name in ("checks-linux", "checks-mac"):
+        elif name == "checks-linux":
             commands.append("nix build -L --impure -f .github/ci.nix checks")
-    if "Checks" in steps:
-        commands.append("nix build -L --impure -f .github/ci.nix checks")
     if "Evaluate the Mac" in steps:
         commands.append("nix eval --raw --option allow-import-from-derivation false --impure -f .github/ci.nix mac.drvPath")
     return commands
@@ -100,9 +96,6 @@ def report(env, api=github_api):
     release = env.get("RELEASE", "")
     cache = env.get("CACHE", "")
     problems = []
-    # Nothing waits for the Mac's build: its runners are often unavailable, and
-    # checks-linux evaluates its configuration instead.
-    warnings = []
     details = []
 
     try:
@@ -142,17 +135,14 @@ def report(env, api=github_api):
         problem = f"{kind}: {job['name']}"
         if steps:
             problem += f" ({', '.join(steps)})"
-        mac = job["name"].split(" / ")[-1] == "mac"
-        (warnings if mac else problems).append(problem)
+        problems.append(problem)
         job_url = job.get("html_url") or f"{url}/job/{job['id']}"
         lines = [f"### {problem}", "", f"[Job logs]({job_url}) · conclusion: `{job['conclusion']}`",
                  f"Runner: `{job.get('runner_name') or 'not allocated'}`; labels: `{', '.join(job.get('labels', []))}`."]
         for step in job.get("steps", []):
             if step["conclusion"] == "failure":
                 lines.append(f"- [{step['name']}]({job_url}#step:{step['number']}:1)")
-        if kind == "Runner allocation failure" and mac:
-            lines.extend(["", "The Mac was not built; nothing waited for it. Rerun the job to build it."])
-        elif kind == "Runner allocation failure":
+        if kind == "Runner allocation failure":
             lines.extend(["", "No build ran on this job; the update is not validated. Rerun the affected job manually."])
         if notes:
             lines.extend(["", fenced(clean_log("\n".join(notes))[:12000])])
@@ -208,8 +198,8 @@ def report(env, api=github_api):
     tested = commit or env.get("BASE") or env.get("GITHUB_SHA", "unknown")
     lines = ["## Nightly update", "", outcome, "", f"[Run {run}, attempt {attempt}]({url}/attempts/{attempt})",
              f"Tested commit: `{tested}`; base: `{env.get('BASE', 'unknown')}`."]
-    if problems or warnings:
-        lines.extend(["", *(f"- **{problem}**" for problem in problems), *(f"- {warning}" for warning in warnings)])
+    if problems:
+        lines.extend(["", *(f"- **{problem}**" for problem in problems)])
     if commit and main != "success":
         lines.extend(["", "The unmerged commit is in the `update` artifact for seven days. In a clean checkout:", "",
                       fenced(f"gh run download {run} --repo {repo} --name update --dir /path/to/nightly-update\n"
@@ -217,7 +207,7 @@ def report(env, api=github_api):
     lines.extend(["", *details])
     if env.get("SUMMARY"):
         lines.extend(["", "### Attempted updates", "", fenced(env["SUMMARY"])])
-    return "\n".join(lines) + "\n", problems, warnings
+    return "\n".join(lines) + "\n", problems
 
 
 def annotation(text):
@@ -225,11 +215,9 @@ def annotation(text):
 
 
 def main():
-    text, problems, warnings = report(os.environ)
+    text, problems = report(os.environ)
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
         summary.write(text)
-    for warning in warnings:
-        print(f"::warning::{annotation(warning)}")
     for problem in problems:
         print(f"::error::{annotation(problem)}")
     return bool(problems)

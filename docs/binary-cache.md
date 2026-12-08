@@ -249,7 +249,7 @@ Tailscale federated identity can bind that to this repository, the
 documentation does not say whether federated identities are available on a
 Personal tailnet, so the workflow keeps the OAuth client. Switching later
 means `id-token: write` on the three host jobs only (a job of their own, apart
-from the Mac and the checks), `audience` in place of `oauth-secret`, and a
+from the checks), `audience` in place of `oauth-secret`, and a
 federated identity with subject
 `repo:carterworks/Dotfiles:environment:binary-cache`, the custom claims
 `repository_id` and `ref: refs/heads/main`, the `auth_keys` scope and the tag
