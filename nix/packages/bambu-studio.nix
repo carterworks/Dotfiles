@@ -4,8 +4,8 @@
 }:
 
 let
-  version = "02.09.02.62";
-  assetName = "BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage";
+  version = "02.09.02.65";
+  assetName = "BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # The Ubuntu AppImage has better compatibility than the Fedora build on NixOS.
@@ -14,7 +14,7 @@ let
     repo = "BambuStudio";
     asset = assetName;
     inherit version;
-    hash = "sha256-AanSUXnfZJXss9QCYoIysxoQz/H4mR8FKYg4Ot9oDuo=";
+    hash = "sha256-epT+1ehRFX3W7BiHenZX3W1kByhMWSc20xRFVe1bwEw=";
   };
 
   bambu-studio = pkgs.appimageTools.wrapType2 rec {
