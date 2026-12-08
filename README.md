@@ -14,8 +14,8 @@ host, `nixos/server.nix` for the two servers.
 
 ## How a change reaches the hosts
 
-1. Push. [CI](.github/workflows/fleet.yml) builds every host and runs the flake
-   checks.
+1. Push. [CI](.github/workflows/fleet.yml) builds every NixOS host and runs
+   the flake's checks.
 2. On `main`, CI pushes what it built to the private
    [binary cache](docs/binary-cache.md) on prostagma, then moves the `release`
    branch to that commit. Until the cache's secrets are set, it skips both.
