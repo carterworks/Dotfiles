@@ -22,6 +22,8 @@ Temporary pins and workarounds, each with the condition for removing it.
 
 ## Follow-up work
 
+- [ ] scylla: run `./install`, then quit every Ghostty window so it restarts on the `epoll` backend (`nix/modules/home/workstation.nix`); afterwards idle `/proc/pressure/io` should be near 0 and T3 Code should stop calling scylla overloaded.
+
 - [ ] The Mac's Claude Code gets neither `agents/AGENTS.md` nor the guard hook: only `nix/hosts/scylla/home.nix` manages `~/.claude`; move `claudeSettings` and the `CLAUDE.md` link into a module both workstations import, if Claude Code is used there.
 - [ ] Run `./install` on scylla and the Mac to activate the agent guard hook (Claude Code, Copilot and the OpenCode `agent-guard` plugin), `autoMemoryEnabled = false` and the pruned `agents/AGENTS.md`; then delete the Claude auto-memory files in `~/.claude/projects/*/memory/` after moving anything durable into AGENTS.md.
 - [ ] Mac: agents get MCP servers only from T3 Code now; add `fff` and browse to the Mac environment's T3 MCP settings, delete any left in its `~/.claude.json` and `~/.config/opencode/opencode.json`, and run `fnox remove --global CONTEXT7_API_KEY` there.

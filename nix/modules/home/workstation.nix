@@ -447,6 +447,9 @@ in
     settings = {
       command = lib.getExe config.programs.fish.package;
       shell-integration-features = "ssh-terminfo,ssh-env";
+      # io_uring waits with a read always pending count as iowait, so an idle
+      # Ghostty pins scylla's IO pressure near 100% and T3 Code calls it overloaded.
+      async-backend = "epoll";
     };
   };
 
