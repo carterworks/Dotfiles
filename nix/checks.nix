@@ -40,7 +40,7 @@ let
         touch "$out"
       '';
       shellcheck = pkgs.runCommandLocal "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-        shellcheck --severity=warning ${source}/drift ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu ${source}/infra/raspberrypi/tofu
+        shellcheck --severity=warning ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu ${source}/infra/raspberrypi/tofu
         touch "$out"
       '';
       install =
@@ -55,18 +55,17 @@ let
             python3 ${source}/test-install.py
             touch "$out"
           '';
-      drift =
-        pkgs.runCommandLocal "drift-check"
+      status =
+        pkgs.runCommandLocal "status-check"
           {
             nativeBuildInputs = [
               pkgs.bash
               pkgs.git
-              pkgs.jq
               pkgs.python3
             ];
           }
           ''
-            python3 ${source}/test-drift.py
+            python3 ${source}/test-status.py
             touch "$out"
           '';
       update =

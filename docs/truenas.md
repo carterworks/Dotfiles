@@ -22,12 +22,12 @@ infra/truenas/tofu plan
 infra/truenas/tofu apply     # only after reading the whole plan
 ```
 
-`./drift` also plans TrueNAS, read-only, and reports it as `in sync`,
-`drifted` (with the plan's summary) or `plan failed`. It compares the server
-with the main checkout's configuration, not with `release`, because TrueNAS is
-applied from scylla; run from a worktree, it plans the main checkout's
-configuration, not the worktree's. Either of the last two makes `./drift` exit
-1.
+`./status fleet` (or `./status truenas`) also plans TrueNAS, read-only, and
+reports it as `in sync`, `drifted` (with the plan's summary) or `plan failed`.
+It compares the server with the main checkout's configuration, not with
+`release`, because TrueNAS is applied from scylla; run from a worktree, it
+plans the main checkout's configuration, not the worktree's. Either of the last
+two makes `./status` exit 1.
 `TRUENAS_TOFU` overrides the wrapper's path, which the tests use.
 
 The wrapper decrypts its secrets from fnox into its own environment and runs
@@ -277,5 +277,5 @@ Left on TrueNAS on purpose:
   init and shutdown scripts, static routes, tunables, the keychain, cloud or rsync tasks, or reporting
   exporters; adopt them here if that changes.
 
-Change TrueNAS here as reviewed commits, not in the web interface; `./drift`
+Change TrueNAS here as reviewed commits, not in the web interface; `./status truenas`
 shows anything changed there.

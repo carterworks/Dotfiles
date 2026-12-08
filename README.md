@@ -27,10 +27,13 @@ host, `nixos/server.nix` for the two servers.
    cache key is set.
 5. On scylla and the Mac, run `./install`.
 
-`./drift [ref]`, run from scylla, shows whether each NixOS host runs what
-`release` (or `ref`) says it should, when it last switched, and how many of
-its systemd units have failed; it also plans TrueNAS and the Raspberry Pi
-read-only.
+`./status` (packaged as `fleet-status` on `PATH` on every host) reports when
+the system was last updated, pending updates on `main` (workstations) or
+`release` (servers), reboot status, and failed systemd units. Run
+`./status <host>` for one machine, `./status fleet` (or `--exact` for `nix eval`
+derivation checks) for every NixOS host plus read-only TrueNAS and Raspberry Pi
+plans, `--complete` to include `fastfetch`, and `--oneline`, `--field <name>`,
+or `--json` for scripts and status bars.
 
 ## Deploy by hand
 
@@ -96,7 +99,7 @@ must match a flake host.
 
 - What is left of the first rollout, in order: [Rollout](docs/rollout.md).
 - Run `./install` on scylla and the Mac.
-- Check `systemctl --failed` on the servers, or run `./drift`: a failed
+- Check `systemctl --failed` on the servers, or run `./status fleet`: a failed
   auto-upgrade notifies nobody.
 - Add, rotate and enrol secrets ([Secrets](docs/secrets.md)).
 

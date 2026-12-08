@@ -13,6 +13,7 @@
   ];
 
   dotfiles.healthcheck.enable = true;
+  dotfiles.status.branch = "release";
 
   # the proxmox-lxc module forces networking.hostName to "" by default
   proxmoxLXC.manageHostName = true;

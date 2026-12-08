@@ -59,7 +59,7 @@ if [[ -z "${TRUENAS_API_KEY:-}" && -z "${TRUENAS_PASSWORD:-}" ]]; then
     export TRUENAS_API_KEY
   else
     # The prompt goes to the terminal, so it shows when a caller such as
-    # ./drift captures stderr.
+    # ./status captures stderr.
     printf 'TrueNAS password for carter: ' >/dev/tty
     read -rs TRUENAS_PASSWORD </dev/tty
     printf '\n' >/dev/tty

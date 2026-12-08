@@ -1,0 +1,961 @@
+#!/usr/bin/env python3
+"""Report dotfiles and system health for this host or the fleet.
+
+Usage:
+  status [host|fleet] [--oneline | --field NAME | --json]
+         [--complete] [--exact] [--offline] [--ref REF] [--no-color]
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REPO = "carterworks/dotfiles"
+GITHUB_API_BASE = os.environ.get("DOTFILES_GITHUB_API", "https://api.github.com")
+HTTP_TIMEOUT = float(os.environ.get("DOTFILES_STATUS_TIMEOUT", "2.5"))
+SSH_TIMEOUT = 5
+
+NIX_HOSTS: dict[str, dict[str, str | None]] = {
+    "scylla": {"kind": "nixos", "branch": "main", "ssh": "scylla", "env": "SCYLLA_HOST"},
+    "prostagma": {"kind": "nixos", "branch": "release", "ssh": "carter@prostagma", "env": "PROSTAGMA_HOST"},
+    "eltoro": {"kind": "nixos", "branch": "release", "ssh": "root@eltoro", "env": "ELTORO_HOST"},
+    "mac": {"kind": "darwin", "branch": "main", "ssh": None, "env": None},
+}
+
+TOFU_HOSTS: dict[str, dict[str, str]] = {
+    "truenas": {"env": "TRUENAS_TOFU", "relpath": "infra/truenas/tofu"},
+    "raspberrypi": {"env": "RASPBERRYPI_TOFU", "relpath": "infra/raspberrypi/tofu"},
+}
+
+FLEET_ORDER = ["scylla", "prostagma", "eltoro", "truenas", "raspberrypi", "mac"]
+
+REMOTE_PROBE = r"""
+set -u
+readlink /run/current-system 2>/dev/null || true
+echo '---SPLIT---'
+stat -c %Y /run/current-system 2>/dev/null || true
+echo '---SPLIT---'
+readlink /nix/var/nix/profiles/system 2>/dev/null || true
+echo '---SPLIT---'
+if [ -r /etc/dotfiles-status.json ]; then
+  cat /etc/dotfiles-status.json
+elif [ -r /run/current-system/nixos-version.json ]; then
+  cat /run/current-system/nixos-version.json
+fi
+echo '---SPLIT---'
+readlink /run/booted-system/kernel /run/booted-system/initrd /run/current-system/kernel /run/current-system/initrd 2>/dev/null || true
+echo '---SPLIT---'
+systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' || true
+echo '---SPLIT---'
+if systemctl list-unit-files nixos-upgrade.service --no-legend 2>/dev/null | grep -q nixos-upgrade; then
+  systemctl show nixos-upgrade.service -p Result -p ExecMainExitTimestamp --value 2>/dev/null || true
+  systemctl show nixos-upgrade.timer -p NextElapseUSecRealtime --value 2>/dev/null || true
+fi
+"""
+
+
+@dataclass
+class HostStatus:
+    host: str
+    kind: str
+    state: str
+    branch: str | None = None
+    ref: str | None = None
+    revision: str | None = None
+    dirty: bool = False
+    system_path: str | None = None
+    activated_at: int | None = None
+    updated: str | None = None
+    updated_ago: str | None = None
+    generation: int | None = None
+    pending: int | None = None
+    ahead: int | None = None
+    pending_commits: list[str] = field(default_factory=list)
+    reboot_needed: bool | None = None
+    failed_units: int = 0
+    failed_unit_names: list[str] = field(default_factory=list)
+    auto_upgrade: str | None = None
+    next_upgrade: str | None = None
+    summary: str | None = None
+    error: str | None = None
+
+    def ok(self) -> bool:
+        if self.state in ("in sync", "up to date", "not checked"):
+            return self.failed_units == 0
+        if self.state == "offline":
+            return self.failed_units == 0
+        return False
+
+
+class Palette:
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+
+    def wrap(self, code: str, text: str) -> str:
+        if not self.enabled:
+            return text
+        return f"\033[{code}m{text}\033[0m"
+
+    def bold(self, text: str) -> str:
+        return self.wrap("1", text)
+
+    def dim(self, text: str) -> str:
+        return self.wrap("2", text)
+
+    def green(self, text: str) -> str:
+        return self.wrap("32", text)
+
+    def yellow(self, text: str) -> str:
+        return self.wrap("33", text)
+
+    def red(self, text: str) -> str:
+        return self.wrap("31", text)
+
+    def cyan(self, text: str) -> str:
+        return self.wrap("36", text)
+
+
+def parse_generation(link_target: str | None) -> int | None:
+    if not link_target:
+        return None
+    match = re.search(r"system-(\d+)-link", link_target)
+    return int(match.group(1)) if match else None
+
+
+def format_timestamp(epoch: int | None) -> str | None:
+    if epoch is None:
+        return None
+    dt = datetime.fromtimestamp(epoch, tz=timezone.utc).astimezone()
+    return dt.strftime("%Y-%m-%d %H:%M %Z")
+
+
+def format_age(epoch: int | None, now: float | None = None) -> str | None:
+    if epoch is None:
+        return None
+    delta = max(0, int((now if now is not None else time.time()) - epoch))
+    if delta < 60:
+        return f"{delta}s ago"
+    if delta < 3600:
+        return f"{delta // 60}m ago"
+    if delta < 86400:
+        hours = delta // 3600
+        mins = (delta % 3600) // 60
+        return f"{hours}h {mins}m ago" if mins else f"{hours}h ago"
+    days = delta // 86400
+    hours = (delta % 86400) // 3600
+    return f"{days}d {hours}h ago" if hours else f"{days}d ago"
+
+
+def parse_revision(raw: str | None) -> tuple[str | None, bool]:
+    if not raw:
+        return None, False
+    if raw.endswith("-dirty"):
+        return raw[: -len("-dirty")] or None, True
+    return raw, False
+
+
+def parse_metadata_json(text: str) -> tuple[str | None, bool, str | None, str | None]:
+    text = text.strip()
+    if not text:
+        return None, False, None, None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None, False, None, None
+    raw_rev = data.get("rev") or data.get("configurationRevision")
+    rev, rev_dirty = parse_revision(raw_rev if isinstance(raw_rev, str) else None)
+    dirty = bool(data.get("dirty")) or rev_dirty
+    host = data.get("host") if isinstance(data.get("host"), str) else None
+    branch = data.get("branch") if isinstance(data.get("branch"), str) else None
+    return rev, dirty, host, branch
+
+
+def detect_local_host() -> str:
+    override = os.environ.get("DOTFILES_STATUS_HOST")
+    if override:
+        return override
+    meta_path = Path(os.environ.get("DOTFILES_STATUS_METADATA", "/etc/dotfiles-status.json"))
+    if meta_path.is_file():
+        _, _, host, _ = parse_metadata_json(meta_path.read_text())
+        if host:
+            return host
+    if platform.system() == "Darwin":
+        return "mac"
+    name = socket.gethostname().split(".")[0].lower()
+    if name in NIX_HOSTS:
+        return name
+    return name
+
+
+def github_token() -> str | None:
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        return token.strip()
+    if shutil.which("gh"):
+        try:
+            proc = subprocess.run(
+                ["gh", "auth", "token"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
+
+
+def compare_github(rev: str, ref: str, token: str | None) -> dict:
+    url = f"{GITHUB_API_BASE.rstrip('/')}/repos/{REPO}/compare/{urllib.parse.quote(rev, safe='')}...{urllib.parse.quote(ref, safe='')}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "dotfiles-fleet-status",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def nix_env_with_token(token: str | None) -> dict[str, str]:
+    env = os.environ.copy()
+    if token:
+        existing = env.get("NIX_CONFIG", "")
+        prefix = f"{existing}\n" if existing else ""
+        env["NIX_CONFIG"] = f"{prefix}access-tokens = github.com={token}"
+    return env
+
+
+def nix_resolve_ref(ref: str, token: str | None) -> str:
+    proc = subprocess.run(
+        ["nix", "flake", "metadata", "--refresh", "--json", f"github:{REPO}/{ref}"],
+        capture_output=True,
+        text=True,
+        env=nix_env_with_token(token),
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or f"nix flake metadata failed for {ref}")
+    data = json.loads(proc.stdout)
+    rev = data.get("revision")
+    if not rev:
+        raise RuntimeError(f"nix flake metadata returned no revision for {ref}")
+    return rev
+
+
+def nix_eval_toplevel(host: str, revision: str, token: str | None) -> str:
+    if host == "mac":
+        attr = 'darwinConfigurations."Carters-MacBook-Pro".system'
+    else:
+        attr = f"nixosConfigurations.{host}.config.system.build.toplevel.outPath"
+    proc = subprocess.run(
+        ["nix", "eval", "--raw", f"github:{REPO}/{revision}#{attr}"],
+        capture_output=True,
+        text=True,
+        env=nix_env_with_token(token),
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or "evaluation failed")
+    return proc.stdout.strip()
+
+
+def apply_remote_check(
+    status: HostStatus,
+    ref: str,
+    *,
+    offline: bool,
+    exact: bool,
+    token: str | None,
+    pinned_revisions: dict[str, str],
+    rev_lock: threading.Lock | None = None,
+) -> None:
+    status.ref = ref
+    if offline:
+        status.state = "offline"
+        return
+
+    if exact:
+        try:
+            if rev_lock is not None:
+                with rev_lock:
+                    rev = pinned_revisions.get(ref)
+                    if rev is None:
+                        rev = nix_resolve_ref(ref, token)
+                        pinned_revisions[ref] = rev
+            else:
+                rev = pinned_revisions.get(ref)
+                if rev is None:
+                    rev = nix_resolve_ref(ref, token)
+                    pinned_revisions[ref] = rev
+            expected = nix_eval_toplevel(status.host, rev, token)
+        except Exception as exc:
+            status.state = "eval failed"
+            status.error = str(exc)
+            return
+        if status.system_path and status.system_path == expected:
+            status.state = "in sync"
+            status.pending = 0
+        else:
+            status.state = "behind"
+        return
+
+    if not status.revision:
+        status.state = "unknown"
+        status.error = "running revision not recorded (rebuild with ./install)"
+        return
+
+    try:
+        data = compare_github(status.revision, ref, token)
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        status.state = "check failed"
+        status.error = str(exc)
+        return
+
+    gh_status = data.get("status")
+    ahead_by = int(data.get("ahead_by", 0))
+    behind_by = int(data.get("behind_by", 0))
+    status.pending = ahead_by
+    status.ahead = behind_by
+    commits = data.get("commits") or []
+    status.pending_commits = [
+        (c.get("commit", {}).get("message", "").splitlines() or [""])[0]
+        for c in commits[-5:]
+    ]
+
+    if gh_status == "identical":
+        status.state = "in sync"
+    elif ahead_by > 0 and behind_by > 0:
+        status.state = "diverged"
+    elif ahead_by > 0:
+        status.state = "behind"
+    elif behind_by > 0:
+        status.state = "ahead"
+    else:
+        status.state = "in sync"
+
+
+def collect_local_nix(host: str, default_branch: str) -> HostStatus:
+    kind = "darwin" if platform.system() == "Darwin" else "nixos"
+    status = HostStatus(host=host, kind=kind, state="unknown", branch=default_branch)
+
+    current_system = Path(os.environ.get("DOTFILES_CURRENT_SYSTEM", "/run/current-system"))
+    profile_system = Path(os.environ.get("DOTFILES_SYSTEM_PROFILE", "/nix/var/nix/profiles/system"))
+    meta_path = Path(os.environ.get("DOTFILES_STATUS_METADATA", "/etc/dotfiles-status.json"))
+
+    if current_system.is_symlink() or current_system.exists():
+        try:
+            status.system_path = os.readlink(current_system) if current_system.is_symlink() else str(current_system)
+            st = os.lstat(current_system)
+            status.activated_at = int(st.st_mtime)
+            status.updated = format_timestamp(status.activated_at)
+            status.updated_ago = format_age(status.activated_at)
+        except OSError:
+            pass
+
+    if profile_system.is_symlink():
+        try:
+            status.generation = parse_generation(os.readlink(profile_system))
+        except OSError:
+            pass
+
+    meta_text = ""
+    for candidate in (
+        meta_path,
+        current_system / "darwin-version.json",
+        current_system / "nixos-version.json",
+    ):
+        if candidate.is_file():
+            try:
+                meta_text = candidate.read_text()
+                break
+            except OSError:
+                pass
+    rev, dirty, _, meta_branch = parse_metadata_json(meta_text)
+    status.revision = rev
+    status.dirty = dirty
+    if meta_branch:
+        status.branch = meta_branch
+
+    if kind == "nixos":
+        booted = Path("/run/booted-system")
+        if booted.exists() and current_system.exists():
+            try:
+                booted_pair = (
+                    os.readlink(booted / "kernel"),
+                    os.readlink(booted / "initrd"),
+                )
+                current_pair = (
+                    os.readlink(current_system / "kernel"),
+                    os.readlink(current_system / "initrd"),
+                )
+                status.reboot_needed = booted_pair != current_pair
+            except OSError:
+                status.reboot_needed = None
+
+        if shutil.which("systemctl"):
+            proc = subprocess.run(
+                ["systemctl", "--failed", "--no-legend", "--plain"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0:
+                units = [line.split()[0] for line in proc.stdout.splitlines() if line.strip()]
+                status.failed_unit_names = units
+                status.failed_units = len(units)
+
+            check_unit = subprocess.run(
+                ["systemctl", "list-unit-files", "nixos-upgrade.service", "--no-legend"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if check_unit.returncode == 0 and "nixos-upgrade" in check_unit.stdout:
+                show = subprocess.run(
+                    [
+                        "systemctl",
+                        "show",
+                        "nixos-upgrade.service",
+                        "-p",
+                        "Result",
+                        "-p",
+                        "ExecMainExitTimestamp",
+                        "--value",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                lines = [l.strip() for l in show.stdout.splitlines()]
+                if lines and lines[0]:
+                    ts = lines[1] if len(lines) > 1 and lines[1] else ""
+                    status.auto_upgrade = f"{lines[0]} ({ts})" if ts else lines[0]
+                timer = subprocess.run(
+                    ["systemctl", "show", "nixos-upgrade.timer", "-p", "NextElapseUSecRealtime", "--value"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if timer.returncode == 0 and timer.stdout.strip():
+                    status.next_upgrade = timer.stdout.strip()
+
+    return status
+
+
+def ssh_target_for(host: str) -> str | None:
+    cfg = NIX_HOSTS[host]
+    env_var = cfg.get("env")
+    if env_var and os.environ.get(env_var):
+        return os.environ[env_var]
+    return cfg.get("ssh")
+
+
+def collect_remote_nix(host: str, default_branch: str) -> HostStatus:
+    target = ssh_target_for(host)
+    status = HostStatus(host=host, kind="nixos", state="unreachable", branch=default_branch)
+    if not target:
+        status.state = "not checked"
+        status.summary = "not reachable over SSH; run ./install on it"
+        return status
+
+    try:
+        proc = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                f"ConnectTimeout={SSH_TIMEOUT}",
+                target,
+                REMOTE_PROBE,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=SSH_TIMEOUT + 5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        status.error = f"unreachable ({target}): {exc}"
+        return status
+
+    if proc.returncode != 0:
+        status.error = f"unreachable ({target})"
+        return status
+
+    parts = [part.strip() for part in proc.stdout.split("---SPLIT---")]
+    if len(parts) < 6:
+        status.error = f"unexpected probe output from {target}"
+        return status
+
+    status.state = "unknown"
+    status.system_path = parts[0] or None
+    if parts[1].isdigit():
+        status.activated_at = int(parts[1])
+        status.updated = format_timestamp(status.activated_at)
+        status.updated_ago = format_age(status.activated_at)
+    status.generation = parse_generation(parts[2])
+
+    rev, dirty, _, meta_branch = parse_metadata_json(parts[3])
+    status.revision = rev
+    status.dirty = dirty
+    if meta_branch:
+        status.branch = meta_branch
+
+    kernel_lines = [l for l in parts[4].splitlines() if l.strip()]
+    if len(kernel_lines) == 4:
+        status.reboot_needed = (kernel_lines[0], kernel_lines[1]) != (kernel_lines[2], kernel_lines[3])
+
+    failed_units = [u for u in parts[5].splitlines() if u.strip()]
+    status.failed_unit_names = failed_units
+    status.failed_units = len(failed_units)
+
+    if len(parts) > 6 and parts[6]:
+        upg_lines = [l.strip() for l in parts[6].splitlines()]
+        if upg_lines and upg_lines[0]:
+            ts = upg_lines[1] if len(upg_lines) > 1 and upg_lines[1] else ""
+            status.auto_upgrade = f"{upg_lines[0]} ({ts})" if ts else upg_lines[0]
+        if len(upg_lines) > 2 and upg_lines[2]:
+            status.next_upgrade = upg_lines[2]
+
+    return status
+
+
+def resolve_git_main_checkout(start: Path) -> Path | None:
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+    proc = subprocess.run(
+        ["git", "-C", str(start), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        return Path(proc.stdout.strip()).parent
+    return None
+
+
+def main_checkout_dir() -> Path:
+    # OpenTofu hosts are applied from the main checkout, not from a worktree,
+    # because only the main checkout holds their untracked state.
+    script_dir = Path(__file__).resolve().parent
+    for candidate in (script_dir, Path.cwd(), Path.home() / ".config/dotfiles"):
+        if not candidate.exists():
+            continue
+        root = resolve_git_main_checkout(candidate)
+        if root and (root / "infra").is_dir():
+            return root
+        if (candidate / "infra").is_dir():
+            return candidate
+    return script_dir
+
+
+def collect_tofu_host(host: str) -> HostStatus:
+    cfg = TOFU_HOSTS[host]
+    env_override = os.environ.get(cfg["env"])
+    if env_override:
+        wrapper = Path(env_override)
+    else:
+        wrapper = main_checkout_dir() / cfg["relpath"]
+
+    status = HostStatus(host=host, kind="tofu", state="plan failed")
+    if not wrapper.exists():
+        status.error = f"wrapper not found ({cfg['relpath']})"
+        return status
+
+    proc = subprocess.run(
+        [str(wrapper), "plan", "-input=false", "-no-color", "-detailed-exitcode"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = proc.stdout + ("\n" + proc.stderr if proc.stderr else "")
+    if proc.returncode == 0:
+        status.state = "in sync"
+    elif proc.returncode == 2:
+        status.state = "drifted"
+        for line in output.splitlines():
+            if line.startswith("Plan:"):
+                status.summary = line[len("Plan:") :].strip()
+                break
+    else:
+        status.state = "plan failed"
+        status.error = f"run {cfg['relpath']} plan"
+    return status
+
+
+def query_host(
+    host: str,
+    *,
+    local_host: str,
+    ref_override: str | None,
+    offline: bool,
+    exact: bool,
+    token: str | None,
+    pinned_revisions: dict[str, str],
+    rev_lock: threading.Lock | None = None,
+) -> HostStatus:
+    if host in TOFU_HOSTS:
+        return collect_tofu_host(host)
+
+    cfg = NIX_HOSTS.get(host)
+    default_branch = (cfg.get("branch") if cfg else None) or "main"
+    env_var = cfg.get("env") if cfg else None
+    force_remote = bool(env_var and os.environ.get(env_var))
+
+    if host == local_host and not force_remote:
+        status = collect_local_nix(host, default_branch)
+    elif host == "mac":
+        status = HostStatus(
+            host="mac",
+            kind="darwin",
+            state="not checked",
+            branch="main",
+            summary="not reachable over SSH; run ./install on it",
+        )
+        return status
+    else:
+        status = collect_remote_nix(host, default_branch)
+        if status.state == "unreachable":
+            return status
+
+    target_ref = ref_override or status.branch or default_branch
+    apply_remote_check(
+        status,
+        target_ref,
+        offline=offline,
+        exact=exact,
+        token=token,
+        pinned_revisions=pinned_revisions,
+        rev_lock=rev_lock,
+    )
+    return status
+
+
+ANSI_RE = re.compile(r"\033\[[0-9;]*m")
+
+
+def pad_ansi(text: str, width: int) -> str:
+    visible = len(ANSI_RE.sub("", text))
+    return text + (" " * max(0, width - visible))
+
+
+def state_badge(status: HostStatus, pal: Palette) -> str:
+    if status.state == "in sync":
+        if status.failed_units:
+            return pal.red(f"degraded ({status.failed_units} failed)")
+        return pal.green("in sync")
+    if status.state == "behind":
+        if status.pending:
+            noun = "update" if status.pending == 1 else "updates"
+            return pal.yellow(f"behind ({status.pending} {noun})")
+        return pal.yellow("behind")
+    if status.state == "ahead":
+        return pal.cyan(f"ahead ({status.ahead})")
+    if status.state == "diverged":
+        return pal.yellow(f"diverged (+{status.ahead}/-{status.pending})")
+    if status.state == "drifted":
+        return pal.yellow("drifted")
+    if status.state == "offline":
+        return pal.dim("offline")
+    if status.state == "not checked":
+        return pal.dim("not checked")
+    return pal.red(status.state)
+
+
+def format_oneline(status: HostStatus, pal: Palette) -> str:
+    parts = [pal.bold(status.host), state_badge(status, pal)]
+    if status.kind == "tofu":
+        if status.summary:
+            parts.append(status.summary)
+        elif status.error:
+            parts.append(pal.red(status.error))
+        return " · ".join(parts)
+
+    if status.state == "not checked" and status.summary:
+        parts.append(pal.dim(status.summary))
+        return " · ".join(parts)
+
+    if status.state == "unreachable" and status.error:
+        parts.append(pal.red(status.error))
+        return " · ".join(parts)
+
+    if status.updated_ago:
+        parts.append(f"updated {status.updated_ago}")
+    if status.revision:
+        rev = status.revision[:7] + ("*" if status.dirty else "")
+        parts.append(pal.dim(rev))
+    if status.reboot_needed:
+        parts.append(pal.yellow("reboot needed"))
+    if status.failed_units:
+        parts.append(pal.red(f"{status.failed_units} failed units"))
+    if status.error and status.state not in ("unreachable",):
+        parts.append(pal.red(status.error))
+    return " · ".join(parts)
+
+
+def format_pretty_single(status: HostStatus, pal: Palette) -> str:
+    lines: list[str] = []
+    header = f"{pal.bold(status.host)} {pal.dim(f'({status.kind})')}"
+    lines.append(header)
+    lines.append(pal.dim("─" * 44))
+
+    def row(label: str, value: str) -> None:
+        lines.append(f"  {pal.dim(f'{label:<14}')} {value}")
+
+    row("Status", state_badge(status, pal))
+    if status.ref:
+        row("Tracking", f"{REPO}@{status.ref}")
+    if status.revision:
+        rev_str = status.revision[:12] + (pal.yellow(" (dirty)") if status.dirty else "")
+        row("Revision", rev_str)
+    if status.updated:
+        ago = f" ({status.updated_ago})" if status.updated_ago else ""
+        row("Last updated", f"{status.updated}{pal.dim(ago)}")
+    if status.generation is not None:
+        row("Generation", f"#{status.generation}")
+    if status.pending is not None:
+        if status.pending == 0:
+            row("Pending", pal.green("none"))
+        else:
+            noun = "commit" if status.pending == 1 else "commits"
+            row("Pending", pal.yellow(f"{status.pending} {noun} behind {status.ref}"))
+            for msg in status.pending_commits:
+                lines.append(f"  {'':14} {pal.dim('•')} {msg}")
+    if status.reboot_needed is not None:
+        row("Reboot", pal.yellow("required (kernel/initrd changed)") if status.reboot_needed else pal.green("not needed"))
+    if status.kind == "nixos" and status.state != "unreachable":
+        if status.failed_units:
+            names = ", ".join(status.failed_unit_names)
+            row("Units", pal.red(f"{status.failed_units} failed: {names}"))
+        else:
+            row("Units", pal.green("0 failed"))
+    if status.auto_upgrade:
+        row("Auto-upgrade", status.auto_upgrade)
+    if status.next_upgrade:
+        row("Next upgrade", status.next_upgrade)
+    if status.summary:
+        row("Details", status.summary)
+    if status.error:
+        row("Error", pal.red(status.error))
+
+    return "\n".join(lines)
+
+
+def format_pretty_fleet(statuses: list[HostStatus], pal: Palette) -> str:
+    lines: list[str] = []
+    for st in statuses:
+        host_col = f"{st.host:<12}"
+        badge = state_badge(st, pal)
+        detail_parts: list[str] = []
+        if st.kind == "tofu":
+            if st.summary:
+                detail_parts.append(st.summary)
+            elif st.error:
+                detail_parts.append(pal.red(st.error))
+        elif st.state == "not checked" and st.summary:
+            detail_parts.append(pal.dim(st.summary))
+        elif st.state == "unreachable" and st.error:
+            detail_parts.append(pal.red(st.error))
+        else:
+            if st.updated:
+                ago = f" ({st.updated_ago})" if st.updated_ago else ""
+                detail_parts.append(f"updated {st.updated}{pal.dim(ago)}")
+            if st.revision:
+                rev = st.revision[:7] + ("*" if st.dirty else "")
+                detail_parts.append(pal.dim(f"{rev} → {st.ref or st.branch}"))
+            if st.reboot_needed:
+                detail_parts.append(pal.yellow("reboot needed"))
+            if st.failed_units:
+                detail_parts.append(pal.red(f"FAILED UNITS: {st.failed_units} (systemctl --failed)"))
+            if st.error:
+                detail_parts.append(pal.red(st.error))
+        detail = "  ".join(detail_parts)
+        lines.append(f"{pal.bold(host_col)} {pad_ansi(badge, 22)} {detail}".rstrip())
+    return "\n".join(lines)
+
+
+def extract_field(status: HostStatus, name: str) -> str:
+    mapping = {
+        "host": status.host,
+        "kind": status.kind,
+        "state": status.state,
+        "branch": status.branch,
+        "ref": status.ref,
+        "revision": status.revision,
+        "dirty": str(status.dirty).lower(),
+        "system_path": status.system_path,
+        "activated_at": status.activated_at,
+        "updated": status.updated,
+        "updated_ago": status.updated_ago,
+        "generation": status.generation,
+        "pending": status.pending,
+        "ahead": status.ahead,
+        "reboot_needed": None if status.reboot_needed is None else str(status.reboot_needed).lower(),
+        "failed_units": status.failed_units,
+        "failed_unit_names": ",".join(status.failed_unit_names),
+        "auto_upgrade": status.auto_upgrade,
+        "next_upgrade": status.next_upgrade,
+        "summary": status.summary,
+        "error": status.error,
+    }
+    if name not in mapping:
+        valid = ", ".join(sorted(mapping))
+        raise ValueError(f"unknown field {name!r} (valid: {valid})")
+    value = mapping[name]
+    return "" if value is None else str(value)
+
+
+def run_fastfetch(target_host: str, local_host: str, no_color: bool) -> None:
+    cmd = ["fastfetch"]
+    if no_color:
+        cmd.extend(["--pipe", "true"])
+    if target_host == local_host:
+        if shutil.which("fastfetch"):
+            subprocess.run(cmd, check=False)
+        else:
+            print("(fastfetch not installed)", file=sys.stderr)
+        return
+
+    ssh_target = ssh_target_for(target_host) if target_host in NIX_HOSTS else None
+    if not ssh_target:
+        return
+    remote_cmd = "command -v fastfetch >/dev/null 2>&1 && fastfetch" + (" --pipe true" if no_color else "")
+    subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={SSH_TIMEOUT}", ssh_target, remote_cmd],
+        check=False,
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="fleet-status",
+        description="Report dotfiles update and system health status for this host or the fleet.",
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        help="Host name (scylla, prostagma, eltoro, mac, truenas, raspberrypi) or 'fleet' (default: this host)",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--oneline", action="store_true", help="Compact single-line summary")
+    mode.add_argument("--field", metavar="NAME", help="Print a single field value")
+    mode.add_argument("--json", action="store_true", help="Output structured JSON")
+    parser.add_argument("--complete", action="store_true", help="Run fastfetch alongside dotfiles status")
+    parser.add_argument("--exact", action="store_true", help="Compare evaluated Nix toplevel outPaths instead of git commits")
+    parser.add_argument("--offline", action="store_true", help="Skip remote GitHub/Nix checks")
+    parser.add_argument("--ref", help="Override target git branch or ref (default: main on workstations, release on servers)")
+    parser.add_argument("--no-color", action="store_true", help="Disable ANSI color output")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    local_host = detect_local_host()
+    target = args.target or local_host
+
+    known_hosts = set(NIX_HOSTS) | set(TOFU_HOSTS)
+    if target != "fleet" and target not in known_hosts and target != local_host:
+        print(f"Unknown host: {target} (expected one of: {', '.join(FLEET_ORDER)}, fleet)", file=sys.stderr)
+        return 2
+
+    use_color = sys.stdout.isatty() and not args.no_color and not os.environ.get("NO_COLOR")
+    pal = Palette(use_color)
+    token = None if args.offline else github_token()
+    pinned_revisions: dict[str, str] = {}
+
+    if target == "fleet":
+        rev_lock = threading.Lock()
+        if args.exact and not args.offline:
+            refs = {args.ref or NIX_HOSTS[h]["branch"] for h in ("scylla", "prostagma", "eltoro")}
+            for ref in refs:
+                if ref:
+                    try:
+                        pinned_revisions[ref] = nix_resolve_ref(ref, token)
+                    except Exception:
+                        pass
+        with ThreadPoolExecutor(max_workers=len(FLEET_ORDER)) as pool:
+            futures = [
+                pool.submit(
+                    query_host,
+                    h,
+                    local_host=local_host,
+                    ref_override=args.ref,
+                    offline=args.offline,
+                    exact=args.exact,
+                    token=token,
+                    pinned_revisions=pinned_revisions,
+                    rev_lock=rev_lock,
+                )
+                for h in FLEET_ORDER
+            ]
+            statuses = [f.result() for f in futures]
+
+        if args.json:
+            print(json.dumps([asdict(s) for s in statuses], indent=2))
+        elif args.oneline:
+            for s in statuses:
+                print(format_oneline(s, pal))
+        elif args.field:
+            try:
+                for s in statuses:
+                    print(f"{s.host}\t{extract_field(s, args.field)}")
+            except ValueError as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+        else:
+            print(format_pretty_fleet(statuses, pal))
+        return 0 if all(s.ok() for s in statuses) else 1
+
+    if args.complete and not (args.json or args.field or args.oneline):
+        run_fastfetch(target, local_host, not use_color)
+        print()
+
+    status = query_host(
+        target,
+        local_host=local_host,
+        ref_override=args.ref,
+        offline=args.offline,
+        exact=args.exact,
+        token=token,
+        pinned_revisions=pinned_revisions,
+    )
+
+    if args.json:
+        print(json.dumps(asdict(status), indent=2))
+    elif args.oneline:
+        print(format_oneline(status, pal))
+    elif args.field:
+        try:
+            print(extract_field(status, args.field))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+    else:
+        print(format_pretty_single(status, pal))
+
+    return 0 if status.ok() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

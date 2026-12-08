@@ -13,7 +13,6 @@
     dnsutils
     docker-language-server
     dust
-    fastfetch
     ffmpeg
     file
     fish-lsp
