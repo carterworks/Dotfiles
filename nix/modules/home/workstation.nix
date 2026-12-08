@@ -96,12 +96,11 @@ in
 
   # Helium is the browser; without this the session keeps the old browser as
   # the handler for links opened from other applications, including the HTML
-  # and extension aliases. The activation service has no XDG_DATA_DIRS, so
-  # xdg-settings cannot find the desktop file without the system profile.
+  # and extension aliases. Activation replaces PATH, and xdg-settings fails
+  # unless it finds the command the desktop file's Exec line names.
   home.activation.defaultBrowser = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      export XDG_DATA_DIRS="/run/current-system/sw/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-      run ${pkgs.xdg-utils}/bin/xdg-settings set default-web-browser helium.desktop
+      PATH="$PATH:/run/current-system/sw/bin" run ${pkgs.xdg-utils}/bin/xdg-settings set default-web-browser helium.desktop
       run ${pkgs.xdg-utils}/bin/xdg-mime default helium.desktop \
         application/x-extension-htm application/x-extension-html \
         application/x-extension-shtml application/x-extension-xhtml \
