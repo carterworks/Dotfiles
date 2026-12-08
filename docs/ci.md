@@ -178,6 +178,24 @@ to save at most a day.
 5. The cache, its push token, the tailnet policy and the OAuth client:
    [binary-cache.md](binary-cache.md) steps 1 to 4. All are set, and `release`
    exists.
+6. **Require the workflow lockfile**, so GitHub refuses to run a workflow
+   `.github/workflows/actions.lock` does not cover: under **Settings → Actions
+   → Policies → New policy**, named `Require workflow lockfile`, enforcement
+   **Active**, target all workflows, with the **Require lockfile** protection.
+   A new workflow must be onboarded with `gh actions-lock` in the commit that
+   adds it, even one with no `uses:`; the `actions-lock` check fails it
+   otherwise. Set on 2026-12-07. With `gh`:
+
+   ```sh
+   gh api -X POST repos/carterworks/dotfiles/actions/policies --input - <<'EOF'
+   {"name": "Require workflow lockfile", "enforcement": "active",
+    "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []}},
+    "rules": [{"type": "require_lockfile"}]}
+   EOF
+   gh api repos/carterworks/dotfiles/actions/policies --jq '.policies[].id' |
+     xargs -I{} gh api repos/carterworks/dotfiles/actions/policies/{} \
+       --jq '"\(.name) \(.enforcement) \(.rules) \(.conditions)"'
+   ```
 
 ## By hand
 
@@ -347,7 +365,8 @@ workflow and open pull requests. The trust roots above come first.
   action, transitive ones included, to a commit, and GitHub runs only that
   commit, so a moved tag or a new release changes nothing until
   `gh actions-lock` is rerun and its diff reviewed. The `actions-lock` check
-  fails a `uses:` the lockfile lacks. Calls to reusable workflows are not
+  fails a workflow the lockfile does not cover, and the policy in set-up
+  item 6 makes GitHub refuse to run one. Calls to reusable workflows are not
   locked; the only ones here are same-repository `./` paths. The pinned code
   itself runs with the job's token and, in the three NixOS jobs on `main`,
   alongside the push token and tailnet credentials, which any step of that
