@@ -5,3 +5,4 @@
 - Get a fresh review after each self-contained step (a new file, a module, a fix), not one large review at the end.
 - Act without asking unless a change can lose data, cannot be reverted and cannot be verified automatically.
 - Merge a pull request only when the owner asks you to merge that one; the owner merges the rest.
+- Use `./status` (`fleet-status` on PATH; `--help` for flags) to check host update state, pending updates, failed units, or fleet drift (`./status fleet`, `--json`, `--exact`).
