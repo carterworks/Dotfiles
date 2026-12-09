@@ -119,7 +119,7 @@ in
       set -euo pipefail
       cd /root
       export FNOX_CONFIG_DIR=/var/empty FNOX_AGE_KEY_FILE=/root/admin.txt
-      age-keygen -o admin.txt 2>/dev/null
+      age-keygen -pq=false -o admin.txt 2>/dev/null
       mkdir -p /etc/ssh
       ssh-keygen -q -t ed25519 -N "" -f /etc/ssh/ssh_host_ed25519_key
       ssh-keygen -q -t ed25519 -N "" -f other
