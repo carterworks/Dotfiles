@@ -38,7 +38,6 @@ in
 }
 // prev.lib.optionalAttrs isLinux {
   bambu-studio = localPackage ./bambu-studio.nix;
-  discord = final.callPackage ./discord.nix { inherit (prev) discord; };
   ship-of-harkinian = localPackage ./ship-of-harkinian.nix;
   solidcraft = localPackage ./solidcraft.nix;
 }
