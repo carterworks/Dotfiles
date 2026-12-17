@@ -6,6 +6,10 @@ let
   nixFiles = lib.filter (lib.hasSuffix ".nix") (lib.filesystem.listFilesRecursive source);
   scylla = self.nixosConfigurations.scylla;
   eltoro = self.nixosConfigurations.eltoro;
+  # The hosts decrypt with the overlay's fnox, not nixpkgs' own, so the VM tests must too.
+  fleetFnoxTesters =
+    (nixpkgs.legacyPackages.x86_64-linux.extend (_: _: { inherit (self.packages.x86_64-linux) fnox; }))
+    .testers;
   repositoryChecks =
     system:
     let
@@ -40,7 +44,7 @@ let
         touch "$out"
       '';
       shellcheck = pkgs.runCommandLocal "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-        shellcheck --severity=warning ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu ${source}/infra/raspberrypi/tofu
+        shellcheck --severity=warning ${source}/install ${source}/update ${source}/tests/hermes-settings-writable ${source}/infra/truenas/tofu ${source}/infra/raspberrypi/tofu ${source}/nix/tests/fnox-post-quantum.sh
         touch "$out"
       '';
       install =
@@ -85,6 +89,21 @@ let
         pkgs.runCommandLocal "secrets-encrypted-check" { nativeBuildInputs = [ pkgs.python3 ]; }
           ''
             python3 -I ${./tests/secrets-encrypted.py} ${source}
+            touch "$out"
+          '';
+      fnox-post-quantum =
+        pkgs.runCommandLocal "fnox-post-quantum-check"
+          {
+            nativeBuildInputs = [
+              self.packages.${system}.fnox
+              pkgs.age
+              pkgs.openssh
+              pkgs.python3
+            ];
+            SECRETS_CHECK = ./tests/secrets-encrypted.py;
+          }
+          ''
+            ${builtins.readFile ./tests/fnox-post-quantum.sh}
             touch "$out"
           '';
       truenas-protected =
@@ -244,7 +263,7 @@ in
       nub
       solidcraft
       ;
-    beszel = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/beszel.nix;
+    beszel = fleetFnoxTesters.runNixOSTest ./tests/beszel.nix;
     backrest-mounts =
       assert import ./tests/backrest-mounts.nix {
         inherit lib;
@@ -272,15 +291,15 @@ in
     binary-cache = import ./tests/binary-cache.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
     eltoro = eltoro.config.system.build.toplevel;
     eltoro-egress = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/eltoro-egress.nix;
-    fnox-secrets = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/fnox-secrets.nix;
+    fnox-secrets = fleetFnoxTesters.runNixOSTest ./tests/fnox-secrets.nix;
     hermes-settings-repair = import ./tests/hermes-settings-repair.nix {
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       repair = eltoro.config.systemd.services.hermes-settings-repair.serviceConfig.ExecStart;
       activation = eltoro.config.system.activationScripts.hermes-settings.text;
     };
-    jellyfin-public = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/jellyfin-public.nix;
-    healthcheck = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/healthcheck.nix;
-    jellyfin-outside = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/jellyfin-outside.nix;
+    jellyfin-public = fleetFnoxTesters.runNixOSTest ./tests/jellyfin-public.nix;
+    healthcheck = fleetFnoxTesters.runNixOSTest ./tests/healthcheck.nix;
+    jellyfin-outside = fleetFnoxTesters.runNixOSTest ./tests/jellyfin-outside.nix;
     prostagma = self.nixosConfigurations.prostagma.config.system.build.toplevel;
     qbittorrent-storage = import ./tests/qbittorrent-storage.nix {
       pkgs = nixpkgs.legacyPackages.x86_64-linux;

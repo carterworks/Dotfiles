@@ -31,6 +31,9 @@ module, `nix/modules/nixos/secrets.nix`.
   hold this key. A host can decrypt only the providers that list its
   key, so eltoro cannot read prostagma's secrets and prostagma's host key cannot
   read eltoro's.
+- Recipients may be post-quantum (`age1pq1…`, fnox 1.52.0 or newer), but age
+  refuses to encrypt to one alongside a classic key or an SSH host key, so a
+  provider lists one kind only; `secrets-encrypted` fails on a mix.
 - `default_provider = "admin"`, because without a provider fnox stores a value
   in plain text.
 - Hosts decrypt with their existing SSH host key
