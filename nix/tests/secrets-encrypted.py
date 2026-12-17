@@ -26,6 +26,8 @@ SECRET_KEY = "AGE-SECRET" + "-KEY-"
 ARMOR = "-----BEGIN AGE " + "ENCRYPTED FILE-----"
 FNOX_NAME = re.compile(r"\.?fnox(\.[^/]+)?\.toml")
 BECH32 = re.compile(r"age1[02-9ac-hj-np-z]{58}")
+# An ML-KEM-768 + X25519 public key (1216 bytes) and its checksum.
+BECH32_PQ = re.compile(r"age1pq1[02-9ac-hj-np-z]{1952}")
 B64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 B64_NOPAD = re.compile(r"[A-Za-z0-9+/]+")
 
@@ -71,10 +73,15 @@ def expected_stanzas(name, provider):
             fail(f"provider {name}: recipient is not a string")
         elif BECH32.fullmatch(recipient):
             stanzas.append("X25519")
+        elif BECH32_PQ.fullmatch(recipient):
+            stanzas.append("mlkem768x25519")
         elif (tag := ssh_ed25519_tag(recipient)) is not None:
             stanzas.append(f"ssh-ed25519 {tag}")
         else:
-            fail(f"provider {name}: recipient is not an age1 or ssh-ed25519 public key")
+            fail(f"provider {name}: recipient is not an age1, age1pq1 or ssh-ed25519 public key")
+    # age refuses to encrypt to both kinds at once, so fnox could never write such a provider.
+    if "mlkem768x25519" in stanzas and set(stanzas) != {"mlkem768x25519"}:
+        fail(f"provider {name}: mixes post-quantum and classic recipients")
     return sorted(stanzas)
 
 
@@ -96,8 +103,8 @@ def age_stanzas(data):
     for line in lines:
         if line.startswith("-> "):
             args = line[3:].split(" ")
-            if args[0] == "X25519" and len(args) == 2:
-                stanzas.append("X25519")
+            if args[0] in ("X25519", "mlkem768x25519") and len(args) == 2:
+                stanzas.append(args[0])
             elif args[0] == "ssh-ed25519" and len(args) == 3:
                 stanzas.append(f"ssh-ed25519 {args[1]}")
             elif args[0].endswith("-grease"):

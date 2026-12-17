@@ -212,7 +212,7 @@ in
       set -euo pipefail
       cd /root
       export FNOX_CONFIG_DIR=/var/empty FNOX_AGE_KEY_FILE=/root/admin.txt
-      age-keygen -o admin.txt 2>/dev/null
+      age-keygen -pq=false -o admin.txt 2>/dev/null
       admin=$(age-keygen -y admin.txt)
       prostagma=$(cat /etc/ssh/ssh_host_ed25519_key.pub)
       cat > fnox.toml <<EOF

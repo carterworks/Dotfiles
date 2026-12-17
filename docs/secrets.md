@@ -31,6 +31,9 @@ module, `nix/modules/nixos/secrets.nix`.
   hold this key. A host can decrypt only the providers that list its
   key, so eltoro cannot read prostagma's secrets and prostagma's host key cannot
   read eltoro's.
+- Recipients may be post-quantum (`age1pq1…`, fnox 1.52.0 or newer), but age
+  refuses to encrypt to one alongside a classic key or an SSH host key, so a
+  provider lists one kind only; `secrets-encrypted` fails on a mix.
 - `default_provider = "admin"`, because without a provider fnox stores a value
   in plain text.
 - Hosts decrypt with their existing SSH host key
@@ -252,10 +255,12 @@ interface with `BACKREST_REPO_PASSWORD`, `BACKREST_AWS_ACCESS_KEY_ID` and
 The old key stays in place until a deploy with the new one has succeeded.
 
 1. Make the new key, and record every value's hash with the **old** key (do not
-   share the output):
+   share the output). The key must be a classic X25519 one (`-pq=false`): age
+   1.4 makes post-quantum keys by default, and age refuses to encrypt to one
+   alongside the hosts' SSH keys.
 
    ```bash
-   age-keygen -o ~/.config/fnox/age.new.txt
+   age-keygen -pq=false -o ~/.config/fnox/age.new.txt
    new=$(age-keygen -y ~/.config/fnox/age.new.txt)
    hashes() { for k in $(sfnox list | awk 'NR > 1 && $1 ~ /^[A-Z0-9_]+$/ { print $1 }'); do
      printf '%s %s\n' "$k" "$(sfnox get "$k" | base64 -d | sha256sum | cut -d' ' -f1)"; done; }
