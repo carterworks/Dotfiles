@@ -6,7 +6,9 @@
   fnox,
   git,
   lib,
+  nodejs_26,
   rustPlatform,
+  stdenv,
 }:
 
 if lib.versionAtLeast fnox.version "1.53.0" then
@@ -25,6 +27,10 @@ else
         inherit (finalAttrs) pname version src;
         hash = "sha256-SkVa/kg3j5uRJZoF06zftAuE6VPlQ+JeUqQ39VnAGcY=";
       };
+      # `fnox-core`'s build script runs Node on Darwin to generate Touch ID UI headers.
+      nativeBuildInputs =
+        (previous.nativeBuildInputs or [ ])
+        ++ lib.optionals stdenv.hostPlatform.isDarwin [ nodejs_26 ];
       # `fnox scan`'s tests, new since 1.42.1, run git.
       nativeCheckInputs = previous.nativeCheckInputs ++ [ git ];
     }
