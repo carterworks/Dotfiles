@@ -124,6 +124,22 @@
         "url": "https://install.determinate.systems/determinate-nixd/tag/v3.24.5/x86_64-linux"
       }
     },
+    "discord-phoenix-patcher": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797427917,
+        "narHash": "sha256-hFUa4Rx7weBwkB9EEvjMMbCZ70NGwOqJwAvcE9GWHn4=",
+        "owner": "Vendicated",
+        "repo": "DiscordPhoenixPatcher",
+        "rev": "3f3e5e4f73781f2b603329fd8400b7642d146d67",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Vendicated",
+        "repo": "DiscordPhoenixPatcher",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -651,6 +667,7 @@
       "inputs": {
         "copyparty": "copyparty",
         "determinate": "determinate",
+        "discord-phoenix-patcher": "discord-phoenix-patcher",
         "disko": "disko",
         "hermes-agent": "hermes-agent",
         "hex": "hex",

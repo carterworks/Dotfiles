@@ -39,6 +39,9 @@ in
 }
 // prev.lib.optionalAttrs isLinux {
   bambu-studio = localPackage ./bambu-studio.nix;
+  discord-phoenix = final.callPackage ./discord-phoenix.nix {
+    patcherSource = inputs.discord-phoenix-patcher;
+  };
   ship-of-harkinian = localPackage ./ship-of-harkinian.nix;
   solidcraft = localPackage ./solidcraft.nix;
 }

@@ -180,6 +180,11 @@ print(version + "-" + build)
             ][0] // empty
           '
       ;;
+    discord-manifest)
+      local url
+      url="$(jq -r '.url' <<<"${update_info}")"
+      curl -fsSL "${url}" | jq -er '.full.host_version | select(length > 0 and all(type == "number")) | map(tostring) | join(".")'
+      ;;
     npm)
       local package channel
       package="$(jq -r '.package' <<<"${update_info}")"

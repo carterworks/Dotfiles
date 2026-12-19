@@ -134,6 +134,7 @@ in
     bambu-studio
     bibata-cursors
     discord
+    discord-phoenix
     dolphin-emu
     godot-mono
     heroic

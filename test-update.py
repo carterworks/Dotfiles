@@ -64,6 +64,30 @@ latest_version '{"source":"sparkle","url":"https://example.com/appcast.xml"}'
         self.assertNotEqual(self.discover("<rss><channel/></rss>").returncode, 0)
 
 
+class DiscordManifestUpdateTests(unittest.TestCase):
+    def discover(self, manifest):
+        return bash('''
+curl() { printf '%s' "$MANIFEST"; }
+latest_version '{"source":"discord-manifest","url":"https://example.com/latest"}'
+''', MANIFEST=manifest)
+
+    def test_joins_the_full_host_version(self):
+        result = self.discover(json.dumps({
+            "full": {"host_version": [2, 0, 101991], "url": "https://example.com/full.distro"},
+            "deltas": [{"host_version": [2, 0, 101686]}],
+        }))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "2.0.101991")
+
+    def test_rejects_a_manifest_without_a_full_build(self):
+        self.assertNotEqual(self.discover(json.dumps({"full": {"host_version": []}})).returncode, 0)
+        self.assertNotEqual(self.discover("{}").returncode, 0)
+
+    def test_rejects_a_version_that_is_not_numbers(self):
+        manifest = {"full": {"host_version": [2, '0"; evil = "', 1]}}
+        self.assertNotEqual(self.discover(json.dumps(manifest)).returncode, 0)
+
+
 # A nix stand-in that evaluates package attributes from the files on disk, so
 # the updater's post-rewrite check sees what it wrote.
 FAKE_NIX = r'''

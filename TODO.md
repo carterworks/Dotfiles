@@ -24,6 +24,7 @@ Temporary pins and workarounds, each with the condition for removing it.
 
 - [ ] After the fnox 1.53.0 upgrade reaches prostagma, eltoro and scylla, confirm on each that every `fnox-secret-*` unit succeeded and `systemctl --failed` is empty, and on the Mac (after `./install`) that `fnox get` still opens the personal store from the Keychain identity.
 - [ ] Move fnox to post-quantum age keys: first a new post-quantum admin key for the `admin` and `workstations` providers and the personal stores, kept off prostagma (which holds the current admin key), then a post-quantum identity per host replacing the SSH host key, then rotate the long-lived values whose classic ciphertext is already public (Backrest's password and S3 keys, the SSH host key backups, eltoro's agent store).
+- [ ] scylla (installed 2026-12-19): open Discord Phoenix and log in; check that the account gate is gone and that Experiments shows in Settings. Then decide whether it replaces `discord` in `nix/hosts/scylla/desktop.nix`.
 - [ ] scylla: run `./install`, then quit every Ghostty window so it restarts on the `epoll` backend (`nix/modules/home/workstation.nix`); afterwards idle `/proc/pressure/io` should be near 0 and T3 Code should stop calling scylla overloaded.
 
 - [ ] The Mac's Claude Code gets neither `agents/AGENTS.md` nor the guard hook: only `nix/hosts/scylla/home.nix` manages `~/.claude`; move `claudeSettings` and the `CLAUDE.md` link into a module both workstations import, if Claude Code is used there.

@@ -50,6 +50,12 @@
       url = "github:klad-app/klad/v1.0.2";
       flake = false;
     };
+    # Patches the account gate out of nix/packages/discord-phoenix.nix. It has
+    # no releases, so it follows its default branch.
+    discord-phoenix-patcher = {
+      url = "github:Vendicated/DiscordPhoenixPatcher";
+      flake = false;
+    };
     # Agent skills, packaged in nix/packages/agent-skills.nix. tstack has no
     # releases, so the nightly takes its default branch; mattpocock-skills is
     # pinned to the release that package names, and ./update bumps both.
