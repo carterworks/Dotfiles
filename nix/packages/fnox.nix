@@ -29,8 +29,7 @@ else
       };
       # `fnox-core`'s build script runs Node on Darwin to generate Touch ID UI headers.
       nativeBuildInputs =
-        (previous.nativeBuildInputs or [ ])
-        ++ lib.optionals stdenv.hostPlatform.isDarwin [ nodejs_26 ];
+        (previous.nativeBuildInputs or [ ]) ++ lib.optionals stdenv.hostPlatform.isDarwin [ nodejs_26 ];
       # `fnox scan`'s tests, new since 1.42.1, run git.
       nativeCheckInputs = previous.nativeCheckInputs ++ [ git ];
     }
