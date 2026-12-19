@@ -23,7 +23,9 @@ Temporary pins and workarounds, each with the condition for removing it.
 ## Follow-up work
 
 - [ ] After the fnox 1.53.0 upgrade reaches prostagma, eltoro and scylla, confirm on each that every `fnox-secret-*` unit succeeded and `systemctl --failed` is empty, and on the Mac (after `./install`) that `fnox get` still opens the personal store from the Keychain identity.
-- [ ] Move fnox to post-quantum age keys: first a new post-quantum admin key for the `admin` and `workstations` providers and the personal stores, kept off prostagma (which holds the current admin key), then a post-quantum identity per host replacing the SSH host key, then rotate the long-lived values whose classic ciphertext is already public (Backrest's password and S3 keys, the SSH host key backups, eltoro's agent store).
+- [ ] Finish moving fnox to post-quantum age keys. The `admin` and `workstations` providers and scylla's personal store use the post-quantum admin key since 2026-12-19; next give each host a post-quantum identity replacing its SSH host key, then rotate the long-lived values whose classic ciphertext is already public (Backrest's password and S3 keys, the SSH host key backups, eltoro's agent store).
+- [ ] Mac: re-encrypt the personal store to the post-quantum admin key, then make the Keychain item `fnox` / `age-key` hold that key alone (both keys come from Bitwarden; see "How it works" in `docs/secrets.md`), and check that the next `./install` syncs the animations.dev skills instead of skipping them.
+- [ ] prostagma: its copy of the personal fnox store is still encrypted to the classic admin key, which prostagma holds; delete it, or accept that it stays classic.
 - [ ] scylla (installed 2026-12-19): open Discord Phoenix and log in; check that the account gate is gone and that Experiments shows in Settings. Then decide whether it replaces `discord` in `nix/hosts/scylla/desktop.nix`.
 - [ ] scylla: run `./install`, then quit every Ghostty window so it restarts on the `epoll` backend (`nix/modules/home/workstation.nix`); afterwards idle `/proc/pressure/io` should be near 0 and T3 Code should stop calling scylla overloaded.
 

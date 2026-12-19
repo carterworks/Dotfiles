@@ -59,8 +59,8 @@ eltoro:
 sfnox get GITHUB_DISPATCH_TOKEN | base64 -d | wc -c   # 93
 ```
 
-Steps marked **Owner** need the owner's tailnet admin access, the admin age key
-or a deploy; nothing in the repository does them.
+Steps marked **Owner** need the owner's tailnet admin access, the classic admin
+age key or a deploy; nothing in the repository does them.
 
 ## How it fits together
 
@@ -73,7 +73,7 @@ account and how agents dial the hub. What they do not say:
   The fingerprint is a hash of the machine ID, which any user on that host can
   read, so the token is the only credential an agent holds. Each host's token,
   `BESZEL_TOKEN_<HOST>` in fnox, is encrypted to the hub, that host and the
-  admin key only.
+  classic admin key only.
 - **Systems are declared.** A system added in the web interface is deleted at
   the next restart; add hosts in the repository instead.
 
@@ -108,8 +108,8 @@ ssh prostagma sudo ssh-keygen -y -f /srv/apps/beszel-hub/beszel_data/id_ed25519
    NixOS host does).
 2. **Owner:** enrol the host in fnox if it is not already. Read its host key,
    confirm its fingerprint on the host's own console ("Enrol a new or rebuilt
-   host" in [Secrets](secrets.md)), and add a provider with the admin key,
-   prostagma's key and the host's key, since the hub reads every token:
+   host" in [Secrets](secrets.md)), and add a provider with the classic admin
+   key, prostagma's key and the host's key, since the hub reads every token:
 
    ```toml
    [providers.beszel-newhost]
