@@ -43,16 +43,10 @@ let
     # the POSTs for register/play/guess — lives on the deduce.fun apex,
     # and it sits on vercel anycast, so pin the dns answer as usual)
     "deduce.fun"
-    # hermes's llm gateway (config.yaml: provider opencode-go, base_url
-    # https://opencode.ai/zen/go/v1) — without this the agent can't infer
+    # OpenCode Console (formerly Zen): hermes provider opencode-zen, base_url
+    # https://opencode.ai/zen/v1, model deepseek-v4.1-flash
     "opencode.ai"
     "api.opencode.ai"
-    # openrouter (config.yaml: provider openrouter, model
-    # deepseek/deepseek-v4.1-flash) — hermes resolves this provider's key
-    # from OPENROUTER_API_KEY only, and 402s on an unfunded opencode-go
-    # account are not a fallback trigger, so openrouter has to be the
-    # primary while the go plan is out of credit
-    "openrouter.ai"
   ];
   # static cidr backbone alongside the dns refresh: cdn round-robins
   # hand out different ips per query, so dns-pinned /32s alone flap
