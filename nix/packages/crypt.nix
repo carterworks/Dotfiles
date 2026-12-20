@@ -94,6 +94,12 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     passthru = { inherit updateInfo; };
   }
 else
+  let
+    graphicsLibraries = with pkgs; [
+      libglvnd
+      vulkan-loader
+    ];
+  in
   pkgs.stdenv.mkDerivation {
     inherit
       pname
@@ -117,12 +123,9 @@ else
       sqlite
       wayland
     ];
-    # wgpu-native dlopens Vulkan rather than linking it, so autoPatchelfHook
-    # cannot see these; it puts them on the RUNPATH instead.
-    runtimeDependencies = with pkgs; [
-      libglvnd
-      vulkan-loader
-    ];
+    # wgpu-native dlopens Vulkan and EGL rather than linking them, so
+    # autoPatchelfHook cannot see these; it puts them on the RUNPATH instead.
+    runtimeDependencies = graphicsLibraries;
 
     dontUnpack = true;
     dontConfigure = true;
@@ -152,11 +155,13 @@ else
       runHook postInstall
     '';
 
-    # autoPatchelfHook replaces the original RUNPATH, which is how the bundled
-    # wgpu-native library is found.
-    postFixup = ''
-      patchelf --add-rpath '$ORIGIN/../lib/crypt' "$out/bin/inbox"
-    '';
+    # wgpu-native dlopens Vulkan and EGL rather than linking them, and a
+    # dlopen searches the calling object's RUNPATH, not the executable's:
+    # autoPatchelfHook cannot see either, so name them on every ELF.
+    appendRunpaths = [
+      "$ORIGIN/../lib/crypt"
+      (lib.makeLibraryPath graphicsLibraries)
+    ];
 
     doInstallCheck = true;
     installCheckPhase = ''
