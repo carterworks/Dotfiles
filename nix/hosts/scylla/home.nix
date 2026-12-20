@@ -162,7 +162,10 @@ in
     '';
   };
 
-  home.packages = [ pkgs.claude-code ];
+  home.packages = [
+    pkgs.claude-code
+    pkgs.tdl
+  ];
 
   # Claude Code mutates ~/.claude/settings.json at runtime; merge our entries
   # instead of replacing the file.
