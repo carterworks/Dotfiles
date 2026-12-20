@@ -10,8 +10,12 @@ module, `nix/modules/nixos/secrets.nix`.
 - The store, `secrets/fnox.toml`, is public. Its ciphertext stays in Git history
   forever, so whoever ever holds a key that one of its values was encrypted to
   can read that value.
-- The admin age key also exists on prostagma, so root or the admin user there
-  can read every value, including the admin-only ones.
+- The classic admin key also exists on prostagma, so root or the admin user
+  there can read every value: the hosts' from the store, and the admin-only and
+  workstation ones from Git history, which holds them encrypted to the classic
+  key until 2026-12-19. Re-encrypting them to the post-quantum admin key, which
+  prostagma does not have, changed no value, so this lasts until each is
+  changed at its source.
 - The admin-only records include eltoro's agent store (its age key, its own
   fnox store, `.env` and provider logins), Backrest's off-site repository
   password and S3 keys, and both servers' SSH host keys.
@@ -21,19 +25,29 @@ module, `nix/modules/nixos/secrets.nix`.
 - `secrets/fnox.toml` is the store, and every value in it is age ciphertext;
   the `secrets-encrypted` flake check (`nix/tests/secrets-encrypted.py`) fails
   on anything else.
-- Each `[providers.*]` entry is one set of recipients. `admin` is the admin age
-  key alone, for records no host reads. `prostagma` and `eltoro` are the admin
-  key plus that host's SSH host key. `beszel-scylla` and `beszel-eltoro` add
-  prostagma's key to the host's, because the Beszel hub reads every agent's
-  token ([Monitoring](monitoring.md)). `workstations` is for values your own
-  login reads on a workstation, such as `ANIMATIONS_DEV_TOKEN`; both scylla
-  (`~/.config/fnox/age.txt`) and the Mac (macOS Keychain `fnox` / `age-key`)
-  hold this key. A host can decrypt only the providers that list its
-  key, so eltoro cannot read prostagma's secrets and prostagma's host key cannot
-  read eltoro's.
-- Recipients may be post-quantum (`age1pq1…`, fnox 1.52.0 or newer), but age
-  refuses to encrypt to one alongside a classic key or an SSH host key, so a
-  provider lists one kind only; `secrets-encrypted` fails on a mix.
+- There are two admin keys, because age refuses to encrypt to a post-quantum
+  key alongside a classic key or an SSH host key, so a provider lists one kind
+  only (`secrets-encrypted` fails on a mix):
+  - The **post-quantum admin key** (`age1pq1…`, read by fnox 1.52.0 or newer)
+    is the only recipient of `admin` and `workstations`.
+  - The **classic admin key** (`age175w5…`) sits beside the host keys in every
+    other provider, until the hosts have post-quantum keys of their own.
+
+  `~/.config/fnox/age.txt` on scylla holds both. The Mac reads only post-quantum
+  values, so its Keychain item (`fnox` / `age-key`) is to hold the post-quantum
+  key alone; until that is done (`TODO.md`) it holds the classic one. The item
+  cannot hold both: `security find-generic-password -w` prints a value with a
+  newline as hex. Both are backed up in Bitwarden as the secure notes `fnox
+  post-quantum admin key` and `fnox classic admin key`; `rbw get --field notes
+  '<name>'` prints the key file.
+- Each `[providers.*]` entry is one set of recipients. `admin` is for records
+  no host reads. `prostagma` and `eltoro` are the classic admin key plus that
+  host's SSH host key. `beszel-scylla` and `beszel-eltoro` add prostagma's key
+  to the host's, because the Beszel hub reads every agent's token
+  ([Monitoring](monitoring.md)). `workstations` is for values your own login
+  reads on a workstation, such as `ANIMATIONS_DEV_TOKEN`. A host can decrypt
+  only the providers that list its key, so eltoro cannot read prostagma's
+  secrets and prostagma's host key cannot read eltoro's.
 - `default_provider = "admin"`, because without a provider fnox stores a value
   in plain text.
 - Hosts decrypt with their existing SSH host key
@@ -85,8 +99,8 @@ narrows a guess.
 
 ## Before any command
 
-The admin key is `~/.config/fnox/age.txt` on scylla. Run every command below
-from the repository checkout on scylla, in a shell where you have run:
+Both admin keys are in `~/.config/fnox/age.txt` on scylla. Run every command
+below from the repository checkout on scylla, in a shell where you have run:
 
 ```bash
 cd ~/.config/dotfiles
@@ -168,12 +182,14 @@ is already published. Whoever holds a leaked key can decrypt every value in the
 history that was encrypted to it. The only remedy is to change the values
 themselves:
 
-- **The admin key leaked:** change every value in the store at its source.
-  That includes each credential inside eltoro's agent store (log the providers
-  out and back in, and rotate every API key and token in its `.env` and fnox
-  store), the operator records, Backrest's repository password and S3 keys,
-  and both servers' SSH host keys. Then
-  [rotate the admin key](#rotate-the-admin-key).
+- **An admin key leaked:** change every value it opens at its source. The
+  classic one opens every value in the store, the admin-only and workstation
+  ones from Git history, until each is changed; the post-quantum one opens the
+  admin-only and workstation values. Admin-only records include each credential
+  inside eltoro's agent store (log the providers out and back in, and rotate
+  every API key and token in its `.env` and fnox store), the operator records,
+  Backrest's repository password and S3 keys, and both servers' SSH host keys.
+  Then [rotate that admin key](#rotate-an-admin-key).
 - **A host's key leaked:** change every value addressed to that host (every
   secret with that host's provider), then give the host a new SSH host key and
   [enrol it again](#enrol-a-new-or-rebuilt-host).
@@ -188,7 +204,8 @@ themselves:
    ```
 
 2. Add a provider for a new host, or replace the old key of a rebuilt host
-   whose SSH host key changed, in `secrets/fnox.toml`:
+   whose SSH host key changed, in `secrets/fnox.toml`. Its admin recipient is
+   the classic key, which age can mix with an SSH host key:
 
    ```toml
    [providers.newhost]
@@ -199,8 +216,8 @@ themselves:
    ]
    ```
 
-3. Re-encrypt that provider's existing values to the new recipients (the admin
-   key decrypts them):
+3. Re-encrypt that provider's existing values to the new recipients (the classic
+   admin key decrypts them):
 
    ```bash
    sfnox reencrypt -p newhost --dry-run
@@ -250,27 +267,50 @@ prostagma does not lose its backups: add the repository in Backrest's web
 interface with `BACKREST_REPO_PASSWORD`, `BACKREST_AWS_ACCESS_KEY_ID` and
 `BACKREST_AWS_SECRET_ACCESS_KEY`.
 
-## Rotate the admin key
+## Rotate an admin key
 
-The old key stays in place until a deploy with the new one has succeeded.
+Rotate one admin key at a time, with a new key of the same kind. The old key
+stays in place, and in Bitwarden, until the new one has been shown to open
+everything.
 
-1. Make the new key, and record every value's hash with the **old** key (do not
-   share the output). The key must be a classic X25519 one (`-pq=false`): age
-   1.4 makes post-quantum keys by default, and age refuses to encrypt to one
-   alongside the hosts' SSH keys.
+1. Make the new key, put it in a file beside the admin key you keep (from its
+   Bitwarden note), and record every value's hash with the **old** keys (do not
+   share the output). For the post-quantum key:
 
    ```bash
-   age-keygen -pq=false -o ~/.config/fnox/age.new.txt
-   new=$(age-keygen -y ~/.config/fnox/age.new.txt)
+   umask 077
+   rm -f ~/.config/fnox/new-key.txt
+   age-keygen -o ~/.config/fnox/new-key.txt
+   { cat ~/.config/fnox/new-key.txt; rbw get --field notes 'fnox classic admin key'; } > ~/.config/fnox/age.new.txt
+   new=$(age-keygen -y ~/.config/fnox/new-key.txt)
+   providers="admin workstations"
+   ```
+
+   For the classic key, which must stay classic (`-pq=false`) because the host
+   providers pair it with SSH host keys:
+
+   ```bash
+   umask 077
+   rm -f ~/.config/fnox/new-key.txt
+   age-keygen -pq=false -o ~/.config/fnox/new-key.txt
+   { cat ~/.config/fnox/new-key.txt; rbw get --field notes 'fnox post-quantum admin key'; } > ~/.config/fnox/age.new.txt
+   new=$(age-keygen -y ~/.config/fnox/new-key.txt)
+   providers=$(sed -n 's/^\[providers\.\(.*\)\]$/\1/p' secrets/fnox.toml | grep -vx 'admin\|workstations')
+   ```
+
+   Then, for either, back up the new key at once in its own note, which step 7
+   removes, and record the hashes:
+
+   ```bash
+   rbw add --secure-note 'fnox new admin key' < ~/.config/fnox/new-key.txt
    hashes() { for k in $(sfnox list | awk 'NR > 1 && $1 ~ /^[A-Z0-9_]+$/ { print $1 }'); do
      printf '%s %s\n' "$k" "$(sfnox get "$k" | base64 -d | sha256sum | cut -d' ' -f1)"; done; }
    hashes > ~/.config/fnox/hashes.old
-   providers=$(sed -n 's/^\[providers\.\(.*\)\]$/\1/p' secrets/fnox.toml)
    ```
 
-2. **Add** the new public key (`$new`) to every provider's `recipients` in
-   `secrets/fnox.toml`, beside the old one, and re-encrypt while the old key is
-   the identity:
+2. **Add** the new public key (`$new`) to the `recipients` of each provider in
+   `$providers`, beside the old one, and re-encrypt while the old key is the
+   identity:
 
    ```bash
    for p in $providers; do sfnox reencrypt -p "$p" -f; done
@@ -283,7 +323,7 @@ The old key stays in place until a deploy with the new one has succeeded.
    ```
 
    Stop if `diff` prints anything.
-4. Remove the old public key from every provider, re-encrypt with the new key
+4. Remove the old public key from those providers, re-encrypt with the new key
    as the identity, and check again:
 
    ```bash
@@ -292,14 +332,53 @@ The old key stays in place until a deploy with the new one has succeeded.
    hashes | diff ~/.config/fnox/hashes.old - && echo "still every value"
    ```
 
-5. Run `nix flake check --no-build`, commit, and deploy prostagma and eltoro.
-   On each, `systemctl list-units 'fnox-secret-*' --all --no-legend` shows
-   every unit succeeded and `systemctl --failed` is empty.
-6. Only then retire the old key: `mv ~/.config/fnox/age.new.txt
-   ~/.config/fnox/age.txt`. Remove `~/.config/fnox/hashes.old` and every other
-   copy of the old key, including prostagma's. It still opens the old
-   ciphertext in Git history, so [change the values](#after-a-key-leaks) it
-   must no longer open.
+5. Run `nix flake check --no-build` and commit. For the classic key, deploy
+   prostagma and eltoro; on each, `systemctl list-units 'fnox-secret-*' --all
+   --no-legend` shows every unit succeeded and `systemctl --failed` is empty.
+   No host reads the post-quantum key; the Mac stops opening `workstations`
+   values until step 6 (its activation skips the animations.dev sync).
+6. For the post-quantum key only, move the personal stores to the new key
+   while `~/.config/fnox/age.txt` still holds the old one, which their
+   `key_file` points at:
+
+   ```bash
+   pfnox() { fnox --no-daemon -c ~/.config/fnox/config.toml "$@"; }
+   phashes() { for k in $(pfnox list | awk 'NR > 1 && $1 ~ /^[A-Z0-9_]+$/ { print $1 }'); do
+     printf '%s %s\n' "$k" "$(pfnox get "$k" | sha256sum | cut -d' ' -f1)"; done; }
+   phashes > ~/.config/fnox/phashes.old
+   # replace the old public key with $new under [providers.age] in ~/.config/fnox/config.toml
+   pfnox reencrypt -p age -f
+   ```
+
+   On the Mac, do the same: record `phashes`, then re-encrypt with a temporary
+   key file (mode 600) holding the old key (`rbw get --field notes 'fnox
+   post-quantum admin key'`) and the new one (`rbw get --field notes 'fnox new
+   admin key'`) as the age provider's identity. That is its `key_file` if the
+   config sets one, since `key_file` overrides `FNOX_AGE_KEY_FILE`. Replace the
+   Keychain item with the new key alone, delete the temporary file, and check
+   `phashes` against the earlier ones.
+7. Retire the old key, and check both stores with the new file:
+
+   ```bash
+   mv ~/.config/fnox/age.new.txt ~/.config/fnox/age.txt
+   export FNOX_AGE_KEY_FILE="$HOME/.config/fnox/age.txt"
+   hashes | diff ~/.config/fnox/hashes.old - && echo "store opens"
+   phashes | diff ~/.config/fnox/phashes.old - && echo "personal store opens"   # post-quantum key only
+   ```
+
+   Stop if `diff` prints anything. For the post-quantum key, the Mac's check in
+   step 6 must have passed too. Only then replace the Bitwarden backup, which
+   until now still holds the old key, and drop the extra note:
+
+   ```bash
+   rbw edit --field notes 'fnox post-quantum admin key' < ~/.config/fnox/new-key.txt   # or 'fnox classic admin key'
+   rbw remove 'fnox new admin key'
+   ```
+
+   Delete `new-key.txt`, `hashes.old`, `phashes.old` and every other copy of
+   the old key, including prostagma's for the classic one. It still opens the
+   old ciphertext in Git history, so [change the values](#after-a-key-leaks)
+   it must no longer open.
 
 ## eltoro's agent store
 
@@ -369,9 +448,10 @@ ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway h
   stores, keys an app created in its own config directory, Tailscale's
   certificates. fnox cannot manage files an application rewrites; they belong
   to the application and its backups.
-- **The admin's own keys and personal stores on prostagma**: the admin age key,
-  a personal fnox config, and an admin SSH key. They are not deployment inputs.
-  The age key's presence there is an accepted risk (see the top of this page).
+- **The admin's own keys and personal stores on prostagma**: the classic admin
+  age key, a personal fnox config, and an admin SSH key. They are not deployment
+  inputs. The age key's presence there is an accepted risk (see the top of this
+  page).
 - **The CI secrets** in the `binary-cache` GitHub Environment: `ATTIC_TOKEN`,
   `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET`. GitHub cannot read them back, so
   they cannot be backed up; mint new ones instead (see
@@ -379,7 +459,8 @@ ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway h
 - **The owner's personal fnox store** on each workstation,
   `~/.config/fnox/config.toml`, which holds API tokens for workstation tools
   and is loaded by `fnox activate` in `nix/modules/home/workstation.nix`. It is
-  encrypted with fnox to the admin key, but lives outside this repository.
+  encrypted with fnox to the post-quantum admin key, but lives outside this
+  repository.
 - **eltoro's workspace deploy key**, the write-enabled GitHub key for
   `/var/lib/hermes/workspace`. It is configured out of band (see
   [eltoro](eltoro.md#application-workspace)); if lost, add a new one on GitHub.
