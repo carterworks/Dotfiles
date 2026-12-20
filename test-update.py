@@ -88,6 +88,47 @@ latest_version '{"source":"discord-manifest","url":"https://example.com/latest"}
         self.assertNotEqual(self.discover(json.dumps(manifest)).returncode, 0)
 
 
+class ReleaseJsonUpdateTests(unittest.TestCase):
+    def discover(self, document):
+        return bash('''
+curl() { printf '%s' "$DOCUMENT"; }
+latest_version '{"source":"release-json","url":"https://example.com/stable.json"}'
+''', DOCUMENT=document)
+
+    def test_reads_the_released_version(self):
+        result = self.discover(json.dumps({"release": {"version": "0.2.2"}}))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0.2.2")
+
+    def test_rejects_a_document_without_a_version(self):
+        self.assertNotEqual(self.discover("{}").returncode, 0)
+        self.assertNotEqual(self.discover(json.dumps({"release": {"version": ""}})).returncode, 0)
+
+    # The channel URLs are stable and redirect to a content-addressed file, so
+    # the version is not in the URL: the prefetch must still see the same URL.
+    def test_apply_rewrites_the_hash_while_the_url_stays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory) / "crypt.nix"
+            package.write_text('version = "1"; hash = "oldhash";')
+            result = bash('''
+nix() {
+  case "$*" in
+    *src.url) echo https://anoma.ly/release/crypt/desktop/stable/linux-x64-deb ;;
+    *prefetch-file*)
+      [[ "${*: -1}" == https://anoma.ly/release/crypt/desktop/stable/linux-x64-deb ]] || return 1
+      echo '{"hash":"newhash"}' ;;
+    *src.outputHash) sed -n 's/.*hash = "\\([^"]*\\)".*/\\1/p' "$PACKAGE" ;;
+    *version) sed -n 's/.*version = "\\([^"]*\\)".*/\\1/p' "$PACKAGE" ;;
+    *) return 1 ;;
+  esac
+}
+apply_update crypt "$PACKAGE" 1 2 \\
+  '{"source":"release-json","url":"https://anoma.ly/release/crypt/desktop/stable.json"}' x86_64-linux
+''', PACKAGE=str(package))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(package.read_text(), 'version = "2"; hash = "newhash";\n')
+
+
 # A nix stand-in that evaluates package attributes from the files on disk, so
 # the updater's post-rewrite check sees what it wrote.
 FAKE_NIX = r'''

@@ -185,6 +185,14 @@ print(version + "-" + build)
       url="$(jq -r '.url' <<<"${update_info}")"
       curl -fsSL "${url}" | jq -er '.full.host_version | select(length > 0 and all(type == "number")) | map(tostring) | join(".")'
       ;;
+    # A release service's channel document, like anoma.ly's for Crypt: the
+    # download URLs are stable and content-addressed behind a redirect, so the
+    # version comes from the same document the artifact does.
+    release-json)
+      local url
+      url="$(jq -r '.url' <<<"${update_info}")"
+      curl -fsSL "${url}" | jq -er '.release.version | select(type == "string" and length > 0)'
+      ;;
     npm)
       local package channel
       package="$(jq -r '.package' <<<"${update_info}")"

@@ -19,6 +19,7 @@ in
     ;
   hermes-agent = inputs.hermes-agent.packages.${system}.default;
   zen-browser = inputs.zen-browser.packages.${system}.beta;
+  crypt = localPackage ./crypt.nix;
   fleet-status = localPackage ./fleet-status.nix;
   fnox = final.callPackage ./fnox.nix { inherit (prev) fnox; };
   helium = localPackage ./helium.nix;

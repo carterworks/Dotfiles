@@ -133,6 +133,7 @@ in
   environment.systemPackages = with pkgs; [
     bambu-studio
     bibata-cursors
+    crypt
     discord
     discord-phoenix
     dolphin-emu
