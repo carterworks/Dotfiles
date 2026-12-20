@@ -81,12 +81,15 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     '';
 
     doInstallCheck = true;
+    # Do not execute the notarised .app inside $out: macOS attaches the
+    # SIP-protected com.apple.macl xattr on launch, which makes Nix's
+    # post-build chflags fail with EPERM.
     installCheckPhase = ''
       runHook preInstallCheck
 
+      test -x "$out/bin/inbox"
+      test -x "$out/bin/inboxctl"
       /usr/bin/codesign --verify --deep --strict "$out/Applications/Crypt.app"
-      "$out/bin/inbox" --version
-      "$out/bin/inboxctl" --version
 
       runHook postInstallCheck
     '';
@@ -95,9 +98,15 @@ if pkgs.stdenv.hostPlatform.isDarwin then
   }
 else
   let
-    graphicsLibraries = with pkgs; [
+    # Libraries loaded via dlopen rather than DT_NEEDED: wgpu-native dlopens
+    # Vulkan, EGL and Wayland-EGL; inbox dlopens GTK3 for native dialogs and
+    # libsecret for the Secret Service keyring.
+    dlopenLibraries = with pkgs; [
+      gtk3
       libglvnd
+      libsecret
       vulkan-loader
+      wayland
     ];
   in
   pkgs.stdenv.mkDerivation {
@@ -111,11 +120,14 @@ else
     nativeBuildInputs = [
       pkgs.autoPatchelfHook
       pkgs.dpkg
+      pkgs.wrapGAppsHook3
     ];
     buildInputs = with pkgs; [
       dbus
       fontconfig
       freetype
+      gsettings-desktop-schemas
+      gtk3
       harfbuzz
       libxcb
       libxkbcommon
@@ -123,9 +135,6 @@ else
       sqlite
       wayland
     ];
-    # wgpu-native dlopens Vulkan and EGL rather than linking them, so
-    # autoPatchelfHook cannot see these; it puts them on the RUNPATH instead.
-    runtimeDependencies = graphicsLibraries;
 
     dontUnpack = true;
     dontConfigure = true;
@@ -155,13 +164,13 @@ else
       runHook postInstall
     '';
 
-    # wgpu-native dlopens Vulkan and EGL rather than linking them, and a
-    # dlopen searches the calling object's RUNPATH, not the executable's:
-    # autoPatchelfHook cannot see either, so name them on every ELF.
+    # dlopen searches the calling object's RUNPATH rather than the executable's,
+    # and autoPatchelfHook's runtimeDependencies only patches executables;
+    # appendRunpaths covers both bin/inbox and libwgpu_native.so.
     appendRunpaths = [
       "$ORIGIN/../lib/crypt"
-      (lib.makeLibraryPath graphicsLibraries)
-    ];
+    ]
+    ++ map (p: "${lib.getLib p}/lib") dlopenLibraries;
 
     doInstallCheck = true;
     installCheckPhase = ''
