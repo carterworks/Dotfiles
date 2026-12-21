@@ -76,6 +76,7 @@ pkgs.rustPlatform.buildRustPackage {
   ++ lib.optionals isLinux [
     pkgs.fontconfig
     pkgs.freetype
+    pkgs.openssl
   ];
 
   # klad finds its fonts and samples in ../share/klad next to its binary.
