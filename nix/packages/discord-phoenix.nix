@@ -6,14 +6,14 @@
 
 let
   pname = "discord-phoenix";
-  version = "2.0.101991";
+  version = "2.0.102043";
 in
 pkgs.stdenv.mkDerivation {
   inherit pname version;
 
   src = pkgs.fetchurl {
     url = "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/${version}/full.distro";
-    hash = "sha256-n2HrJ7Zlss2yLXfChvYgQcGmA6N7Z4Vl5R6djZXx4UE=";
+    hash = "sha256-fXfDs5P2GUH5KkLZlkWxnEO3BdRQd2Vw7HzgqCXeY2Q=";
   };
 
   nativeBuildInputs = with pkgs; [

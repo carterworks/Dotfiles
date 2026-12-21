@@ -4,14 +4,14 @@
 }:
 
 let
-  version = "3.4.6";
+  version = "3.4.7";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
   src = packageUtils.fetchGitHubRelease {
     owner = "vorssaint";
     repo = "vorssaint-utils";
     inherit version;
     asset = "Vorssaint-${version}.dmg";
-    hash = "sha256-OK3N/XaFAs8UuSbv9zxb4bjEG1wAjvnwzghiBPhhad4=";
+    hash = "sha256-28i7wtm61ArqSUMuh2JaIrnYI0i3fDNl6qHkEnGZBSM=";
   };
 in
 pkgs.stdenvNoCC.mkDerivation {

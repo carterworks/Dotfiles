@@ -5,7 +5,7 @@
 
 let
   pname = "helium";
-  version = "0.22.7.1";
+  version = "0.23.4.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # Upstream publishes each platform from its own repository, and tags them
@@ -15,14 +15,14 @@ let
       owner = "imputnet";
       repo = "helium-macos";
       asset = "helium_${version}_arm64-macos.dmg";
-      hash = "sha256-pDy7HP1OiicCqQ/O826jcVn47X5FCg+Hcjuu5wHZ+YM=";
+      hash = "sha256-WM+nPeldCg7oQ2gHl7qpOBm9guM9/0CiZhYvVQ74Uzc=";
       requiredAsset = "_arm64-macos\\.dmg$";
     };
     x86_64-linux = {
       owner = "imputnet";
       repo = "helium-linux";
       asset = "helium-${version}-x86_64.AppImage";
-      hash = "sha256-3j75w3LG5p3eQM7SW8eG/z0/HmMDjElBF4wHDYqscD8=";
+      hash = "sha256-6ZR36v3U5pecXNxpZRzKapBGi9h7g8PgeKO6KVoDaZs=";
       requiredAsset = "-x86_64\\.AppImage$";
     };
   };

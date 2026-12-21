@@ -6,7 +6,7 @@
 
 let
   pname = "klad";
-  version = "1.0.2";
+  version = "1.0.7";
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
 
   # skia-bindings' build script downloads a prebuilt Skia, which the sandbox

@@ -1,7 +1,7 @@
 { pkgs, lib }:
 
 let
-  version = "1.0.0-2275";
+  version = "1.0.1-2429";
 in
 pkgs.stdenvNoCC.mkDerivation {
   pname = "rex-client";
@@ -9,7 +9,7 @@ pkgs.stdenvNoCC.mkDerivation {
 
   src = pkgs.fetchurl {
     url = "https://blob.superlogical.com/public/rex-app/stable/Rex-${version}.dmg";
-    hash = "sha256-bDkZ7sG1zKglqY/LvMSTadlmOuCRzz7IHbShTUCkbb0=";
+    hash = "sha256-5WWGNllGURn83C4hlQsKJSRF2Il62rI+CQrVJ9HIDKM=";
   };
 
   nativeBuildInputs = [

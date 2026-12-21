@@ -227,7 +227,7 @@ in
     };
 
     bazarr = {
-      image = "ghcr.io/home-operations/bazarr:1.6.2@sha256:6c40dfa683f767d28d1dc502837ed0a5a57682a84231f03e704e2b3f61b25a46";
+      image = "ghcr.io/home-operations/bazarr:1.6.3@sha256:5afbb62d26aab61e98f0e238176d0d0e06618c17f48e02a7c201262de2bfe1a9";
       autoStart = true;
       ports = [ "127.0.0.1:6767:6767/tcp" ];
       environment = appEnvironment // {
@@ -246,7 +246,7 @@ in
       # The official image has no PUID/PGID init, so identity comes from
       # --user in appExtraOptions and the media group comes from
       # --group-add, which is what grants read/write on the library.
-      image = "ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3";
+      image = "ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed";
       autoStart = true;
       ports = [ "127.0.0.1:13378:13378/tcp" ];
       environment = appEnvironment // {
@@ -263,7 +263,7 @@ in
     };
 
     backrest = {
-      image = "garethgeorge/backrest:latest@sha256:b852979754281026230cc69fb11428e6d57c9a97784ab4a444ffc7934c53a215";
+      image = "garethgeorge/backrest:latest@sha256:6336dc6ec7d0daf4a2256235b1191e548d2d4d93bbd038e92fbb912822a37e5d";
       autoStart = true;
       ports = [ "127.0.0.1:${toString backrestPort}:${toString backrestPort}/tcp" ];
       environment = appEnvironment // {

@@ -5,7 +5,7 @@
 
 let
   pname = "crypt";
-  version = "0.2.2";
+  version = "0.2.7";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   # anomalyco/crypt publishes its desktop builds through its own release
@@ -17,11 +17,11 @@ let
   platformPackages = {
     aarch64-darwin = {
       target = "macos-arm64";
-      hash = "sha256-G2TWdzTxgBNZP9SNuiqNiXqAeSmr25Hc6enWE0kIaIU=";
+      hash = "sha256-KtkQnAU2YJsvyOtCnkV6iRNn+bsGBCDKRfeFIBCbb/w=";
     };
     x86_64-linux = {
       target = "linux-x64-deb";
-      hash = "sha256-wT6CxoIFaTz9tFUkoQmILg8vC2M7p1xeQ0xv2SfKvIc=";
+      hash = "sha256-uFmNCz9gQJGCnQp7hyjpMbWFc/P4W1E/J0ebmZ+MTgk=";
     };
   };
 
