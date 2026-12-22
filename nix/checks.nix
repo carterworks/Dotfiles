@@ -15,9 +15,12 @@ in
   x86_64-linux = {
     lint = run "lint" [ pkgs.python3 ] "python3 -I lint";
     nixfmt = run "nixfmt" [ pkgs.nixfmt ] "find . -name '*.nix' -exec nixfmt --check {} +";
-    shellcheck = run "shellcheck" [
-      pkgs.shellcheck
-    ] "shellcheck --severity=warning install update infra/*/tofu .github/advance-release";
+    shellcheck =
+      run "shellcheck"
+        [
+          pkgs.shellcheck
+        ]
+        "shellcheck --severity=warning install update infra/*/tofu .github/advance-release .github/nix-setup";
     secrets-encrypted = run "secrets-encrypted" [
       pkgs.python3
     ] "python3 -I nix/tests/secrets-encrypted.py .";
