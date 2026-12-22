@@ -1,5 +1,6 @@
 {
   tailnetDomain = "dropbear-tortoise.ts.net";
+  beszelHubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF1/IIfYiCiY3Rt53kiRdsmuJQ3ds+Vaavx8j1xeU/Ky";
   adminSshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILR4/6L4CG8EylhmV7laHQyn81YfQTk63tKWP4y9GB2O";
 
   # DHCP reservations on the router; TrueNAS exports NFS only to prostagma's.

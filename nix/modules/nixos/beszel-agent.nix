@@ -1,7 +1,7 @@
 { config, lib, ... }:
 
 let
-  inherit (import ../../lib/fleet.nix) tailnetDomain;
+  inherit (import ../../lib/fleet.nix) tailnetDomain beszelHubKey;
   hubKey = config.dotfiles.beszel.hubKey;
   hub = config.services.beszel.hub;
   host = config.networking.hostName;
@@ -12,7 +12,7 @@ in
   options.dotfiles.beszel.hubKey = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
     description = "Public key of the Beszel hub on prostagma. The hub's systems and every agent stay off while this is null.";
-    default = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF1/IIfYiCiY3Rt53kiRdsmuJQ3ds+Vaavx8j1xeU/Ky";
+    default = beszelHubKey;
   };
 
   config = lib.mkIf (hubKey != null) {

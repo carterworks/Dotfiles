@@ -6,6 +6,8 @@ DISPOSABLE = set("""
 alert_policy app_registry audit_config catalog_config docker_config ftp_config mail network_config
 nfs_config ntp_server replication_config resilver_config service smb_config snmp_config ssh_config
 system_advanced system_dataset system_general tn_connect_config truecommand_config twofactor_auth ups_config
+download.beszel_agent archive_extract.beszel_agent file.beszel_token file.beszel_agent_service
+systemd_unit.beszel_agent
 """.split())
 PROTECTED = {
     "truenas": set("""
@@ -26,7 +28,7 @@ for stack, expected in PROTECTED.items():
     for address in sorted(expected - guarded):
         errors.append(f"{stack}: {address} is gone or lost prevent_destroy")
     for address in sorted(found.keys() - expected):
-        if address.split(".")[0] not in DISPOSABLE:
+        if DISPOSABLE.isdisjoint({address, address.split(".")[0]}):
             errors.append(f"{stack}: list {address} as protected or disposable")
 
 imports = set(re.findall(r"^  to\s*= linux_([\w.]+)", text, re.M))

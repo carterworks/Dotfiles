@@ -4,10 +4,18 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
+variable "beszel_token" {
+  description = "The Beszel agent's token for the hub (fnox: BESZEL_TOKEN_RASPBERRYPI)."
+  type        = string
+  sensitive   = true
+}
+
 variable "fleet" {
-  description = "Shared values from nix/lib/fleet.nix (lan), passed by the wrapper."
+  description = "Shared values from nix/lib/fleet.nix, passed by the wrapper."
   type = object({
-    lan = object({ raspberrypi = string })
+    lan           = object({ raspberrypi = string })
+    tailnetDomain = string
+    beszelHubKey  = string
   })
 }
 
