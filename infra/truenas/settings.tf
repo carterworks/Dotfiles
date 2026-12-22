@@ -53,7 +53,6 @@ import {
   id = "tn_connect_config"
 }
 
-# Enabling TrueNAS Connect starts a real cloud enrollment.
 resource "truenas_tn_connect_config" "this" {
   enabled = false
 }

@@ -138,8 +138,6 @@ in
   networking.hostName = "scylla";
   networking.firewall.enable = false;
   networking.networkmanager.enable = true;
-  # Wake target for remote power-on; the onboard Intel NIC (eno1) is unused.
-  # Only works while the BIOS supplies standby power to the slot (ErP disabled).
   networking.interfaces.enp7s0.wakeOnLan.enable = true;
 
   home-manager.users.carter = lib.mkMerge [

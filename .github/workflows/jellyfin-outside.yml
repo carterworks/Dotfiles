@@ -1,14 +1,5 @@
 name: Jellyfin from outside
 
-# Loads Jellyfin the way family do, from the internet, and pings its
-# healthchecks.io check: success, a failure when the site answers wrongly or
-# its certificate ends within 14 days, and nothing when it does not answer or
-# this stops running, which the check alerts on after its grace
-# (docs/monitoring.md). The site admits US addresses only, which GitHub's
-# runners are.
-#
-# eltoro starts it at 7 and 37 past each hour (jellyfin-outside.timer): GitHub
-# runs this repository's schedules 7 to 12 hours late.
 on:
   workflow_dispatch:
 
@@ -31,8 +22,6 @@ jobs:
         run: |
           set -uo pipefail
           runner="Runner address: $(curl -fsS -m 10 https://api.ipify.org || echo unknown)"
-          # No answer sends no ping, so a blip at home or on the runner alerts
-          # only if it outlasts the check's grace.
           if ! health=$(curl -fsS -m 20 --retry 3 --retry-all-errors "https://$SITE/health" 2>&1); then
             echo "::error::https://$SITE/health did not answer: $health ($runner)"
             exit 1

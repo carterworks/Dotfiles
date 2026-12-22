@@ -3,9 +3,6 @@ import {
   id = "mail"
 }
 
-# fromemail and fromname are a personal address and name, left unmanaged to
-# keep them out of this public repository. The provider has no OAuth
-# attribute, so the Gmail OAuth credentials stay only on TrueNAS.
 resource "truenas_mail" "this" {
   outgoingserver = ""
   port           = 25
@@ -19,7 +16,6 @@ import {
   id = "alert_policy"
 }
 
-# No alert class overrides its default level or policy.
 resource "truenas_alert_policy" "this" {
   classes = jsonencode({})
 }
@@ -46,7 +42,6 @@ resource "truenas_alert_service" "snmp_trap" {
     v3_privprotocol = null
   })
 
-  # Losing it would silently stop alerting.
   lifecycle {
     prevent_destroy = true
   }
@@ -57,7 +52,6 @@ import {
   id = "2"
 }
 
-# An empty address sends to the mail settings' default recipient.
 resource "truenas_alert_service" "email" {
   name    = "E-Mail"
   level   = "WARNING"
@@ -67,7 +61,6 @@ resource "truenas_alert_service" "email" {
     email = ""
   })
 
-  # Losing it would silently stop alerting.
   lifecycle {
     prevent_destroy = true
   }

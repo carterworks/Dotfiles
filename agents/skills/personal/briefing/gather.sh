@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Gather one day of local activity for the /briefing skill.
-# Usage: gather.sh [YYYY-MM-DD]   (default: yesterday)
 set -uo pipefail
 
 usage() {
@@ -54,7 +52,6 @@ gather_atuin() {
   local output
   output=$(mktemp)
 
-  # Atuin date filters have produced incomplete results on this machine.
   atuin history list --reverse --format '{time} | {directory} | {command}' 2>/dev/null \
     | rg "^$DATE " \
     | sanitize >"$output"
@@ -167,7 +164,6 @@ gather_chrome() {
       continue
     fi
 
-    # A copied WAL lets SQLite recover visits that Chrome has not checkpointed.
     for suffix in -wal -shm; do
       if [ -f "$history$suffix" ] && ! cp "$history$suffix" "$snapshot/History$suffix" 2>/dev/null; then
         failed=1

@@ -48,8 +48,6 @@ pkgs.stdenv.mkDerivation {
     systemdLibs
   ];
 
-  # Phoenix dlopens these by soname, which autoPatchelfHook cannot see, and
-  # logs "runtime libraries: missing soname=…" for any it cannot find.
   runtimeDependencies = map lib.getLib (
     with pkgs;
     [
@@ -73,8 +71,6 @@ pkgs.stdenv.mkDerivation {
   dontUnpack = true;
   dontConfigure = true;
 
-  # Enabling Experiments is best effort: when the patcher cannot find its
-  # target it only warns, and the build carries on without it.
   buildPhase = ''
     runHook preBuild
     node ${patcherSource}/scripts/patchDesktop.ts --input "$src" --output phoenix
@@ -85,8 +81,6 @@ pkgs.stdenv.mkDerivation {
     runHook preInstall
     mkdir -p "$out/opt"
     cp -R phoenix "$out/opt/discord-phoenix"
-    # GStreamer finds plugins only through this path, and Phoenix decodes video
-    # and AAC through them.
     makeWrapper "$out/opt/discord-phoenix/bin/discord-phoenix" "$out/bin/discord-phoenix" \
       --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${
         lib.makeSearchPath "lib/gstreamer-1.0" (
@@ -99,8 +93,6 @@ pkgs.stdenv.mkDerivation {
           ]
         )
       }"
-    # The helper loads Cisco's OpenH264 from memory, which needs libstdc++ that
-    # the helper itself does not link; without it H.264 decodes only in hardware.
     patchelf --add-needed libstdc++.so.6 "$out/opt/discord-phoenix/lib/discord-phoenix/discord-openh264-helper"
     runHook postInstall
   '';

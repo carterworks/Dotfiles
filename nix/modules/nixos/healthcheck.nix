@@ -1,7 +1,3 @@
-# Pings this host's healthchecks.io check every 5 minutes: a success while no
-# unit has failed or keeps restarting, a failure listing those units otherwise. The check
-# alerts on a failure ping, and on pings stopping, so it also catches a host
-# that is down or a timer that no longer runs (docs/monitoring.md).
 {
   config,
   lib,
@@ -23,8 +19,6 @@ let
 
     failed=$(systemctl list-units --state=failed --no-legend --plain | "$awk" '{ print $1 }')
 
-    # A service that restarts forever never reaches failed, so restarts are
-    # counted between runs instead: three in one interval count as a loop.
     counts=$STATE_DIRECTORY/restarts
     current=$(systemctl show '*.service' -p Id -p NRestarts |
       "$awk" -v RS= '{

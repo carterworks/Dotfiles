@@ -1,4 +1,3 @@
-//@ pragma UseQApplication
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -18,7 +17,6 @@ ShellRoot {
         onNotification: notification => notification.tracked = true
     }
 
-    // A single popup stack avoids duplicating notifications on every monitor.
     NotificationPopups {
         id: notificationPopups
         notificationServer: notifications
@@ -32,7 +30,6 @@ ShellRoot {
                 required property var modelData
                 readonly property bool critical: modelData.urgency === NotificationUrgency.Critical
                 readonly property bool timed: modelData.expireTimeout > 0 || (modelData.transient && modelData.expireTimeout !== 0)
-                // Quickshell reports the freedesktop timeout in milliseconds despite documenting seconds.
                 readonly property double baseInterval: modelData.expireTimeout > 0 ? modelData.expireTimeout : 6000
                 readonly property bool hovered: notificationPopups ? notificationPopups.isHovered(lifetime.modelData.id) : false
                 property double remainingMs: baseInterval

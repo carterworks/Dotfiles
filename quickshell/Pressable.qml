@@ -13,7 +13,6 @@ Rectangle {
     property string label
     property string tip
     radius: 10
-    // Selection follows the keyboard, so it changes at once; only the hover layer fades.
     color: raised ? Nord.raised : rest
     scale: mouse.pressed && !Motion.reduced ? 0.97 : 1
     Accessible.role: Accessible.Button
@@ -43,7 +42,6 @@ Rectangle {
             if (pressable.scrolls && event.angleDelta.y !== 0) pressable.scrolled(event.angleDelta.y);
         }
     }
-    // Otherwise the wheel belongs to the list underneath.
     property bool scrolls: false
 
     Loader {

@@ -17,7 +17,6 @@ in
     focus = "#88c0d0";
     selection = "#434c5e";
     selectedText = "#eceff4";
-    # Lighter than Nord's red and purple, which fall below 4.5:1 as text here.
     link = "#88c0d0";
     visited = "#c9a9c4";
     negative = "#e6a0a7";
@@ -43,7 +42,6 @@ in
     zed = light.apps.zed // {
       name = "Nord Dark";
     };
-    # The one theme covers both modes.
     inherit (light.apps) obsidian;
   };
 }

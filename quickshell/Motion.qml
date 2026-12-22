@@ -1,8 +1,6 @@
 pragma Singleton
 import QtQuick
 
-// Durations and curves shared with hypr/appearance.lua, so a window and its row move as one.
-// Whatever a keyboard shortcut drives (switching space, moving focus) is not animated at all.
 QtObject {
     readonly property bool reduced: Application.styleHints.accessibility.motionPreference === Qt.MotionPreference.ReducedMotion
     readonly property int enter: 180

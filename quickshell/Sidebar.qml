@@ -20,7 +20,6 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "miasma-sidebar"
 
-    // Opaque, because columns scrolled off to the left pass under the bar.
     Sheet { anchors.fill: parent; tint: bar.tint }
 
     ColumnLayout {
@@ -111,7 +110,6 @@ PanelWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.topMargin: -4
-            // Rebuilt per space: a switch is instant, and only real opens and closes animate.
             Repeater {
                 model: bar.showNotifications ? [] : [bar.spaceId]
                 SpaceList {
@@ -126,7 +124,6 @@ PanelWindow {
                 clip: true
                 spacing: 6
                 boundsBehavior: Flickable.StopAtBounds
-                // Keeps the scroll position when one arrives or goes.
                 model: ScriptModel { values: bar.showNotifications ? bar.notifications : [] }
                 delegate: NotificationCard {
                     required property var modelData

@@ -5,18 +5,9 @@ hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd("uwsm app -- ghostty"))
 hl.bind(mod .. " + SHIFT + F", hl.dsp.exec_cmd("uwsm app -- dolphin"))
 hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd("uwsm app -- spotify"))
 hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("uwsm app -- helium.desktop"))
--- Hex's GlobalShortcuts portal gives the app press and release. Driving its CLI
--- commands instead lost the release: a stop that arrived before the start was
--- dropped, leaving the recording pill up until another stop. The bind name is
--- the portal app id plus "dictation-" and the `dictation_hotkey` setting, so
--- keep that at option+space (programs.hex.shortcut).
 hl.bind("ALT + Space", hl.dsp.global("anomaly.hex:dictation-ALT-space"))
--- Cancels a recording. Hyprland holds it for every app, so it has to be a
--- chord nothing else uses.
 hl.bind("ALT + Escape", hl.dsp.global("anomaly.hex:cancel-dictation"))
 hl.bind("CTRL + Space", hl.dsp.exec_cmd("vicinae toggle"))
--- Hyprland's sided mod-only release binds trigger on the trailing key, so bind
--- both orders to match Raycast's Option+Command (X+C) emoji search either way.
 hl.bind("ALT_L + CTRL_L", hl.dsp.exec_cmd("vicinae deeplink 'vicinae://launch/core/search-emojis?toggle=true'"), { release = true })
 hl.bind("CTRL_L + ALT_L", hl.dsp.exec_cmd("vicinae deeplink 'vicinae://launch/core/search-emojis?toggle=true'"), { release = true })
 hl.bind(mod .. " + W", hl.dsp.window.close())

@@ -1,7 +1,4 @@
 locals {
-  # Keys are TrueNAS group names; `id` is the middleware's row ID, used only to
-  # import. humans and media take their GIDs from fleet.nasIds, shared with
-  # prostagma; the others exist only on TrueNAS.
   groups = {
     truenas_admin = { id = 109, gid = 950 }
     humans        = { id = 110, gid = var.fleet.nasIds.humans, smb = true }
@@ -49,8 +46,6 @@ locals {
       full_name = "Home Assistant"
       group     = "homeassistant"
       home      = "/mnt/reservoir/users/homeassistant"
-      # Its TrueNAS integration logs in with this user's API key and only
-      # reads.
       builtin_groups = ["builtin_users", "truenas_readonly_administrators"]
     }
     proxmox = {
@@ -62,9 +57,6 @@ locals {
     }
   }
 
-  # TrueNAS adds every SMB user to builtin_users by itself, but the provider
-  # sends a user's groups as the whole list, so an update that leaves it out
-  # removes it, and with it the way through users/ to the user's home.
   user_defaults = {
     groups         = []
     builtin_groups = ["builtin_users"]
@@ -80,8 +72,6 @@ data "truenas_group" "builtin" {
   name     = each.key
 }
 
-# The resource hides members whose primary group this is; the data source
-# lists every member.
 data "truenas_group" "admins" {
   name = "admins"
 }
@@ -112,8 +102,6 @@ import {
   id       = each.value.id
 }
 
-# Email addresses are left unmanaged so that they stay out of this public
-# repository.
 resource "truenas_user" "this" {
   for_each = { for name, user in local.users : name => merge(local.user_defaults, user) }
 
@@ -140,8 +128,6 @@ resource "truenas_user" "this" {
   }
 }
 
-# The provider keeps only the groups a user's configuration lists, so a member
-# added to an admin group in the web interface would never show up as drift.
 check "admin_group_members" {
   assert {
     condition     = toset(data.truenas_group.builtin["builtin_administrators"].users) == toset([1, truenas_user.this["truenas_admin"].id])
@@ -154,7 +140,6 @@ check "admin_group_members" {
   }
 }
 
-# apps is a TrueNAS builtin group, so it is checked rather than managed.
 data "truenas_group" "apps" {
   name = "apps"
 }

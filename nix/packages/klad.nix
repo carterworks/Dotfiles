@@ -9,10 +9,6 @@ let
   version = "1.0.7";
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
 
-  # skia-bindings' build script downloads a prebuilt Skia, which the sandbox
-  # cannot, so fetch the one it picks for skia-safe's default features. The key
-  # changes with each skia-bindings release; the assert below catches a klad
-  # release that moves to a new one.
   skia = {
     version = "0.157.0";
     key = "30669978c3f39a73e8a7";
@@ -31,7 +27,6 @@ let
     hash = skia.hashes.${system} or (throw "Unsupported system for klad: ${system}");
   };
 
-  # winit and wgpu dlopen these instead of linking them.
   runtimeLibraries = with pkgs; [
     libGL
     libxkbcommon
@@ -55,13 +50,10 @@ pkgs.rustPlatform.buildRustPackage {
     "-p"
     "klad-cli"
   ];
-  # The editor's tests render through wgpu, which needs a GPU the build sandbox
-  # does not have.
   doCheck = false;
 
   env = {
     SKIA_BINARIES_URL = "file://${skiaBinaries}";
-    # Otherwise the build script asks git, and the source has no .git.
     KLAD_BUILD = "v${version}";
   };
 
@@ -79,7 +71,6 @@ pkgs.rustPlatform.buildRustPackage {
     pkgs.openssl
   ];
 
-  # klad finds its fonts and samples in ../share/klad next to its binary.
   postInstall = ''
     mkdir -p $out/share/klad
     cp -R fonts $out/share/klad/fonts
@@ -95,9 +86,6 @@ pkgs.rustPlatform.buildRustPackage {
     lib.optionalString isLinux ''
       patchelf --add-rpath ${lib.makeLibraryPath runtimeLibraries} $out/bin/klad $out/bin/klad-editor
     ''
-    # macOS reports the executable by the symlink it was started through, and
-    # klad resolves that link for its fonts but not its samples, so through
-    # /run/current-system/sw/bin it would find none.
     + lib.optionalString isDarwin ''
       for exe in klad klad-editor; do
         wrapProgram $out/bin/$exe --set-default KLAD_SAMPLES $out/share/klad/samples

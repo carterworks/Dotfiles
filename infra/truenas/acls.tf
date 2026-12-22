@@ -1,6 +1,4 @@
 locals {
-  # NFSv4 permission sets that TrueNAS writes for UNIX mode bits; the provider
-  # treats permissions that are not listed as false.
   mode_perms = {
     rwx_owner = {
       READ_DATA       = true, WRITE_DATA = true, APPEND_DATA = true, EXECUTE = true, DELETE_CHILD = true,
@@ -28,12 +26,7 @@ locals {
     inherited_only = { FILE_INHERIT = true, DIRECTORY_INHERIT = true, INHERITED = true, INHERIT_ONLY = true }
   }
 
-  # apps is prostagma's service user (fleet.nasIds); humans and admins are
-  # TrueNAS's. builtin_users is every SMB user, including service accounts
-  # such as homeassistant and proxmox, so it may only read.
   media_groups = [
-    # rx is what the MODIFY-to-READ rewrite left on every file; TrueNAS's
-    # BASIC READ lacks SYNCHRONIZE and would not match it.
     { who = "builtin_users", perms = local.mode_perms.rx },
     { who = "builtin_administrators", perms = { BASIC = "FULL_CONTROL" } },
     { who = "humans", perms = { BASIC = "FULL_CONTROL" } },
@@ -56,8 +49,6 @@ locals {
     local.mode_770,
   )
 
-  # Child datasets kept the ACL inherited from media when they were created;
-  # some (with the explicit mode entries) were chmod'ed afterwards.
   media_child_acl = concat(
     [
       { tag = "owner@", type = "ALLOW", perms = { BASIC = "FULL_CONTROL" }, flags = local.ace_flags.inherited },
@@ -96,19 +87,13 @@ locals {
       entries = [
         { tag = "owner@", type = "ALLOW", perms = { BASIC = "FULL_CONTROL" }, flags = local.ace_flags.inherit },
         { tag = "group@", type = "ALLOW", perms = { BASIC = "MODIFY" }, flags = local.ace_flags.inherit },
-        # Every SMB user lists users/ to reach its own home; not inherited, so
-        # a new home directory does not open itself to every other user.
         { tag = "GROUP", type = "ALLOW", who = "builtin_users", perms = local.mode_perms.rx, flags = local.ace_flags.noinherit },
         { tag = "GROUP", type = "ALLOW", who = "builtin_administrators", perms = { BASIC = "FULL_CONTROL" }, flags = local.ace_flags.inherit },
         { tag = "GROUP", type = "ALLOW", who = "admins", perms = { BASIC = "FULL_CONTROL" }, flags = local.ace_flags.inherit },
-        # TrueNAS refuses to set a home directory's owner unless its group
-        # can traverse users/; users/carter's group is humans.
         { tag = "GROUP", type = "ALLOW", who = "humans", perms = { BASIC = "TRAVERSE" }, flags = local.ace_flags.noinherit },
       ]
     }
 
-    # Mode 750 owned by carter:humans. The NFS export squashes every client to
-    # carter, so prostagma's apps user writes here as the owner.
     "/mnt/reservoir/users/carter" = {
       uid = truenas_user.this["carter"].uid
       gid = var.fleet.nasIds.humans
@@ -119,7 +104,6 @@ locals {
       ]
     }
 
-    # Kept the ACL inherited from users/.
     "/mnt/reservoir/users/whitley" = {
       uid = truenas_user.this["whitley"].uid
       gid = 0
@@ -148,8 +132,6 @@ import {
   id       = each.key
 }
 
-# Removing an entry from nfs4_acls is refused by prevent_destroy; deleting
-# this whole block is not, and would strip every one of these ACLs.
 resource "truenas_filesystem_acl" "nfs4" {
   for_each = local.nfs4_acls
 
@@ -158,7 +140,6 @@ resource "truenas_filesystem_acl" "nfs4" {
   gid     = each.value.gid
   entries = jsonencode(each.value.entries)
 
-  # Destroying this resource strips the path's ACL back to its mode bits.
   lifecycle {
     prevent_destroy = true
   }

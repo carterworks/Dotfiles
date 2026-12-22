@@ -1,9 +1,6 @@
 name: Nightly
 
 on:
-  # 00:17 in Denver in winter, 01:17 in summer: quiet, and over three hours
-  # before the servers upgrade at 04:30, enough for a late start and a long
-  # build. Off the hour, when GitHub delays schedules the most.
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
@@ -17,8 +14,6 @@ concurrency:
 
 jobs:
   update:
-    # A dispatch on another branch runs that branch's copy of this file, which
-    # would still update and move main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
@@ -32,8 +27,6 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      # The TV screensaver flake input is a private repository. Nix clones it
-      # over SSH as the runner user, with a read-only deploy key on that repo.
       - name: Let Nix fetch the private flake input
         env:
           DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
@@ -46,8 +39,6 @@ jobs:
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tv-screensaver-deploy)
           printf 'Host github.com\n  IdentityFile ~/.ssh/tv-screensaver-deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
           echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
-      # Nix's installer fetches its tarball once, without retrying, and a
-      # runner's network occasionally drops that download.
       - name: Install Nix
         id: nix
         uses: cachix/install-nix-action@v31.11.3
@@ -63,9 +54,6 @@ jobs:
         run: |
           mkdir -p ~/.config/nix
           nix eval --raw --impure -f .github/ci.nix nixConf >> ~/.config/nix/nix.conf
-      # Exit 3 means some items failed and the rest are in the tree: build and
-      # merge those, and let the report turn the run red. Any other failure
-      # means the updater broke, so nothing is built or merged.
       - name: Update
         id: update
         env:
@@ -73,15 +61,12 @@ jobs:
         run: |
           base=$(git rev-parse HEAD)
           echo "base=$base" >>"$GITHUB_OUTPUT"
-          # A step without a shell key runs as bash -e, without pipefail, so
-          # the status below would otherwise be tee's.
           set -o pipefail
           status=0
           ./update --apply 2>&1 >"$RUNNER_TEMP/summary" | tee "$RUNNER_TEMP/log" || status=$?
           echo "status=$status" >>"$GITHUB_OUTPUT"
           if (( status != 0 && status != 3 )); then exit "$status"; fi
           echo "failed=$(sed -n 's/^Failed: //p' "$RUNNER_TEMP/log")" >>"$GITHUB_OUTPUT"
-          # The summary is upstream text, so it must not be able to guess the end marker.
           delimiter="summary_$(openssl rand -hex 16)"
           { echo "summary<<$delimiter"; cat "$RUNNER_TEMP/summary"; echo "$delimiter"; } >>"$GITHUB_OUTPUT"
           git add -A -- flake.nix flake.lock nix
@@ -102,8 +87,6 @@ jobs:
     needs: update
     if: needs.update.outputs.commit
     uses: ./.github/workflows/fleet.yml
-    # Only the ceiling: fleet.yml's release job asks for write and never runs
-    # here, and its build jobs keep contents: read.
     permissions:
       contents: write
     secrets: inherit
@@ -130,9 +113,6 @@ jobs:
         with:
           name: update
           path: ${{ runner.temp }}
-      # Without --force the push succeeds only while main is still the update's
-      # parent. If someone pushed meanwhile, stop: their commit gets its own
-      # build, and the next nightly updates on top of it.
       - name: Fast-forward main
         id: main
         run: |

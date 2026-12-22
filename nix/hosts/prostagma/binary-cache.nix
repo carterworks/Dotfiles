@@ -32,7 +32,6 @@ in
         type = "local";
         path = storage;
       };
-      # The default level 8 is too slow for this host when CI pushes a closure.
       compression = {
         type = "zstd";
         level = 3;
@@ -41,9 +40,6 @@ in
     };
   };
 
-  # The module's DynamicUser adopts an existing user of this name. Without one,
-  # a reassigned UID would leave the storage directory unwritable, because it
-  # lives outside the StateDirectory that systemd re-chowns.
   users.users.atticd = {
     isSystemUser = true;
     group = "atticd";
@@ -57,8 +53,6 @@ in
     unitConfig.ConditionPathExists = "!${secretFile}";
     path = [ pkgs.openssl ];
     serviceConfig.Type = "oneshot";
-    # Without pipefail a failed openssl still writes an empty secret, which the
-    # condition above would then keep forever.
     script = ''
       set -o pipefail
       umask 077
@@ -81,9 +75,6 @@ in
     unitConfig.RequiresMountsFor = [ storage ];
   };
 
-  # Attic has no size limit, and the disk under /srv/apps also holds Postgres
-  # and Docker, so a full cache must cost only the cache. Its own Proxmox mount
-  # point would be a hard cap, but that is a change outside this repo.
   systemd.services.atticd-size-guard = {
     description = "Stop Attic before ${storage} passes ${toString sizeCapGiB} GiB";
     environment.CAP_BYTES = toString (sizeCapGiB * 1024 * 1024 * 1024);
@@ -106,9 +97,5 @@ in
     };
   };
 
-  # atticd has no way to bind to an address that only exists once tailscaled is
-  # up, so it listens everywhere and this interface rule is what keeps the port
-  # off the LAN. Tailscale Serve would need another line in the
-  # tailscale-services unit, whose `serve reset` owns all of the node's routes.
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ port ];
 }

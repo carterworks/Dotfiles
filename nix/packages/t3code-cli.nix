@@ -8,11 +8,6 @@ let
   version = "0.1.18-nightly.20261221.6587";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # The CLI is a self-contained Node SEA build. It still loads a handful of
-  # native modules and its web client from directories beside the executable,
-  # so the whole release tarball has to stay together. Upstream publishes
-  # SHA256SUMS for these assets, but fetchurl hashes keep the package
-  # independent of the checksum file's format.
   platformPackages = {
     aarch64-darwin = {
       asset = "t3-${version}-darwin-arm64.tar.gz";
@@ -59,7 +54,6 @@ packageUtils.mkPlatformBinary {
   dontUnpack = true;
   dontConfigure = true;
   dontBuild = true;
-  # Stripping breaks the Node SEA payload embedded in the launcher.
   dontStrip = true;
 
   installPhase = ''
@@ -67,10 +61,6 @@ packageUtils.mkPlatformBinary {
 
     mkdir -p "$out/lib/t3code" "$out/bin"
     tar -xzf "$src" --strip-components=1 -C "$out/lib/t3code"
-    # The tarball also carries musl builds of its native modules, which
-    # autoPatchelf cannot satisfy against glibc and the launcher never loads
-    # on a glibc host. koffi names its variant directory musl_x64 instead of
-    # suffixing the package name.
     find "$out/lib/t3code/node_modules" -depth \( -name '*-musl' -o -name 'musl_*' \) -exec rm -rf {} +
     makeWrapper "$out/lib/t3code/t3" "$out/bin/t3"
 

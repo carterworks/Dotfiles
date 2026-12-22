@@ -19,7 +19,6 @@ pkgs.stdenvNoCC.mkDerivation {
   sourceRoot = ".";
   dontConfigure = true;
   dontBuild = true;
-  # Preserve the signed bundle, including the embedded server and frameworks.
   dontFixup = true;
 
   installPhase = ''

@@ -13,9 +13,6 @@ let
   opencode2Port = 49374;
   t3Port = 3773;
 
-  # `--service` keeps the managed server's pairing password and client
-  # registration stable; the service manager owns the lifecycle, so stop it
-  # with systemctl/launchctl rather than `opencode2 service stop`.
   opencode2Args = [
     "serve"
     "--service"
@@ -24,17 +21,10 @@ let
     "--port"
     (toString opencode2Port)
   ];
-  # Clients start their own detached shared server whenever none is running or
-  # its version differs. `serve --service` then exits 0 without serving, leaving
-  # the service manager respawning forever while upgrades never reach the live
-  # server. Take the shared service over before serving.
   opencode2Service = pkgs.writeShellScript "opencode2-service" ''
     ${opencode2}/bin/opencode2 service stop || true
     exec ${opencode2}/bin/opencode2 ${lib.escapeShellArgs opencode2Args}
   '';
-  # Keep the port and origin stable: paired clients are scoped to the origin,
-  # so changing either forces every phone and desktop to pair again.
-  # Bind loopback so remote access requires Tailscale Serve or an SSH tunnel.
   t3Args = [
     "serve"
     "--mode"
@@ -61,8 +51,6 @@ let
     Install.WantedBy = [ "default.target" ];
   };
 
-  # LaunchAgents do not inherit a login shell's PATH, so start through bash's
-  # login init to pick up the path nix-darwin computes instead of baking one in.
   mkLaunchdAgent = name: executable: args: {
     enable = true;
     domain = "gui";
@@ -83,8 +71,6 @@ let
     };
   };
 
-  # Pairing is required per host and per client, and can only be done while the
-  # server is up. Keep the link command repeatable for hosts that come and go.
   t3pair = pkgs.writeShellApplication {
     name = "t3pair";
     text = ''
@@ -97,8 +83,6 @@ let
 in
 {
   home.packages = [ t3pair ];
-  # Leave Environment alone: the user manager already carries the Nix profile
-  # and system paths, and duplicating them here drifts from the live session.
   systemd.user.services.opencode2 = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
     mkSystemdService "OpenCode 2 background server" opencode2Service [ ]
   );

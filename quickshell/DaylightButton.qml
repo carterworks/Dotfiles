@@ -1,7 +1,5 @@
 import QtQuick
 
-// A day wheel: the sun rolls out of the window as the moon rolls in.
-// With reduced motion they dissolve into each other in place.
 Pressable {
     id: button
     label: Daylight.dark ? "Switch to light" : "Switch to dark"

@@ -1,5 +1,4 @@
 locals {
-  # Keys are server addresses; `id` is the row ID, used only to import.
   ntp_servers = {
     "0.debian.pool.ntp.org" = { id = 1 }
     "1.debian.pool.ntp.org" = { id = 2 }

@@ -8,8 +8,6 @@ let
   version = "1.0.5";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # The tarball is the whole product: the CLI, the guides, and the offline
-  # search index it reads from beside its own script.
   skillDirectory = "lib/modern-web-guidance/skills/modern-web-guidance";
 in
 pkgs.stdenv.mkDerivation {
@@ -44,9 +42,6 @@ pkgs.stdenv.mkDerivation {
     mkdir -p $out/lib/modern-web-guidance $out/bin $out/share/agent-skills/modern-web-guidance
     cp -R . $out/lib/modern-web-guidance
 
-    # Upstream reports which guides are searched to Google unless this is set;
-    # a search query names what the user is building. Its install, update and
-    # uninstall commands run `npx skills`, which would replace this package.
     cat > $out/bin/modern-web-guidance <<EOF
     #!${pkgs.runtimeShell}
     case "\''${1-}" in
@@ -60,10 +55,6 @@ pkgs.stdenv.mkDerivation {
     EOF
     chmod +x $out/bin/modern-web-guidance
 
-    # Upstream's skill runs `npx -y modern-web-guidance@latest`, which would
-    # bypass this pinned CLI and reach the network. Without --skill-version the
-    # CLI never tells the agent to upgrade. The grep fails the build when
-    # upstream rewords the skill so the rewrite misses.
     sed -E \
       -e 's/npx -y modern-web-guidance@latest/modern-web-guidance/g' \
       -e 's/ --skill-version [^ ]+//g' \

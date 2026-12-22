@@ -4,17 +4,10 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 
-// One controllable audio node: a physical sink/source or an application stream.
-//
-// Devices are selectable (clicking the row makes them the default); streams are
-// not. The whole row responds to the scroll wheel, which adjusts volume and
-// unmutes on an upward scroll so a muted row cannot trap the user at 0%.
 Rectangle {
     id: row
-    // Emitted when a selectable device row is clicked.
     signal activated()
     required property var node
-    // Devices can be made the default; application streams cannot.
     property bool selectable: false
     property bool selected: false
     readonly property string title: row.node.nickname
@@ -42,7 +35,6 @@ Rectangle {
         row.node.audio.volume = Math.max(0, Math.min(1, row.node.audio.volume + delta));
     }
 
-    // Under the content so controls receive clicks first.
     MouseArea {
         id: hover
         anchors.fill: parent
@@ -120,8 +112,6 @@ Rectangle {
             from: 0
             to: 1
             stepSize: 0.01
-            // Zero padding plus the custom background/handle leaves the Basic
-            // style implicit height at 0, which collapses the row.
             implicitHeight: 16
             leftPadding: 0
             rightPadding: 0
@@ -131,7 +121,6 @@ Rectangle {
             Accessible.name: "Volume for " + row.title
             onMoved: row.node.audio.volume = slider.value
 
-            // Mirror PipeWire while idle; step aside while the user drags.
             Binding {
                 target: slider
                 property: "value"

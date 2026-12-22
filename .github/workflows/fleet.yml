@@ -25,15 +25,11 @@ on:
 permissions:
   contents: read
 
-# The commit keeps a nightly's build out of the group of a push to main, which
-# would otherwise cancel it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.commit }}
   cancel-in-progress: true
 
 jobs:
-  # A finished follow-up is marked [x] rather than deleted, so the diff shows it was done,
-  # and the next change to TODO.md deletes it.
   todo:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -56,12 +52,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
-    # Only a run for main names the Environment, so a workflow edited on any
-    # other branch cannot read its secrets; GitHub also refuses the Environment
-    # to other branches.
     environment: ${{ matrix.cache && github.ref == 'refs/heads/main' && 'binary-cache' || '' }}
-    # A matrix job's outputs are merged across legs, so each host reports under
-    # its own name.
     outputs:
       scylla: ${{ steps.secrets.outputs.scylla || steps.push.outputs.scylla }}
       prostagma: ${{ steps.secrets.outputs.prostagma || steps.push.outputs.prostagma }}
@@ -103,8 +94,6 @@ jobs:
         run: |
           git fetch -q "$RUNNER_TEMP/update.bundle"
           git checkout -q --detach "$COMMIT"
-      # The TV screensaver flake input is a private repository. Nix clones it
-      # over SSH as the runner user, with a read-only deploy key on that repo.
       - name: Let Nix fetch the private flake input
         env:
           DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
@@ -117,8 +106,6 @@ jobs:
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tv-screensaver-deploy)
           printf 'Host github.com\n  IdentityFile ~/.ssh/tv-screensaver-deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
           echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
-      # Nix's installer fetches its tarball once, without retrying, and a
-      # runner's network occasionally drops that download.
       - name: Install Nix
         id: nix
         uses: cachix/install-nix-action@v31.11.3
@@ -137,15 +124,12 @@ jobs:
           nix eval --raw --impure -f .github/ci.nix nixConf >> ~/.config/nix/nix.conf
       - name: Build
         run: nix build -L ${{ matrix.target }}
-      # Evaluation is the same on any platform, so Linux can do it without a
-      # Mac runner. Import-from-derivation would need a Mac build mid-way.
       - name: Evaluate the Mac
         if: ${{ !cancelled() && matrix.name == 'checks-linux' && steps.caches.outcome == 'success' }}
         run: nix eval --raw --option allow-import-from-derivation false --impure -f .github/ci.nix mac.drvPath
       - name: Check for the binary cache secrets
         id: secrets
         if: matrix.cache && github.ref == 'refs/heads/main'
-        # Only the names of the unset ones, so this step never holds a value.
         env:
           MISSING: >-
             ${{ secrets.ATTIC_TOKEN == '' && 'ATTIC_TOKEN' || '' }}
@@ -159,11 +143,6 @@ jobs:
             echo "${{ matrix.name }}=skipped" >>"$GITHUB_OUTPUT"
             echo "::warning title=Cache push skipped::The binary-cache Environment lacks ${missing[*]} (docs/binary-cache.md), so release does not advance."
           fi
-      # The action marks its nodes ephemeral and preauthorised itself; it has
-      # no input to change that. Its cache is off because a hit installs the
-      # cached tailscale and tailscaled as root unverified, under a key any job
-      # for main can write first, including ones running unreviewed upstream
-      # code; false skips both the restore and the save.
       - uses: tailscale/github-action@v4.4.0
         id: tailnet
         if: steps.secrets.outputs.present
@@ -174,8 +153,6 @@ jobs:
           tags: tag:ci
           ping: prostagma.dropbear-tortoise.ts.net
           use-cache: "false"
-      # An unreachable cache leaves the build valid, so the job stays green and
-      # only release waits; a push that starts and fails turns the job red.
       - name: Push to the binary cache
         id: push
         if: steps.secrets.outputs.present
@@ -189,7 +166,6 @@ jobs:
             echo "::warning title=Cache unreachable::Could not join the tailnet or reach $CACHE; the build is not in the cache, so release does not advance."
             exit 0
           fi
-          # printf is a builtin, so the token never appears in an argument list.
           mkdir -p ~/.config/attic
           (umask 077; printf '[servers.prostagma]\nendpoint = "%s"\ntoken = "%s"\n' "$CACHE" "$ATTIC_TOKEN" >~/.config/attic/config.toml)
           nix run --inputs-from . nixpkgs#attic-client -- push prostagma:fleet ./result
@@ -199,14 +175,11 @@ jobs:
 
   release:
     needs: build
-    # A nightly moves main first and then release itself.
     if: github.ref == 'refs/heads/main' && !inputs.commit
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      # A skipped release job would leave the run green while the servers wait
-      # for a commit that never comes, so a host missing from the cache fails it.
       - name: Check that every host pushed
         env:
           CACHE: >-

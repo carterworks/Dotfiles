@@ -32,12 +32,8 @@ let
     text = builtins.readFile ../../../rbw/rbw-unlock-file;
   };
 
-  # rbw stops its agent, locking the vault, whenever its config changes. A
-  # store path would change with every nixpkgs bump, so point rbw at a link
-  # whose path never changes.
   pinentryLink = ".local/libexec/rbw-pinentry";
   pinentryPath = "${config.home.homeDirectory}/${pinentryLink}";
-  # Seconds without any rbw command before the agent forgets the keys.
   lockTimeout = 7200;
 in
 {
@@ -48,9 +44,6 @@ in
 
   home.file.${pinentryLink}.source = lib.getExe pinentry;
 
-  # Home Manager's programs.rbw would put the account email in this public
-  # repository, so set only the other keys and leave the email to `rbw config
-  # set email`, which survives here because nothing links over config.json.
   home.activation.rbwConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     rbwConfig="$(${lib.getExe pkgs.rbw} config show 2>/dev/null || echo '{}')"
     if [ "$(${lib.getExe pkgs.jq} -r .pinentry <<<"$rbwConfig")" != ${lib.escapeShellArg pinentryPath} ]; then

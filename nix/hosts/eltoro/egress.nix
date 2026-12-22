@@ -8,15 +8,7 @@
 let
   uplink = config.eltoro.egress.uplink;
 
-  # --- outbound egress allowlist (hermes and nix builds; root unrestricted) ---
-  # domains the agent may reach on the internet. a root-run oneshot
-  # resolves them into the `egress-allowed` ipset (refreshed every 5
-  # min, entries self-expire after 2h so dead cdn ips fall away), and
-  # firewall rules let hermes and nix builds reach only that set. cdn
-  # caveat: shared cdn ips (cloudflare/fastly) mean hermes can also
-  # reach other tenants on those ips — accepted residual.
   egressAllowedDomains = [
-    # discord (gateway, rest api, cdn, media)
     "discord.com"
     "discord.gg"
     "discordapp.com"
@@ -24,37 +16,22 @@ let
     "discord.media"
     "gateway.discord.gg"
     "cdn.discordapp.com"
-    # github (flake inputs, agent tooling)
     "github.com"
     "api.github.com"
     "codeload.github.com"
     "raw.githubusercontent.com"
     "objects.githubusercontent.com"
-    # node package registry (application development)
     "registry.npmjs.org"
-    # nix caches / channels
     "cache.nixos.org"
     "channels.nixos.org"
     "tarballs.nixos.org"
-    # exa (agent web search)
     "exa.ai"
     "api.exa.ai"
-    # deduce (daily puzzle the agent plays; every endpoint — including
-    # the POSTs for register/play/guess — lives on the deduce.fun apex,
-    # and it sits on vercel anycast, so pin the dns answer as usual)
     "deduce.fun"
-    # OpenCode Console (formerly Zen): hermes provider opencode-zen, base_url
     # https://opencode.ai/zen/v1, model deepseek-v4.1-flash
     "opencode.ai"
     "api.opencode.ai"
   ];
-  # static cidr backbone alongside the dns refresh: cdn round-robins
-  # hand out different ips per query, so dns-pinned /32s alone flap
-  # (observed: github serving 140.82.113.5 between refreshes). ranges:
-  # github (api/git/raw/objects), discord on cloudflare's dedicated
-  # 162.159.128.0/17, fastly for nix caches + objects.githubusercontent,
-  # cloudflare blocks where exa and opencode.ai live. shared-cdn caveat
-  # applies to the cloudflare blocks.
   egressAllowedCidrs = [
     "140.82.112.0/20"
     "143.55.64.0/20"
@@ -68,14 +45,10 @@ let
     "172.66.32.0/19"
   ];
 
-  # resolve the egress allowlist domains into an ipset (see
-  # egressAllowedDomains in the let block for why)
   egressAllowlistRefresh = pkgs.writeShellScript "egress-allowlist-refresh" ''
     set -euo pipefail
     ${pkgs.ipset}/bin/ipset create egress-allowed hash:net family inet timeout 7200 -exist 2>/dev/null || true
     for d in ${lib.concatStringsSep " " egressAllowedDomains}; do
-      # domain may be unresolvable — a miss must not abort the
-      # refresh (pipefail would otherwise kill the whole script)
       ( ${pkgs.getent}/bin/getent ahostsv4 "$d" 2>/dev/null || true ) |
         ${pkgs.gawk}/bin/awk '{print $1}' | ${pkgs.coreutils}/bin/sort -u |
         while read -r ip; do
@@ -88,13 +61,7 @@ let
   '';
 
   chain = "hermes-egress";
-  # Whenever the chain is down (stopped, failed or mid-reload) this rejects
-  # every new connection the agent opens, so the fence fails closed. Hooked
-  # first in OUTPUT, so whatever sits there cannot let the agent past it.
   closed = "${chain}-closed";
-  # Appending the new catch-all before deleting the old one from the head
-  # means a catch-all is in force at every moment, whichever generation
-  # wrote the old one.
   closeFence = ''
     for ipt in iptables ip6tables; do
       $ipt -w -N ${closed} 2>/dev/null || true
@@ -112,8 +79,6 @@ let
       $ipt -w -X ${closed} 2>/dev/null || true
     done
   '';
-  # Start, reload and stop all go through this, so no generation can leave
-  # rules behind that a later generation's delete commands fail to match.
   removeRules = ''
     for ipt in iptables ip6tables; do
       while $ipt -w -D OUTPUT -j ${chain} 2>/dev/null; do :; done
@@ -129,9 +94,6 @@ in
       default = "eth0";
       description = "Interface carrying hermes' internet egress. NixOS test VMs need eth1.";
     };
-    # Requires=firewall.service is met by a firewall unit that was skipped,
-    # and a boot-time start that fails before extraCommands leaves no
-    # catch-all, so units the fence must cover check the ruleset itself.
     checkHooked = lib.mkOption {
       type = lib.types.path;
       readOnly = true;
@@ -150,8 +112,6 @@ in
   config = {
     assertions = [
       {
-        # Unset, the root daemon defaults to nixbld. extraOptions is appended
-        # to nix.conf after settings, so a key there would override them.
         assertion =
           (config.nix.settings.build-users-group or "nixbld") == "nixbld"
           && !(config.nix.settings.auto-allocate-uids or false)
@@ -165,30 +125,6 @@ in
     ];
 
     networking.firewall = {
-      # The fence is an allowlist: once a packet is known to be hermes' or a
-      # Nix build's, anything not accepted below is rejected, on every
-      # interface and in both families, so a new NIC, a subnet route or an
-      # exit node on tailscale0 opens nothing. Root and every other uid are
-      # unrestricted.
-      #
-      # Nix builds run as build users in group nixbld, and fixed-output ones
-      # get the host network. Any user may ask the daemon for a build
-      # (allowed-users is *), so unfenced, hermes could fetch any address from
-      # a derivation and read the reply in the build log. Substitution runs as
-      # root and is unaffected; root's own builds here are fenced too.
-      #
-      # el toro may not initiate connections INTO the tailnet
-      # (lateral movement: herodotus/proxmox api, truenas, other
-      # agents). replies to inbound sessions (ssh, dashboard)
-      # still work via conntrack, and MagicDNS (100.100.100.100)
-      # stays reachable so *.ts.net names keep resolving.
-      # tailscale itself is unaffected: its control plane and
-      # DERP relays run over eth0, not tailscale0.
-      #
-      # internet egress: hermes may only reach ips in the
-      # egress-allowed ipset (refreshed by egress-allowlist.timer).
-      # the agent's ipv6 egress is rejected outright — allowlisted
-      # hosts all resolve over v4.
       extraCommands = ''
         ${closeFence}
         ${removeRules}
@@ -205,7 +141,6 @@ in
         iptables  -w -A ${chain} -o ${uplink} -m set --match-set egress-allowed dst -j ACCEPT
         iptables  -w -A ${chain} -j REJECT --reject-with icmp-admin-prohibited
         ip6tables -w -A ${chain} -j REJECT --reject-with icmp6-adm-prohibited
-        # hook last so a half-filled chain is never live
         iptables  -w -A OUTPUT -j ${chain}
         ip6tables -w -A OUTPUT -j ${chain}
         ${openFence}
@@ -216,9 +151,6 @@ in
       '';
     };
 
-    # resolve the egress allowlist domains into the ipset the
-    # firewall rules reference; entries expire so stale cdn ips
-    # fall away if a domain stops resolving
     systemd.services.egress-allowlist = {
       description = "Refresh hermes egress ip allowlist";
       after = [ "network-online.target" ];

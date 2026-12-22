@@ -44,7 +44,6 @@ packageUtils.mkPlatformBinary {
     cp -R . $out/lib/nub
     chmod 755 $out/lib/nub/bin/nub
     ln -s $out/lib/nub/bin/nub $out/bin/nub
-    # 0.7.0+ ships one multi-call binary; the nub/nubx verb is chosen by argv[0].
     ln -s $out/lib/nub/bin/nub $out/bin/nubx
 
     runHook postInstall

@@ -5,15 +5,12 @@ QtObject {
     id: nord
     readonly property bool dark: Daylight.dark
 
-    // Text crosses quickly at the midpoint; fading it alongside the sheet would
-    // make both the same grey halfway through.
     component Cross: SequentialAnimation {
         PauseAnimation { duration: Motion.mode * 0.3 }
         ColorAnimation { duration: Motion.mode * 0.2 }
     }
     component Fade: ColorAnimation { duration: Motion.mode; easing { type: Easing.BezierSpline; bezierCurve: Motion.ease } }
 
-    // Snow Storm by day, Polar Night after sunset.
     property color base: dark ? "#2e3440" : "#e5e9f0"
     property color surface: dark ? "#3b4252" : "#eceff4"
     property color sunken: dark ? "#434c5e" : "#d8dee9"
@@ -23,7 +20,6 @@ QtObject {
     property color text: dark ? "#e5e9f0" : "#3b4252"
     property color accent: dark ? "#88c0d0" : "#5e81ac"
     property color muted: dark ? "#c3cad7" : "#4c566a"
-    // A tint reads far stronger on a dark sheet than on a light one.
     property real washStrength: dark ? 0.45 : 1
     Behavior on base { Fade {} }
     Behavior on surface { Fade {} }

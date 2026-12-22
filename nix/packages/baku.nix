@@ -50,8 +50,6 @@ pkgs.stdenv.mkDerivation {
     ]
   );
 
-  # Optional Cycles and denoiser backends; each loads only where its vendor's
-  # runtime is installed.
   autoPatchelfIgnoreMissingDeps = [
     "libamdhip64.so.*"
     "libcuda.so.1"
@@ -61,7 +59,6 @@ pkgs.stdenv.mkDerivation {
   dontConfigure = true;
   dontBuild = true;
   dontStrip = true;
-  # Keep the signed Mach-O files byte-identical so their signatures stay valid.
   dontFixup = isDarwin;
 
   installPhase = ''
@@ -70,13 +67,8 @@ pkgs.stdenv.mkDerivation {
     mkdir -p "$out/bin" "$out/libexec/baku"
     cp -R . "$out/libexec/baku"
     ${lib.optionalString isLinux ''
-      # The bundled Vulkan loader does not search NixOS's driver directory.
-      # Nothing loads the bundled SDL3, which wants audio and X11 libraries.
       rm "$out/libexec/baku/lib/lib/"lib{SDL3,vulkan}.so*
     ''}
-    # ba finds ba-daemon and Blender beside its own path, so it needs exec
-    # rather than a symlink. Its self-update would put a second copy in
-    # ~/.local/bin that shadows this one.
     cat > "$out/bin/ba" <<SCRIPT
     #!${pkgs.runtimeShell}
     for arg; do
@@ -93,8 +85,6 @@ pkgs.stdenv.mkDerivation {
     SCRIPT
     chmod +x "$out/bin/ba"
 
-    # Upstream's skill tells agents to run the self-update blocked above. The
-    # grep fails the build when upstream rewords it so the rewrite misses.
     mkdir -p "$out/share/agent-skills"
     cp -R skills/baku "$out/share/agent-skills/baku"
     sed -i '/^\*\*Updates (CLI only):\*\*/,/^Refresh this skill/c\Nix manages `ba` and this skill; do not run `ba update`.' \

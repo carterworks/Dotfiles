@@ -3,9 +3,6 @@ import {
   id = "1"
 }
 
-# TrueNAS's self-signed certificate for the web interface (ui_certificate in
-# system.tf). Its PEM and private key are left out of the configuration; the
-# provider still reads the key into the (encrypted) state.
 resource "truenas_certificate" "default" {
   name                 = "truenas_default"
   create_type          = "CERTIFICATE_CREATE_IMPORTED"
@@ -17,7 +14,6 @@ resource "truenas_certificate" "default" {
 }
 
 locals {
-  # Which groups hold each builtin privilege; keys are the row IDs.
   privileges = {
     "1" = {
       name      = "Local Administrator"
@@ -42,9 +38,6 @@ locals {
     }
   }
 
-  # Share-level ACLs only cap what the filesystem ACLs (acls.tf) allow; both
-  # shares let everyone (S-1-1-0) through, since homeassistant writes its
-  # backups through the users share.
   smb_share_acls = {
     users = [{ ae_who_sid = "S-1-1-0", ae_type = "ALLOWED", ae_perm = "FULL" }]
     media = [{ ae_who_sid = "S-1-1-0", ae_type = "ALLOWED", ae_perm = "FULL" }]
@@ -66,7 +59,6 @@ resource "truenas_privilege" "this" {
   local_groups = each.value.groups
   ds_groups    = []
 
-  # Losing Local Administrator locks every administrator out.
   lifecycle {
     prevent_destroy = true
   }

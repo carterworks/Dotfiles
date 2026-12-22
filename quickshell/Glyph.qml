@@ -16,7 +16,6 @@ Item {
         sourceSize: Qt.size(glyph.size * 2, glyph.size * 2)
         visible: false
     }
-    // Lucide strokes are black, which colorization alone would leave black.
     MultiEffect {
         anchors.fill: parent
         source: source

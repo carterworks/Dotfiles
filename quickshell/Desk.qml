@@ -14,16 +14,13 @@ Singleton {
     readonly property int volume: Math.round((sink?.audio?.volume ?? 0) * 100)
     readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
     readonly property alias now: clock.date
-    // Qt only counts to 12 when the format also prints AM or PM.
     readonly property string time: Qt.formatDateTime(now, "h:mm AP").split(" ")[0]
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     PwObjectTracker { objects: desk.sink ? [desk.sink] : [] }
 
-    // Events arrive without geometry, so strip order needs a refresh after each.
     Connections {
         target: Hyprland
-        // Not restart(): a steady stream of events would postpone the refresh forever.
         function onRawEvent(event) { settle.start(); }
     }
     Timer {
@@ -31,7 +28,6 @@ Singleton {
         interval: 30
         onTriggered: Hyprland.refreshToplevels()
     }
-    // Swapping or resizing columns sends no event at all.
     Timer {
         interval: 500
         repeat: true
@@ -45,24 +41,20 @@ Singleton {
     function rise(window: var): real { return window.lastIpcObject.size?.[1] ?? 1; }
     function span(window: var): real { return window.lastIpcObject.size?.[0] ?? 1; }
 
-    // A window has no place in the order until its geometry arrives.
     function windowsIn(spaceId: int): var {
         return Hyprland.toplevels.values
             .filter(w => w.workspace?.id === spaceId && w.lastIpcObject.at)
             .sort((a, b) => left(a) - left(b) || top(a) - top(b));
     }
 
-    // Kept here because the list is rebuilt whenever the space changes.
     property var openFolders: []
     function toggleFolder(spaceId: int): void {
         openFolders = openFolders.includes(spaceId) ? openFolders.filter(id => id !== spaceId) : [...openFolders, spaceId];
     }
 
-    // Hyprland's own flag stays false until the first focus change after startup.
     function isActive(window: var): bool { return window?.wayland?.activated ?? false; }
 
     function appId(window: var): string { return window.wayland?.appId || window.lastIpcObject.class || ""; }
-    // The lookup is a plain call, so read the list to re-run once it has loaded.
     function entryFor(id: string): var { return DesktopEntries.applications.values.length ? DesktopEntries.heuristicLookup(id) : null; }
     function iconFor(id: string): string { return Quickshell.iconPath(entryFor(id)?.icon || id, "application-x-executable"); }
     function appName(window: var): string { return entryFor(appId(window))?.name || appId(window); }

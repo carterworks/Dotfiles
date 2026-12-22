@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Usage: rbw-unlock-file FILE
-# Unlocks rbw with the master password in FILE, without a prompt. The password
-# reaches rbw-pinentry through a private directory that only this command's
-# `rbw unlock` names (in PINENTRY_USER_DATA); the pinentry deletes the password
-# as it reads it, and this removes the directory when it exits.
 set -euo pipefail
 
 file="${1:?usage: rbw-unlock-file FILE}"

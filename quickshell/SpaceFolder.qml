@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Another occupied space. Closed, it shows the apps inside; open, its windows
-// follow it in the list.
 Pressable {
     id: folder
     required property int spaceId

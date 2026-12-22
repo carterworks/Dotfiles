@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Report dotfiles and system health for this host or the fleet.
-
-Usage:
-  status [host|fleet] [--oneline | --field NAME | --json]
-         [--complete] [--exact] [--offline] [--ref REF] [--no-color]
-"""
 
 from __future__ import annotations
 
@@ -70,7 +64,6 @@ if systemctl list-unit-files nixos-upgrade.service --no-legend 2>/dev/null | gre
 fi
 """
 
-
 @dataclass
 class HostStatus:
     host: str
@@ -103,7 +96,6 @@ class HostStatus:
             return self.failed_units == 0
         return False
 
-
 class Palette:
     def __init__(self, enabled: bool) -> None:
         self.enabled = enabled
@@ -131,20 +123,17 @@ class Palette:
     def cyan(self, text: str) -> str:
         return self.wrap("36", text)
 
-
 def parse_generation(link_target: str | None) -> int | None:
     if not link_target:
         return None
     match = re.search(r"system-(\d+)-link", link_target)
     return int(match.group(1)) if match else None
 
-
 def format_timestamp(epoch: int | None) -> str | None:
     if epoch is None:
         return None
     dt = datetime.fromtimestamp(epoch, tz=timezone.utc).astimezone()
     return dt.strftime("%Y-%m-%d %H:%M %Z")
-
 
 def format_age(epoch: int | None, now: float | None = None) -> str | None:
     if epoch is None:
@@ -162,14 +151,12 @@ def format_age(epoch: int | None, now: float | None = None) -> str | None:
     hours = (delta % 86400) // 3600
     return f"{days}d {hours}h ago" if hours else f"{days}d ago"
 
-
 def parse_revision(raw: str | None) -> tuple[str | None, bool]:
     if not raw:
         return None, False
     if raw.endswith("-dirty"):
         return raw[: -len("-dirty")] or None, True
     return raw, False
-
 
 def parse_metadata_json(text: str) -> tuple[str | None, bool, str | None, str | None]:
     text = text.strip()
@@ -186,7 +173,6 @@ def parse_metadata_json(text: str) -> tuple[str | None, bool, str | None, str | 
     branch = data.get("branch") if isinstance(data.get("branch"), str) else None
     return rev, dirty, host, branch
 
-
 def detect_local_host() -> str:
     override = os.environ.get("DOTFILES_STATUS_HOST")
     if override:
@@ -202,7 +188,6 @@ def detect_local_host() -> str:
     if name in NIX_HOSTS:
         return name
     return name
-
 
 def github_token() -> str | None:
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
@@ -223,7 +208,6 @@ def github_token() -> str | None:
             pass
     return None
 
-
 def compare_github(rev: str, ref: str, token: str | None) -> dict:
     url = f"{GITHUB_API_BASE.rstrip('/')}/repos/{REPO}/compare/{urllib.parse.quote(rev, safe='')}...{urllib.parse.quote(ref, safe='')}"
     headers = {
@@ -236,7 +220,6 @@ def compare_github(rev: str, ref: str, token: str | None) -> dict:
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
-
 def nix_env_with_token(token: str | None) -> dict[str, str]:
     env = os.environ.copy()
     if token:
@@ -244,7 +227,6 @@ def nix_env_with_token(token: str | None) -> dict[str, str]:
         prefix = f"{existing}\n" if existing else ""
         env["NIX_CONFIG"] = f"{prefix}access-tokens = github.com={token}"
     return env
-
 
 def nix_resolve_ref(ref: str, token: str | None) -> str:
     proc = subprocess.run(
@@ -262,7 +244,6 @@ def nix_resolve_ref(ref: str, token: str | None) -> str:
         raise RuntimeError(f"nix flake metadata returned no revision for {ref}")
     return rev
 
-
 def nix_eval_toplevel(host: str, revision: str, token: str | None) -> str:
     if host == "mac":
         attr = 'darwinConfigurations."Carters-MacBook-Pro".system'
@@ -278,7 +259,6 @@ def nix_eval_toplevel(host: str, revision: str, token: str | None) -> str:
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or "evaluation failed")
     return proc.stdout.strip()
-
 
 def apply_remote_check(
     status: HostStatus,
@@ -353,7 +333,6 @@ def apply_remote_check(
         status.state = "ahead"
     else:
         status.state = "in sync"
-
 
 def collect_local_nix(host: str, default_branch: str) -> HostStatus:
     kind = "darwin" if platform.system() == "Darwin" else "nixos"
@@ -462,14 +441,12 @@ def collect_local_nix(host: str, default_branch: str) -> HostStatus:
 
     return status
 
-
 def ssh_target_for(host: str) -> str | None:
     cfg = NIX_HOSTS[host]
     env_var = cfg.get("env")
     if env_var and os.environ.get(env_var):
         return os.environ[env_var]
     return cfg.get("ssh")
-
 
 def collect_remote_nix(host: str, default_branch: str) -> HostStatus:
     target = ssh_target_for(host)
@@ -540,7 +517,6 @@ def collect_remote_nix(host: str, default_branch: str) -> HostStatus:
 
     return status
 
-
 def resolve_git_main_checkout(start: Path) -> Path | None:
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
     proc = subprocess.run(
@@ -554,10 +530,7 @@ def resolve_git_main_checkout(start: Path) -> Path | None:
         return Path(proc.stdout.strip()).parent
     return None
 
-
 def main_checkout_dir() -> Path:
-    # OpenTofu hosts are applied from the main checkout, not from a worktree,
-    # because only the main checkout holds their untracked state.
     script_dir = Path(__file__).resolve().parent
     for candidate in (script_dir, Path.cwd(), Path.home() / ".config/dotfiles"):
         if not candidate.exists():
@@ -568,7 +541,6 @@ def main_checkout_dir() -> Path:
         if (candidate / "infra").is_dir():
             return candidate
     return script_dir
-
 
 def collect_tofu_host(host: str) -> HostStatus:
     cfg = TOFU_HOSTS[host]
@@ -602,7 +574,6 @@ def collect_tofu_host(host: str) -> HostStatus:
         status.state = "plan failed"
         status.error = f"run {cfg['relpath']} plan"
     return status
-
 
 def query_host(
     host: str,
@@ -651,14 +622,11 @@ def query_host(
     )
     return status
 
-
 ANSI_RE = re.compile(r"\033\[[0-9;]*m")
-
 
 def pad_ansi(text: str, width: int) -> str:
     visible = len(ANSI_RE.sub("", text))
     return text + (" " * max(0, width - visible))
-
 
 def state_badge(status: HostStatus, pal: Palette) -> str:
     if status.state == "in sync":
@@ -681,7 +649,6 @@ def state_badge(status: HostStatus, pal: Palette) -> str:
     if status.state == "not checked":
         return pal.dim("not checked")
     return pal.red(status.state)
-
 
 def format_oneline(status: HostStatus, pal: Palette) -> str:
     parts = [pal.bold(status.host), state_badge(status, pal)]
@@ -712,7 +679,6 @@ def format_oneline(status: HostStatus, pal: Palette) -> str:
     if status.error and status.state not in ("unreachable",):
         parts.append(pal.red(status.error))
     return " · ".join(parts)
-
 
 def format_pretty_single(status: HostStatus, pal: Palette) -> str:
     lines: list[str] = []
@@ -761,7 +727,6 @@ def format_pretty_single(status: HostStatus, pal: Palette) -> str:
 
     return "\n".join(lines)
 
-
 def format_pretty_fleet(statuses: list[HostStatus], pal: Palette) -> str:
     lines: list[str] = []
     for st in statuses:
@@ -794,7 +759,6 @@ def format_pretty_fleet(statuses: list[HostStatus], pal: Palette) -> str:
         lines.append(f"{pal.bold(host_col)} {pad_ansi(badge, 22)} {detail}".rstrip())
     return "\n".join(lines)
 
-
 def extract_field(status: HostStatus, name: str) -> str:
     mapping = {
         "host": status.host,
@@ -825,7 +789,6 @@ def extract_field(status: HostStatus, name: str) -> str:
     value = mapping[name]
     return "" if value is None else str(value)
 
-
 def run_fastfetch(target_host: str, local_host: str, no_color: bool) -> None:
     cmd = ["fastfetch"]
     if no_color:
@@ -845,7 +808,6 @@ def run_fastfetch(target_host: str, local_host: str, no_color: bool) -> None:
         ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={SSH_TIMEOUT}", ssh_target, remote_cmd],
         check=False,
     )
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -867,7 +829,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ref", help="Override target git branch or ref (default: main on workstations, release on servers)")
     parser.add_argument("--no-color", action="store_true", help="Disable ANSI color output")
     return parser
-
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
@@ -955,7 +916,6 @@ def main(argv: list[str] | None = None) -> int:
         print(format_pretty_single(status, pal))
 
     return 0 if status.ok() else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

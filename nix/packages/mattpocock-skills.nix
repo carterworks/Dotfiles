@@ -35,8 +35,6 @@
       "wait-what"
       "writing-for-agents"
     ] (name: "productivity/${name}")
-    # Claude Code ships its own /code-review and /prototype, and Copilot CLI
-    # its own /research; a bundled skill wins over a personal one.
     // {
       mp-code-review = "engineering/code-review";
       mp-prototype = "engineering/prototype";

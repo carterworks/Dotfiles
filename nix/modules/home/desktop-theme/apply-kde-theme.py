@@ -5,7 +5,6 @@ import shutil
 import sys
 import tempfile
 
-
 def read_config(path):
     config = configparser.ConfigParser(interpolation=None)
     config.optionxform = str
@@ -13,16 +12,12 @@ def read_config(path):
         config.read_file(file)
     return config
 
-
 def apply(path, scheme, name, base):
     path = Path(path)
     current = read_config(path if path.exists() else base)
     before = {section: dict(current[section]) for section in current.sections()}
     palette = read_config(scheme)
-    # Remove the escaped group written by the first theme preview.
     current.remove_section(r"Colors:Header\]\[Inactive")
-    # Older revisions pinned Qt Quick to the software backend here, which the
-    # KDE platform theme applies to every Qt Quick app and hides shader-drawn UI.
     current.remove_section("QtQuickRendererSettings")
     for section in palette.sections():
         if section != "General":
@@ -50,7 +45,6 @@ def apply(path, scheme, name, base):
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
-
 
 if __name__ == "__main__":
     apply(*sys.argv[1:])

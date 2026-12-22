@@ -1,6 +1,3 @@
-# prostagma's Jellyfin as the internet sees it: through the router's forward
-# to Caddy on the LAN address. `client` stands in for the internet and for a
-# server Jellyfin fetches metadata from.
 let
   fleet = import ../lib/fleet.nix;
   lan = fleet.lan.prostagma;
@@ -36,7 +33,6 @@ in
         _module.args.fleet = fleet;
         virtualisation = {
           vlans = [ 1 ];
-          # Jellyfin refuses to start with less than 2 GiB free.
           diskSize = 4096;
           memorySize = 2048;
         };
@@ -62,8 +58,6 @@ in
           };
         };
 
-        # No ACME CA and no Cloudflare here: Caddy serves the module's
-        # self-signed stand-in certificate.
         systemd.services."acme-order-renew-${certName}".enable = lib.mkForce false;
         systemd.timers."acme-renew-${certName}".enable = lib.mkForce false;
         security.acme.certs.${certName}.credentialFiles = lib.mkForce { };
@@ -75,8 +69,6 @@ in
           group = "apps";
         };
         users.groups.apps = { };
-        # Plain directories in place of the NFS shares, with something apps
-        # can read that Jellyfin must not see.
         systemd.tmpfiles.rules = [
           "d /mnt/truenas/vm-data 0775 root apps -"
           "d /mnt/truenas/vm-data/plex 0700 apps apps -"
@@ -93,7 +85,6 @@ in
         ]
         ++ map (name: "d /mnt/truenas/media/${name} 0775 apps apps -") libraries;
 
-        # Stands in for Plex and copyparty, which also run as apps.
         systemd.services.apps-stand-in = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
@@ -102,7 +93,6 @@ in
           };
         };
 
-        # Stands in for the loopback services that leave login to Caddy.
         systemd.services.loopback-stand-in = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = "${lib.getExe pkgs.python3} -m http.server --bind 127.0.0.1 9999 --directory /var/empty";
@@ -133,7 +123,6 @@ in
           ];
         };
         networking.firewall.allowedTCPPorts = [ 8080 ];
-        # Also serves the country list, in DB-IP's format.
         systemd.tmpfiles.rules = [ "d /var/www 0755 root root -" ];
         systemd.services.internet-stand-in = {
           wantedBy = [ "multi-user.target" ];
@@ -156,7 +145,6 @@ in
     through_caddy = f"--resolve {domain}:443:{lan} --cacert /tmp/root.crt"
     access_log = "/var/log/caddy/access-jellyfin.log"
 
-
     def api(machine, method, path, body=None, token=None, base="http://127.0.0.1:8096", args=""):
         """Status and decoded body of a Jellyfin API call."""
         header = auth + (f', Token="{token}"' if token else "")
@@ -169,19 +157,15 @@ in
         text = machine.succeed("cat /tmp/body")
         return status, json.loads(text) if text.startswith(("{", "[")) else text
 
-
     def login(machine, user, password, **kwargs):
         return api(machine, "POST", "/Users/AuthenticateByName", {"Username": user, "Pw": password}, **kwargs)
-
 
     def from_internet(method, path, body=None, args=""):
         return api(client, method, path, body, base=public, args=f"{through_caddy} {args}")
 
-
     def wait_for_jellyfin():
         prostagma.wait_for_unit("jellyfin.service")
         prostagma.wait_until_succeeds("curl -sf http://127.0.0.1:8096/health | grep -q Healthy", timeout=300)
-
 
     def publish_countries(*rows):
         """Serve a country list with these (first, last, country) rows."""
@@ -189,10 +173,8 @@ in
         encoded = base64.b64encode(csv.encode()).decode()
         client.succeed(f"echo {encoded} | base64 -d | gzip > /var/www/countries.csv.gz")
 
-
     def update_countries():
         return prostagma.execute("systemctl start jellyfin-countries.service")[0] == 0
-
 
     start_all()
     wait_for_jellyfin()
@@ -200,8 +182,6 @@ in
     prostagma.wait_for_unit("fail2ban.service")
     client.wait_for_unit("internet-stand-in.service")
 
-    # The internet stand-in is a US address, and the list also carries ranges
-    # that must be left out: another country's and IPv6.
     us_list = [
         ("198.51.100.0", "198.51.100.255", "US"),
         ("203.0.113.0", "203.0.113.255", "DE"),
@@ -223,8 +203,6 @@ in
         token = session["AccessToken"]
         admin_id = session["User"]["Id"]
 
-        # A library that asks for metadata next to the media, and metrics, which
-        # Caddy must hide; both take effect at the next start.
         status, _ = api(prostagma, "POST", "/Library/VirtualFolders?name=Movies&collectionType=movies&refreshLibrary=false",
             {"LibraryOptions": {"SaveLocalMetadata": True, "SaveSubtitlesWithMedia": True, "PathInfos": [{"Path": "/mnt/truenas/media/movies"}]}}, token=token)
         assert status < 300, status
@@ -317,10 +295,8 @@ in
         assert status == 200, status
         status, _ = login(client, "carter", "${adminPassword}", base=public, args=through_caddy)
         assert status == 403, status
-        # A client cannot pass for a LAN address: Caddy replaces the header.
         status, _ = login(client, "carter", "${adminPassword}", base=public, args=f"{through_caddy} -H 'X-Forwarded-For: 192.168.4.10'")
         assert status == 403, status
-        # Serve's path: loopback, carrying the tailnet address.
         status, _ = login(prostagma, "carter", "${adminPassword}", args="-H 'X-Forwarded-For: 100.100.1.1'")
         assert status == 200, status
         status, _ = login(prostagma, "carter", "${adminPassword}", args="-H 'X-Forwarded-For: 203.0.113.5'")
@@ -331,7 +307,6 @@ in
         lines = int(prostagma.succeed(f"wc -l < {access_log}"))
         from_internet("GET", f"/System/Info/Public{leak[0]}", args=leak[1])
         prostagma.wait_until_succeeds(f"test $(wc -l < {access_log}) -gt {lines}")
-        # An upstream error goes to the journal with the request.
         prostagma.succeed("systemctl stop jellyfin.service")
         status, _ = from_internet("GET", f"/System/Info/Public{leak[0]}", args=leak[1])
         assert status == 502, status
@@ -351,8 +326,6 @@ in
         assert update_countries()
         client.fail(reachable)
 
-        # A list too small to be real, or none at all, leaves the last good one
-        # in place.
         publish_countries(*us_list)
         assert update_countries()
         client.succeed(reachable)
@@ -364,14 +337,11 @@ in
         assert update_countries()
         client.succeed(reachable)
 
-        # At boot the set starts empty and is filled from the copy on disk,
-        # without waiting for the download.
         prostagma.succeed("ipset flush jellyfin-countries")
         client.fail(reachable)
         assert update_countries()
         client.succeed(reachable)
 
-        # Two months without a good list, or no list at all, fails the unit.
         cached = "/var/lib/jellyfin-countries/us.list"
         prostagma.succeed(f"touch -d '61 days ago' {cached}")
         assert not update_countries()
@@ -386,7 +356,6 @@ in
         client.succeed(reachable)
 
     with subtest("repeated failed logins ban the address, without locking the account"):
-        # Spellings Jellyfin routes to the same login but that differ in the log.
         for path in ["/Users/AuthenticateByName/", "/users/authenticate%42yname"] * 3:
             client.execute(f"curl -s -m 5 -o /dev/null {through_caddy} -H 'Authorization: {auth}' -H 'Content-Type: application/json' --data '{{\"Username\":\"family\",\"Pw\":\"wrong\"}}' {public}{path}")
         prostagma.wait_until_succeeds(f"fail2ban-client status jellyfin | grep -q {client_address}", timeout=60)

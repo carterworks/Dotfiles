@@ -12,7 +12,6 @@ let
 
   animationsDev = {
     stateDir = "${config.xdg.stateHome}/agent-skills/animations-dev";
-    # Claude Code has a hidden built-in /prototype; a built-in wins.
     renames.prototype = "ad-prototype";
     skills = [
       "ad-prototype"
@@ -35,8 +34,6 @@ let
 
   fromPackage =
     package: lib.genAttrs package.skillNames (name: "${package}/share/agent-skills/${name}");
-  # Hand-written and tool-generated skills link into the checkout, so edits
-  # apply without a switch.
   fromCheckout =
     dir:
     lib.mapAttrs (name: _: outOfStore "${checkout}/${dir}/${name}") (builtins.readDir ../../../${dir});
@@ -49,16 +46,12 @@ let
     tstack = fromPackage pkgs.tstack-skills;
     mattpocock = fromPackage pkgs.mattpocock-skills;
     modern-web-guidance.modern-web-guidance = "${pkgs.modern-web-guidance}/${pkgs.modern-web-guidance.skill}";
-    # Paid content: activation fetches it into the state folder, never into the
-    # repository or the store.
     animations-dev = lib.genAttrs animationsDev.skills (
       name: outOfStore "${animationsDev.stateDir}/current/${name}"
     );
   };
 
   skills = lib.foldl' (all: source: all // source) { } (lib.attrValues sources);
-  # Links out of the store, which Home Manager's skill options try to read at
-  # build time, where the checkout and state folder are out of reach.
   live = lib.filterAttrs (_: lib.isDerivation) skills;
   stored = lib.filterAttrs (_: source: !lib.isDerivation source) skills;
 
@@ -72,7 +65,6 @@ let
       pkgs.fnox
     ];
     text = ''
-      # The repository's store, not a personal global fnox config.
       export FNOX_CONFIG_DIR=/var/empty
       export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
 
@@ -128,8 +120,6 @@ in
     }
   ];
 
-  # OpenCode also reads ~/.claude/skills, so this one directory serves both.
-  # Claude Code comes from each host's own packages.
   programs.claude-code = {
     enable = true;
     package = null;
@@ -137,8 +127,6 @@ in
     skills = stored;
   };
 
-  # Copilot CLI stopped reading ~/.claude. Its own skills option links store
-  # directories file by file, so these are one link per skill.
   home.file =
     lib.mapAttrs' (name: source: lib.nameValuePair ".claude/skills/${name}" { inherit source; }) live
     // lib.mapAttrs' (
@@ -152,9 +140,6 @@ in
     pkgs.modern-web-guidance
   ];
 
-  # The skill-sync script this module replaced linked every skill into
-  # ~/.claude/skills from ~/.agents/skills or ~/.config/opencode/skills; those
-  # links would block Home Manager's. See TODO.md.
   home.activation.agentSkillsMigration = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
     for link in ${lib.escapeShellArg "${home}/.claude/skills"}/*; do
       [ -L "$link" ] || continue

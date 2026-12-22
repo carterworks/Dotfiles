@@ -9,7 +9,6 @@ let
   cfg = config.dotfiles.fnox;
   unitName = name: "fnox-secret-${name}";
   root = "/run/secrets";
-  # /run/secrets and every directory between it and the file, outermost first.
   directories =
     path:
     let
@@ -30,7 +29,6 @@ in
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
-            # No dot-leading components, so no "..", and nothing outside /run/secrets.
             path = lib.mkOption { type = lib.types.strMatching "/run/secrets(/[^/.][^/]*)+"; };
             file = lib.mkOption {
               type = lib.types.path;
@@ -64,7 +62,6 @@ in
       inherit (secret) requiredBy;
       before = secret.requiredBy;
       path = [ pkgs.fnox ];
-      # The global config would merge root's own fnox settings into this one.
       environment = {
         FNOX_CONFIG_DIR = "/var/empty";
         FNOX_AGE_KEY_FILE = "/etc/ssh/ssh_host_ed25519_key";
@@ -74,12 +71,8 @@ in
         RemainAfterExit = true;
         UMask = "0077";
       };
-      # Values are stored base64-encoded so that they come back byte for byte.
-      # Writing to a temporary file and renaming means a consumer never sees a
-      # partial or wrongly owned file.
       script = ''
         set -o pipefail
-        # Unlike mkdir -p, install -d also resets a directory that already exists.
         install -d -m 0700 -o root -g root ${lib.escapeShellArgs (directories secret.path)}
         tmp=$(mktemp ${lib.escapeShellArg "${secret.path}.XXXXXX"})
         trap 'rm -f "$tmp"' EXIT

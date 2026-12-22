@@ -1,8 +1,3 @@
-# Starts the "Jellyfin from outside" workflow (.github/workflows/jellyfin-outside.yml)
-# at 7 and 37 past each hour. GitHub runs this repository's scheduled
-# workflows 7 to 12 hours late, but a dispatched one within seconds. If this
-# stops, the check alerts on missing pings, and a failed run shows in the
-# host's own check (docs/monitoring.md).
 {
   config,
   lib,
@@ -15,15 +10,11 @@ let
 
   dispatch = pkgs.writeShellScript "jellyfin-outside" ''
     set -uo pipefail
-    # Through curl's config on stdin, so the token stays off the command line.
     code=$(printf 'header = "Authorization: Bearer %s"\n' "$(< "$CREDENTIALS_DIRECTORY/token")" |
       ${lib.getExe pkgs.curl} -K - -sS -m 30 --retry 5 -o /dev/null -w '%{http_code}' \
         -H 'Accept: application/vnd.github+json' \
         --data '{"ref":"main"}' \
         ${lib.escapeShellArg "${cfg.apiUrl}/repos/carterworks/Dotfiles/actions/workflows/jellyfin-outside.yml/dispatches"})
-    # Only a refused token or a wrong workflow fails the unit, which the
-    # host's check reports at once. An outage at GitHub or at home leaves the
-    # outside check without a ping, and it alerts after its grace.
     case $code in
       2??) ;;
       401 | 403 | 404 | 422)
@@ -40,7 +31,6 @@ in
   options.dotfiles.jellyfinOutside = {
     enable = lib.mkEnableOption "starting the Jellyfin outside check on a timer";
     tokenFile = lib.mkOption {
-      # A string, not a path, so a local file is never copied into the store.
       type = lib.types.str;
       default = config.dotfiles.fnox.secrets.GITHUB_DISPATCH_TOKEN.path;
       defaultText = lib.literalExpression "config.dotfiles.fnox.secrets.GITHUB_DISPATCH_TOKEN.path";

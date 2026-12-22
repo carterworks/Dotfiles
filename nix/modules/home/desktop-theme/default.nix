@@ -14,7 +14,6 @@ let
   hex = lib.removePrefix "#";
   followsSystem = cfg.darkName != null;
   dark = themes.${cfg.darkName};
-  # The themes in use, by name: one, or a light and a dark one.
   used = lib.getAttrs ([ cfg.name ] ++ lib.optional followsSystem cfg.darkName) themes;
   toolkits = lib.mapAttrs (
     name: theme:
@@ -297,7 +296,6 @@ let
       secondary_background = "${selection}"
       secondary_foreground = "${colors.text}"
     '';
-  # Zen's own numbering: 0 dark, 1 light, 2 whatever the system prefers.
   zenMode =
     if followsSystem then
       "2"
@@ -310,7 +308,6 @@ let
     lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: color: "theme[${name}]=${builtins.toJSON color}") theme.apps.btopTheme
     );
-  # What a program reads through `current` when it cannot follow the system itself.
   switchedFiles = lib.mapAttrs (
     name: theme:
     pkgs.linkFarm "desktop-theme-${name}" {
@@ -444,7 +441,6 @@ in
           {
             theme = "light:${theme.ghostty.theme},dark:${dark.ghostty.theme}";
             window-theme = "system";
-            # Every window would announce every switch.
             app-notifications = "no-config-reload";
           }
         else
@@ -463,7 +459,6 @@ in
         theme_light = theme.apps.zellij;
         theme_dark = dark.apps.zellij;
       };
-      # Unset, delta asks the terminal for its background.
       programs.delta.options = lib.mkIf (!followsSystem) { light = theme.appearance == "light"; };
       programs.btop = {
         enable = true;
@@ -472,7 +467,6 @@ in
           ${theme.apps.btop} = btopThemeText theme;
         };
       };
-      # Global values shadow old mutable universal colors without discarding them.
       programs.fish.interactiveShellInit = lib.mkAfter (
         (
           if followsSystem then
@@ -489,12 +483,11 @@ in
               __desktop_theme
             ''
           else
-            # Refresh even in terminals inheriting an already-loaded HM environment.
             fishColors theme + "\nset -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg fzfOptions}\n"
         )
       );
       programs.fzf = {
-        enableFishIntegration = false; # fzf-fish owns the bindings.
+        enableFishIntegration = false;
         defaultOptions = [
           "--cycle"
           "--layout=reverse"
@@ -649,7 +642,6 @@ in
 
       home.activation.desktopThemeKde =
         if followsSystem then
-          # Before the links that point into it, or Hyprland reloads without its colours.
           lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] "run ${lib.getExe switchTheme}"
         else
           lib.hm.dag.entryAfter [ "linkGeneration" ] ''

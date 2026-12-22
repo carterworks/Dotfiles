@@ -1,9 +1,4 @@
-# Neither step is worth refusing a stream over, so failures are only logged.
 set +e -uo pipefail
-
-# Gives a streaming session the CPU: the performance power profile, and
-# Vicinae's file indexer paused (it reached 80% of a core during stream
-# tests). Only the indexer stops; the launcher keeps answering.
 
 readonly indexer='/vicinae-file-indexer( |$)'
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/sunshine-boost

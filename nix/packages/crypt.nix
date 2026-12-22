@@ -8,10 +8,6 @@ let
   version = "0.2.7";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # anomalyco/crypt publishes its desktop builds through its own release
-  # service, not GitHub releases. The stable channel names each platform's
-  # artifact under a fixed URL, so ./update reads the version from the same
-  # feed the artifact comes from.
   channel = "https://anoma.ly/release/crypt/desktop/stable";
 
   platformPackages = {
@@ -63,7 +59,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     dontUnpack = true;
     dontConfigure = true;
     dontBuild = true;
-    # Keep the notarised bundle byte-identical so its signature stays valid.
     dontFixup = true;
 
     installPhase = ''
@@ -71,8 +66,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
 
       mkdir -p "$out/Applications" "$out/bin"
       unzip -q "$src" -d "$out/Applications"
-      # The bundle is a multicall binary that dispatches on argv[0], as its
-      # Helpers/inboxctl symlink does.
       makeWrapper "$out/Applications/Crypt.app/Contents/MacOS/inbox" "$out/bin/inbox"
       makeWrapper "$out/Applications/Crypt.app/Contents/MacOS/inbox" "$out/bin/inboxctl" \
         --argv0 inboxctl
@@ -81,9 +74,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     '';
 
     doInstallCheck = true;
-    # Do not execute the notarised .app inside $out: macOS attaches the
-    # SIP-protected com.apple.macl xattr on launch, which makes Nix's
-    # post-build chflags fail with EPERM.
     installCheckPhase = ''
       runHook preInstallCheck
 
@@ -98,9 +88,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
   }
 else
   let
-    # Libraries loaded via dlopen rather than DT_NEEDED: wgpu-native dlopens
-    # Vulkan, EGL and Wayland-EGL; inbox dlopens GTK3 for native dialogs and
-    # libsecret for the Secret Service keyring.
     dlopenLibraries = with pkgs; [
       gtk3
       libglvnd
@@ -145,8 +132,6 @@ else
 
       dpkg-deb --extract "$src" "$TMPDIR/deb"
 
-      # The binary finds its web UI as ../share/crypt/web next to bin/, and
-      # libwgpu_native through its $ORIGIN/../lib/crypt RUNPATH.
       install -Dm755 "$TMPDIR/deb/usr/bin/inbox" "$out/bin/inbox"
       ln -s inbox "$out/bin/inboxctl"
       install -Dm755 "$TMPDIR/deb/usr/lib/crypt/libwgpu_native.so" "$out/lib/crypt/libwgpu_native.so"
@@ -164,9 +149,6 @@ else
       runHook postInstall
     '';
 
-    # dlopen searches the calling object's RUNPATH rather than the executable's,
-    # and autoPatchelfHook's runtimeDependencies only patches executables;
-    # appendRunpaths covers both bin/inbox and libwgpu_native.so.
     appendRunpaths = [
       "$ORIGIN/../lib/crypt"
     ]

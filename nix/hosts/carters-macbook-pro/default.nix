@@ -8,8 +8,6 @@
 }:
 
 let
-  # Pinned to 0.1.9: newer kubelogin does not persist the Ethos device-code
-  # token, so every kubectl call re-prompts a browser login. 0.1.9 caches it.
   # https://wiki.corp.adobe.com/spaces/ethos/pages/1710311412 (section 2.1.1)
   kubelogin = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "kubelogin";
@@ -42,8 +40,6 @@ in
       home.file.".config/rex/init.lua" = config.lib.dotfiles.link "rex/init.lua";
       home.file."Library/Application Support/Spaceman/config.toml" =
         config.lib.dotfiles.link "spaceman/config.toml";
-      # nix-darwin's trackpad module does not write ByHost NSGlobalDomain, and
-      # CustomUserPreferences would replace the entire AppleSymbolicHotKeys dict.
       home.activation.spacemanMacosDefaults = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run /usr/bin/defaults -currentHost write -g com.apple.trackpad.threeFingerHorizSwipeGesture -int 0
         run /usr/bin/defaults -currentHost write -g com.apple.trackpad.fourFingerHorizSwipeGesture -int 2
@@ -69,7 +65,6 @@ in
     openspec
     python3
     rex-client
-    # The base package enables Metal by default on aarch64-darwin.
     stable-diffusion-cpp
     vault-bin
     vorssaint
@@ -109,7 +104,6 @@ in
   };
 
   programs.fish.enable = true;
-  # Lets `chsh` make Nix's bash the login shell; macOS's /bin/bash is 3.2.
   environment.shells = [ pkgs.bashInteractive ];
 
   system.primaryUser = "cmcbride";
@@ -117,10 +111,7 @@ in
   security.pam.services.sudo_local.touchIdAuth = true;
 
   system.defaults = {
-    # Hex runs from the read-only Nix store; ./update bumps it instead.
     CustomUserPreferences."anomaly.hex".DisableUpdates = true;
-    # Likewise for Helium and Rex, which Sparkle would otherwise try to
-    # replace.
     CustomUserPreferences."net.imput.helium" = {
       SUEnableAutomaticChecks = false;
       SUAutomaticallyUpdate = false;

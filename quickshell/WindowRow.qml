@@ -7,7 +7,6 @@ Pressable {
     property int inset: 0
     readonly property string liveTitle: window?.title ?? ""
     readonly property string liveApp: window ? Desk.appId(window) : ""
-    // The window is gone before its row has faded out, so hold on to what it said.
     property string title
     property string app
     onLiveTitleChanged: if (window) title = liveTitle

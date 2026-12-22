@@ -154,7 +154,6 @@ let
       reverse_proxy 127.0.0.1:3003
     }
 
-
     handle {
       root * ${prostagmaDirectory}
       file_server
@@ -179,9 +178,6 @@ in
     ./tv-screensaver.nix
   ];
 
-  # prostagma is a tagged node, so Rex's owner-only tailnet admission would admit
-  # nobody. Widening it would let every tailnet member and shared user in; Rex
-  # reaches it over SSH instead.
   dotfiles.rex.tailnet = false;
 
   home-manager.users.carter = ./home.nix;
@@ -193,8 +189,6 @@ in
     max-free = 10 * 1024 * 1024 * 1024;
   };
 
-  # The root disk is 50G. Time-based GC alone lets a busy rebuild week pin
-  # several full system closures, so also cap the system profile.
   systemd.services.nix-gc.preStart = ''
     ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3
   '';
@@ -231,37 +225,17 @@ in
   networking.hostName = "prostagma";
   networking.firewall.allowedTCPPorts = [
     copypartyPort
-    # Immich, temporarily reachable on the LAN for the Mac (see the listener in
-    # services.immich below and the watch item in TODO.md).
     immichPort
   ];
 
-  # Most /mnt/truenas exports root-squash root, so tmpfiles must never create,
-  # chmod or chown anything there: a single failure makes systemd-tmpfiles
-  # exit non-zero, which aborts switch-to-configuration *after* it has already
-  # stopped changed units, leaving them stopped.
-  #
-  # Rules here exist mainly to neutralise rules that app modules generate from
-  # their own options. systemd-tmpfiles deduplicates per path *and* type, with
-  # the first (highest-precedence) file winning, so an override must repeat the
-  # module's own type or both will run. `d` with "-" metadata only ever changes
-  # what is missing, which is a no-op when the directory already exists.
-  #
-  # Do not reintroduce an "A+" rule here: this export does not support POSIX
-  # ACLs, so setfacl fails with EOPNOTSUPP after walking ~500k entries on every
-  # activation. The copyparty service user can already read that directory.
   systemd.tmpfiles.rules = [
-    # Local directories on the container root filesystem (mountpoint parents).
     "d /mnt/truenas 0755 root root -"
     "d /mnt/truenas/media-direct 0755 root root -"
     "d /mnt/truenas/syncthing-root 0755 root root -"
     "d /mnt/truenas/syncthing-root/media 0755 root root -"
-    # Only root may pass, so of everything on prostagma only Backrest, which
-    # gets it as a bind mount, reaches the root-mapped users export.
     "d /mnt/truenas/private 0700 root root -"
     "d /srv/apps/immich-cache 0750 immich apps -"
 
-    # NFS-backed paths and the directories inside them: verify only.
     "d /mnt/truenas/media - - - -"
     "e /mnt/truenas/media-direct/tvshows - - - -"
     "e /mnt/truenas/media-direct/movies - - - -"
@@ -276,15 +250,12 @@ in
     "e /mnt/truenas/immich - - - -"
   ];
 
-  # The clean pass opens every directory those rules name, and root cannot
-  # open the root-squashed NFS paths, so it failed every day.
   systemd.services.systemd-tmpfiles-clean.serviceConfig.ExecStart = [
     ""
     "${config.systemd.package}/bin/systemd-tmpfiles --clean --exclude-prefix=/mnt/truenas"
   ];
 
   fileSystems = {
-    # Backrest's read-only view of every home (docs/truenas.md).
     "/mnt/truenas/private/users" = {
       device = "${truenas}:/mnt/reservoir/users";
       fsType = "nfs";
@@ -333,9 +304,6 @@ in
       PasswordAuthentication = false;
       PermitEmptyPasswords = "no";
       PermitRootLogin = "prohibit-password";
-      # NixOS's default allows only the -etm MACs; the Rex iOS app, which
-      # reaches prostagma over SSH (dotfiles.rex.tailnet is off), needs
-      # hmac-sha2-256.
       Macs = [
         "hmac-sha2-512-etm@openssh.com"
         "hmac-sha2-256-etm@openssh.com"
@@ -345,7 +313,6 @@ in
     };
   };
 
-  # Authenticated by hand (`tailscale up`); by choice no auth key is stored.
   services.tailscale = {
     enable = true;
     useRoutingFeatures = "both";
@@ -384,43 +351,22 @@ in
       "$tailscale" serve --bg --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:jellyfin --https=443 http://127.0.0.1:8096
       "$tailscale" serve --service=svc:immich --https=443 http://127.0.0.1:${toString immichPort}
-      # These are gated: Caddy on 127.0.0.1:80 performs the Authelia
-      # forward-auth check and then proxies to the application's own loopback
-      # port. Pointing Serve at the application directly would bypass the
-      # gate, and every application port is loopback-only with no firewall
-      # allowance, so Serve is the sole ingress.
       "$tailscale" serve --service=svc:bazarr --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:qbittorrent --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:sonarr --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:radarr --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:prowlarr --https=443 http://127.0.0.1:80
 
-      # Not gated: Audiobookshelf authenticates with OIDC instead, and the
-      # media servers have no proxy-auth mode.
       "$tailscale" serve --service=svc:audiobookshelf --https=443 http://127.0.0.1:13378
 
-      # Authelia portal and OpenID Connect issuer. Applications in
-      # containers call the token endpoint server-side over the tailnet
-      # address, which is why 8443 is also allowed through the firewall.
       "$tailscale" serve --bg --https=8443 http://127.0.0.1:9091
 
-      # Authelia as a Tailscale Service: the MagicDNS name without a port,
-      # which is the issuer prefix for OpenID Connect clients.
       "$tailscale" serve --service=svc:authelia --https=443 http://127.0.0.1:9091
 
-      # Backrest, gated like the others. Kept last because the unit runs under
-      # `set -e` and this Service needs admin approval in the tailnet before the
-      # route is accepted; a failure here must not strand the routes above.
       "$tailscale" serve --service=svc:backrest --https=443 http://127.0.0.1:80
 
-      # PodMaker's UI is gated by Caddy/Authelia; its feed, media, and artwork
-      # paths bypass the gate so podcast apps can subscribe. Kept last for the
-      # same Service-approval reason as Backrest.
       "$tailscale" serve --service=svc:podmaker --https=443 http://127.0.0.1:80
 
-      # Beszel's dashboard, gated like the others; its agents' WebSocket path
-      # bypasses the gate (see sso.nix). Last for the same Service-approval
-      # reason as Backrest.
       "$tailscale" serve --service=svc:beszel --https=443 http://127.0.0.1:80
 
     '';
@@ -438,11 +384,6 @@ in
 
   services.immich = {
     enable = true;
-    # Normally loopback-only, with Tailscale Serve as the sole ingress: a LAN-
-    # or tailnet-reachable port would bypass any authentication layer placed in
-    # front of the proxy. Temporarily bound to every interface so the Mac can
-    # reach it over the LAN while it is off the tailnet; revert this and the
-    # firewall allowance when the Mac is back on the tailnet (TODO.md).
     host = "0.0.0.0";
     port = immichPort;
     mediaLocation = "/mnt/truenas/immich";
@@ -461,9 +402,6 @@ in
   };
   systemd.services.immich-server.unitConfig.RequiresMountsFor = [ "/mnt/truenas/immich" ];
 
-  # Intel iGPU drivers for jellyfin QSV transcodes (and immich machine learning).
-  # libva and libvpl find these via /run/opengl-driver, which hardware.graphics
-  # creates; it must come from the module system, not from plex's bundled libs.
   hardware.graphics = {
     enable = true;
     extraPackages = with pkgs; [
@@ -538,18 +476,11 @@ in
           A = [ "@admins" ];
         };
       };
-      # A "/media/photos" volume pointing at /mnt/truenas/media/photos was
-      # removed: that path cannot exist (the media export is root-squashed, so
-      # nothing here can create directories inside it) and no client ever used
-      # it. Point a volume at /mnt/truenas/photos instead if the photos export
-      # should be served, and provision that directory as the service user.
     };
   };
   systemd.services.copyparty.unitConfig.RequiresMountsFor = [
     "/mnt/truenas/media"
   ];
-  # The service reads these as apps from its own empty root, which is why
-  # the owners and modes still matter although /run/secrets is root-only.
   dotfiles.fnox.secrets.COPYPARTY_ALEX_PASSWORD = {
     path = "/run/secrets/copyparty/alex_password";
     mode = "0644";
@@ -611,8 +542,6 @@ in
     }
   ];
 
-  # Immich writes its photos to NFS as this uid, so a reinstall must not hand
-  # it a different one; 996 is what the dynamic allocation chose.
   users.users.immich = {
     uid = 996;
     extraGroups = [

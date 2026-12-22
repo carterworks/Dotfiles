@@ -61,7 +61,6 @@ let
       inactiveForeground = rgb colors.muted;
     };
   };
-  # Breeze's public named-color interface, also used by kde-gtk-config.
   gtkColors = {
     theme_bg_color = colors.background;
     theme_fg_color = colors.text;
@@ -169,7 +168,6 @@ let
 in
 {
   inherit scheme;
-  # KConfig nested groups use literal ][ separators, not INI escaping.
   kde = lib.generators.toINI { mkSectionName = section: section; } scheme;
   gtk =
     lib.concatStringsSep "\n" (
