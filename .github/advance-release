@@ -11,5 +11,5 @@ if git fetch -q origin "${branch}" 2>/dev/null && git merge-base --is-ancestor "
   echo "${branch} already contains ${commit}"
   exit 0
 fi
-echo "::error title=release did not move::GitHub refused to move ${branch} to ${commit}; the push output above says why. If it says the workflow token may not update workflows, the commits between ${branch} and ${commit} change .github/workflows, which only you can push: git push git@github.com:carterworks/dotfiles.git ${commit}:refs/heads/${branch} (docs/ci.md, \"When release does not move\")."
+echo "::error title=release did not move::GitHub refused to move ${branch} to ${commit}; the push output above says why. If it says the workflow token may not update workflows, the commits between ${branch} and ${commit} change .github/workflows, which only you can push: git push git@github.com:carterworks/dotfiles.git ${commit}:refs/heads/${branch}."
 exit 1

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n "${DEPLOY_KEY:-}" ]]; then
+  install -d -m 0700 ~/.ssh
+  (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tv-screensaver-deploy)
+  printf 'Host github.com\n  IdentityFile ~/.ssh/tv-screensaver-deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+  echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
+else
+  echo "::warning title=No deploy key::TV_SCREENSAVER_DEPLOY_KEY is not set, so the tv-screensaver input cannot be fetched."
+fi
+
+mkdir -p ~/.config/nix
+nix eval --raw --impure -f .github/ci.nix nixConf >> ~/.config/nix/nix.conf
