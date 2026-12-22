@@ -60,6 +60,7 @@ in
 
   environment.systemPackages = with pkgs; [
     awscli2
+    baku
     crypt
     github-copilot-cli
     hex

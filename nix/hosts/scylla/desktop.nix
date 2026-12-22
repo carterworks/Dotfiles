@@ -131,6 +131,7 @@ in
   fonts.packages = [ pkgs.nerd-fonts.iosevka ];
 
   environment.systemPackages = with pkgs; [
+    baku
     bambu-studio
     bibata-cursors
     crypt
