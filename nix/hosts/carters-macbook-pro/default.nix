@@ -112,6 +112,7 @@ in
 
   system.defaults = {
     CustomUserPreferences."anomaly.hex".DisableUpdates = true;
+    CustomUserPreferences."dev.isocast.release".SUEnableAutomaticChecks = false;
     CustomUserPreferences."net.imput.helium" = {
       SUEnableAutomaticChecks = false;
       SUAutomaticallyUpdate = false;

@@ -25,6 +25,7 @@ in
   fnox = localPackage ./fnox.nix;
   helium = localPackage ./helium.nix;
   hex = final.callPackage ./hex.nix { hexSource = inputs.hex; };
+  isocast = localPackage ./isocast.nix;
   klad = final.callPackage ./klad.nix { kladSource = inputs.klad; };
   mattpocock-skills = final.callPackage ./mattpocock-skills.nix { inherit inputs; };
   modern-web-guidance = localPackage ./modern-web-guidance.nix;

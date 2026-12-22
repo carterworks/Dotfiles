@@ -23,6 +23,7 @@
     home-assistant-cli
     hunk
     hyperfine
+    isocast
     klad
     lsof
     markdown-oxide
