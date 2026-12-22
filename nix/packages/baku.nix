@@ -93,6 +93,18 @@ pkgs.stdenv.mkDerivation {
     SCRIPT
     chmod +x "$out/bin/ba"
 
+    # Upstream's skill tells agents to run the self-update blocked above. The
+    # grep fails the build when upstream rewords it so the rewrite misses.
+    mkdir -p "$out/share/agent-skills"
+    cp -R skills/baku "$out/share/agent-skills/baku"
+    sed -i '/^\*\*Updates (CLI only):\*\*/,/^Refresh this skill/c\Nix manages `ba` and this skill; do not run `ba update`.' \
+      "$out/share/agent-skills/baku/SKILL.md"
+    if grep -rE 'ba update (--|to)|`ba update` to|Refresh this skill' "$out/share/agent-skills/baku" \
+      || ! grep -q '^Nix manages `ba`' "$out/share/agent-skills/baku/SKILL.md"; then
+      echo "baku's SKILL.md no longer matches the rewrite" >&2
+      exit 1
+    fi
+
     runHook postInstall
   '';
 
@@ -107,14 +119,17 @@ pkgs.stdenv.mkDerivation {
     runHook postInstallCheck
   '';
 
-  passthru.updateInfo = {
-    source = "github-release";
-    owner = "anomalyco";
-    repo = "baku";
-    tagPrefix = "v";
-    requiredAssets = map (platformPackage: "^baku-[0-9.]+-${lib.escapeRegex platformPackage.asset}$") (
-      builtins.attrValues platformPackages
-    );
+  passthru = {
+    skillNames = [ "baku" ];
+    updateInfo = {
+      source = "github-release";
+      owner = "anomalyco";
+      repo = "baku";
+      tagPrefix = "v";
+      requiredAssets = map (platformPackage: "^baku-[0-9.]+-${lib.escapeRegex platformPackage.asset}$") (
+        builtins.attrValues platformPackages
+      );
+    };
   };
 
   meta = {

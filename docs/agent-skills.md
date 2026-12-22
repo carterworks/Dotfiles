@@ -5,6 +5,7 @@ on both workstations. `nix/modules/home/agent-skills.nix` holds where they go
 and their sources: `agents/skills/personal/` and `agents/skills/generated/` as
 live links, [tstack](https://github.com/t3dotgg/tstack),
 [Matt Pocock's skills](https://github.com/mattpocock/skills),
+[Baku](https://github.com/anomalyco/baku),
 [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance)
 and [animations.dev](https://animations.dev), each from its package file in
 `nix/packages/`.

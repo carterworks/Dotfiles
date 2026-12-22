@@ -44,6 +44,7 @@ let
   sources = {
     personal = fromCheckout "agents/skills/personal";
     generated = fromCheckout "agents/skills/generated";
+    baku = fromPackage pkgs.baku;
     tstack = fromPackage pkgs.tstack-skills;
     mattpocock = fromPackage pkgs.mattpocock-skills;
     modern-web-guidance.modern-web-guidance = "${pkgs.modern-web-guidance}/${pkgs.modern-web-guidance.skill}";
