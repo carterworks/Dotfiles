@@ -63,6 +63,7 @@ in
       before = secret.requiredBy;
       path = [ pkgs.fnox ];
       environment = {
+        # Keeps root's own fnox settings out.
         FNOX_CONFIG_DIR = "/var/empty";
         FNOX_AGE_KEY_FILE = "/etc/ssh/ssh_host_ed25519_key";
       };

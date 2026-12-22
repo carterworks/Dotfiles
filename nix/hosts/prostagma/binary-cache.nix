@@ -40,6 +40,7 @@ in
     };
   };
 
+  # A fixed user: a reassigned DynamicUser uid could not write the storage.
   users.users.atticd = {
     isSystemUser = true;
     group = "atticd";
@@ -84,7 +85,7 @@ in
       used="$(du -sB1 ${storage} | cut -f1)"
       if [ "$used" -gt "$CAP_BYTES" ]; then
         systemctl stop atticd.service
-        echo "Stopped atticd: ${storage} uses $((used >> 30)) GiB, over the $((CAP_BYTES >> 30)) GiB cap. See \"Size cap\" in docs/binary-cache.md." >&2
+        echo "Stopped atticd: ${storage} uses $((used >> 30)) GiB, over the $((CAP_BYTES >> 30)) GiB cap. Raise sizeCapGiB or shorten the retention, deploy, then start atticd." >&2
         exit 1
       fi
     '';
@@ -97,5 +98,6 @@ in
     };
   };
 
+  # atticd cannot bind to the tailnet address, so this rule alone keeps the port off the LAN.
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ port ];
 }

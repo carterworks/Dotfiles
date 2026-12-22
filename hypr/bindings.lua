@@ -5,6 +5,7 @@ hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd("uwsm app -- ghostty"))
 hl.bind(mod .. " + SHIFT + F", hl.dsp.exec_cmd("uwsm app -- dolphin"))
 hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd("uwsm app -- spotify"))
 hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("uwsm app -- helium.desktop"))
+-- The name ends in programs.hex.shortcut from nix/hosts/scylla/home.nix; change both.
 hl.bind("ALT + Space", hl.dsp.global("anomaly.hex:dictation-ALT-space"))
 hl.bind("ALT + Escape", hl.dsp.global("anomaly.hex:cancel-dictation"))
 hl.bind("CTRL + Space", hl.dsp.exec_cmd("vicinae toggle"))

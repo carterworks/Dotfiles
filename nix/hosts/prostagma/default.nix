@@ -69,13 +69,6 @@ let
         <main>
           <nav aria-label="Prostagma services">
             <ul>
-              <!--
-                Audiobookshelf bakes /audiobookshelf into its client bundle
-                (<base href> and asset paths), so that prefix is the canonical
-                URL. The bare host still renders, but its login callback is
-                rejected as being outside the router base path, which breaks
-                the SSO button.
-              -->
               <li><a href="https://audiobookshelf.${tailnetDomain}/audiobookshelf/">Audiobookshelf</a></li>
               <li><a href="https://backrest.${tailnetDomain}/">Backrest</a></li>
               <li><a href="https://bazarr.${tailnetDomain}/">Bazarr</a></li>
@@ -178,6 +171,7 @@ in
     ./tv-screensaver.nix
   ];
 
+  # prostagma is a tagged node: Rex's tailnet admission would admit nobody, or everybody.
   dotfiles.rex.tailnet = false;
 
   home-manager.users.carter = ./home.nix;
@@ -228,11 +222,13 @@ in
     immichPort
   ];
 
+  # Never write under /mnt/truenas (root-squashed, no POSIX ACLs): one failure aborts activation with units stopped.
   systemd.tmpfiles.rules = [
     "d /mnt/truenas 0755 root root -"
     "d /mnt/truenas/media-direct 0755 root root -"
     "d /mnt/truenas/syncthing-root 0755 root root -"
     "d /mnt/truenas/syncthing-root/media 0755 root root -"
+    # Root only: every home on TrueNAS is mounted below this for Backrest.
     "d /mnt/truenas/private 0700 root root -"
     "d /srv/apps/immich-cache 0750 immich apps -"
 
@@ -304,6 +300,7 @@ in
       PasswordAuthentication = false;
       PermitEmptyPasswords = "no";
       PermitRootLogin = "prohibit-password";
+      # The Rex iOS app needs hmac-sha2-256, which NixOS leaves out.
       Macs = [
         "hmac-sha2-512-etm@openssh.com"
         "hmac-sha2-256-etm@openssh.com"
@@ -344,6 +341,7 @@ in
       RemainAfterExit = true;
     };
 
+    # Gated apps go to Caddy on :80, which asks Authelia; pointing Serve at the app itself bypasses the login.
     script = ''
       tailscale=${pkgs.tailscale}/bin/tailscale
 
@@ -384,6 +382,7 @@ in
 
   services.immich = {
     enable = true;
+    # Temporary, for the Mac over the LAN; TODO.md says when to revert it.
     host = "0.0.0.0";
     port = immichPort;
     mediaLocation = "/mnt/truenas/immich";
@@ -543,6 +542,7 @@ in
   ];
 
   users.users.immich = {
+    # Never renumber: Immich's photos on NFS are owned by this uid.
     uid = 996;
     extraGroups = [
       "video"

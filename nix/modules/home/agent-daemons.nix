@@ -11,6 +11,7 @@ let
   t3 = pkgs.t3code-cli;
 
   opencode2Port = 49374;
+  # Keep the port: paired clients are bound to the origin and would all have to pair again.
   t3Port = 3773;
 
   opencode2Args = [
@@ -21,6 +22,7 @@ let
     "--port"
     (toString opencode2Port)
   ];
+  # Clients start their own detached server, which makes this one exit; take it over first.
   opencode2Service = pkgs.writeShellScript "opencode2-service" ''
     ${opencode2}/bin/opencode2 service stop || true
     exec ${opencode2}/bin/opencode2 ${lib.escapeShellArgs opencode2Args}

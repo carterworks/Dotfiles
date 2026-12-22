@@ -22,6 +22,7 @@ let
       carter:
         displayname: Carter McBride
         password: "$argon2id$v=19$m=65536,t=3,p=4$jCWL8KuanYCGLrfjxBrx/Q$ALGHnP4lj8IzqrDWJxu5t1UMAFYc6lbayM0bt2QZxgE"
+        # Immich matches the login to its account by this address.
         email: carter@carter.works
         groups:
           - admins
@@ -56,6 +57,7 @@ let
     }
 
     {
+      # Backrest has no login of its own and reads every home: this gate is its only lock.
       name = "backrest";
       port = 9898;
       adminsOnly = true;
@@ -161,6 +163,7 @@ in
             "email"
           ];
 
+          # Authelia 4.39 fails to save the consent session for this flow.
           consent_mode = "implicit";
         }
 

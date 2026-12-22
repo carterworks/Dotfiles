@@ -61,6 +61,7 @@ in
     autostart = true;
     installModel = true;
     package = pkgs.hex;
+    # hypr/bindings.lua names the portal shortcut by this trigger; change both.
     shortcut = "option+space";
   };
 

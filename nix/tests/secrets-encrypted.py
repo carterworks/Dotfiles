@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import re
 import sys
 import tomllib
@@ -6,10 +7,28 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 store = root / "secrets/fnox.toml"
-AGE = b"age-encryption.org/v1\n"
 SECRET_KEY = b"AGE-SECRET" + b"-KEY-"
 RECIPIENT = re.compile(r"age1[02-9ac-hj-np-z]{58}|age1pq1[02-9ac-hj-np-z]{1952}|ssh-ed25519 AAAA[\w+/=]+( \S+)?")
+AGE_FILE = re.compile(rb"age-encryption\.org/v1\n(->.*?\n)--- [\w+/]{43}\n.{32,}", re.S)
 errors = []
+
+
+def expected_stanza(recipient):
+    if recipient.startswith("ssh-ed25519 "):
+        digest = hashlib.sha256(base64.b64decode(recipient.split()[1])).digest()
+        return "ssh-ed25519 " + base64.b64encode(digest[:4]).decode().rstrip("=")
+    return "mlkem768x25519" if recipient.startswith("age1pq1") else "X25519"
+
+
+def stanzas(value):
+    header, _, body = value.removeprefix("fnox-age-batch-v1:").partition(":")
+    base64.b64decode(body, validate=True)
+    age_file = AGE_FILE.fullmatch(base64.b64decode(header, validate=True))
+    if not age_file:
+        raise ValueError
+    found = re.findall(r"^-> (X25519|mlkem768x25519|ssh-ed25519 \S+|(?!\S+-grease\b)\S+)", age_file[1].decode(), re.M)
+    return sorted(found)
+
 
 raw = store.read_text()
 config = tomllib.loads(raw)
@@ -23,13 +42,12 @@ for name, provider in config["providers"].items():
         errors.append(f"provider {name}: only type and public-key recipients")
 for name, secret in config["secrets"].items():
     try:
-        header, _, body = secret["value"].removeprefix("fnox-age-batch-v1:").partition(":")
-        base64.b64decode(body, validate=True)
-        encrypted = base64.b64decode(header, validate=True).startswith(AGE)
+        recipients = config["providers"][secret["provider"]]["recipients"]
+        valid = set(secret) == {"provider", "value"} and stanzas(secret["value"]) == sorted(map(expected_stanza, recipients))
     except (KeyError, ValueError):
-        encrypted = False
-    if not encrypted or set(secret) != {"provider", "value"} or secret["provider"] not in config["providers"]:
-        errors.append(f"secret {name}: not age ciphertext for a declared provider")
+        valid = False
+    if not valid:
+        errors.append(f"secret {name}: not age ciphertext for exactly its provider's recipients")
 
 for path in root.rglob("*"):
     if ".git" in path.parts or path == store or path.is_symlink() or not path.is_file():

@@ -53,6 +53,7 @@ let
     ];
   };
 
+  # With module-rt the kernel kills Hex when it opens a sound device.
   pipewireClientConfig = pkgs.runCommand "hex-pipewire-client.conf" { } ''
     install -Dm644 ${pkgs.pipewire}/share/pipewire/client.conf $out/client.conf
     substituteInPlace $out/client.conf \

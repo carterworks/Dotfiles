@@ -19,6 +19,7 @@ import {
   id       = each.value.id
 }
 
+# Never set force_destroy.
 resource "truenas_pool" "this" {
   for_each = local.pools
 

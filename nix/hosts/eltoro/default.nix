@@ -36,6 +36,7 @@ let
   '';
 
   hermesService = lib.recursiveUpdate {
+    # The egress fence is the agent's security boundary: never let a hermes unit run without it.
     requires = [ "firewall.service" ];
     after = [
       "network-online.target"
@@ -102,6 +103,7 @@ in
 
   users.groups.hermes.gid = 993;
   users.users.hermes = {
+    # Never renumber: the firewall rules match this uid.
     uid = 995;
     isSystemUser = true;
     group = "hermes";
@@ -152,6 +154,7 @@ in
 
   services.tailscale.enable = true;
   systemd.services.tailscaled.serviceConfig.ExecStartPost =
+    # tailscaled makes its socket world-writable, which would let hermes undo its own network isolation.
     "+/run/current-system/sw/bin/chmod 0600 /run/tailscale/tailscaled.sock";
   networking.firewall = {
     enable = true;
@@ -188,6 +191,7 @@ in
     description = "Hermes Agent Gateway";
     environment = {
       MESSAGING_CWD = "/var/lib/hermes/workspace";
+      # Safe only because the egress fence and the Proxmox firewall contain the agent.
       HERMES_YOLO_MODE = "1";
     };
     serviceConfig = {
@@ -196,7 +200,6 @@ in
     };
   };
 
-  # hermes dashboard (http://eltoro:9119 from the tailnet)
   systemd.services.hermes-dashboard = hermesService {
     description = "Hermes Agent Web Dashboard";
     serviceConfig = {

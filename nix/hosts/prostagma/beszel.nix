@@ -9,6 +9,7 @@ let
   inherit (import ../../lib/fleet.nix) tailnetDomain;
   hub = config.services.beszel.hub;
   dataDir = "/srv/apps/beszel-hub";
+  # The hub deletes every system not listed here.
   agents = [
     "prostagma"
     "scylla"
@@ -49,6 +50,7 @@ in
     inherit dataDir;
     environment = {
       APP_URL = "https://beszel.${tailnetDomain}";
+      # Logs in whoever this header names, so the hub must stay on loopback behind Caddy.
       TRUSTED_AUTH_HEADER = "Remote-Email";
       DISABLE_PASSWORD_AUTH = "true";
       CONTAINER_DETAILS = "false";
@@ -97,6 +99,7 @@ in
   services.beszel.agent.environment = {
     SKIP_SYSTEMD = false;
     SKIP_SYSTEMD_LOGS = true;
+    # No NFS mounts: a TrueNAS outage would hang the agent.
     EXTRA_FILESYSTEMS = "/srv/apps";
     GPU_COLLECTOR = [ "intel_sysfs" ];
   };

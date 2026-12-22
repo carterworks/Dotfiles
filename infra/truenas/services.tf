@@ -40,6 +40,7 @@ resource "truenas_ssh_config" "this" {
   weak_ciphers          = []
   sftp_log_facility     = ""
   sftp_log_level        = ""
+  # Never name ChallengeResponseAuthentication here: TrueNAS then turns it on for everyone.
   options               = <<-EOT
     KexAlgorithms sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
     Match Group "humans"

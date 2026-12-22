@@ -73,6 +73,7 @@ if pkgs.stdenv.hostPlatform.isDarwin then
       runHook postInstall
     '';
 
+    # Never run the .app from $out: macOS tags it and the build's chflags then fails.
     doInstallCheck = true;
     installCheckPhase = ''
       runHook preInstallCheck

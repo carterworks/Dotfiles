@@ -16,6 +16,7 @@ locals {
     "/mnt/reservoir/media/games"          = { id = 15, comment = "games" }
     "/mnt/reservoir/media/ebooks"         = { id = 16, comment = "ebooks" }
 
+    # Mapped to root, read-only: prostagma's address is the only lock on every home.
     "/mnt/reservoir/users" = {
       ro           = true
       mapall_user  = "root"

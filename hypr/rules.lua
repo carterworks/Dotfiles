@@ -22,8 +22,8 @@ local function is_zen(w)
 end
 
 local zen_popup_titles = {
-    "^Extension:",                 -- extension panels, for example Bitwarden
-    "^Sign in %- Google Accounts", -- the "Sign in with Google" flow
+    "^Extension:",
+    "^Sign in %- Google Accounts",
 }
 
 hl.on("window.title", function(w)

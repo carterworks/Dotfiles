@@ -8,9 +8,9 @@
 }:
 
 let
-  # https://wiki.corp.adobe.com/spaces/ethos/pages/1710311412 (section 2.1.1)
   kubelogin = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "kubelogin";
+    # 0.1.9: newer ones do not keep the Ethos device-code token and prompt on every call.
     version = "0.1.9";
     src = pkgs.fetchurl {
       url = "https://github.com/Azure/kubelogin/releases/download/v${version}/kubelogin-darwin-arm64.zip";

@@ -32,6 +32,7 @@ let
     text = builtins.readFile ../../../rbw/rbw-unlock-file;
   };
 
+  # A stable path: rbw locks the vault whenever its config changes.
   pinentryLink = ".local/libexec/rbw-pinentry";
   pinentryPath = "${config.home.homeDirectory}/${pinentryLink}";
   lockTimeout = 7200;

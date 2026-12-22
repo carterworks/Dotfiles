@@ -10,6 +10,7 @@ let
   host = config.networking.hostName;
   secret = "HEALTHCHECK_URL_${lib.toUpper host}";
 
+  # A service that restarts forever never reaches failed.
   ping = pkgs.writeShellScript "healthcheck" ''
     set -euo pipefail
     export LC_ALL=C

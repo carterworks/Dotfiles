@@ -2,6 +2,7 @@
 
 let
   steam = config.programs.steam.package;
+  # Nothing is plugged into this port: it is Sunshine's HDR output, posing as the TV.
   streamOutput = "HDMI-A-1";
   streamEdid = pkgs.runCommand "sunshine-stream-edid" { } ''
     install -Dm444 ${./sony-tv.edid} "$out/lib/firmware/edid/sony-tv.bin"

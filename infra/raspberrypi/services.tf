@@ -12,6 +12,7 @@ import {
   id       = "${each.key}.service"
 }
 
+# No triggers: a no-op plan must not restart the print server.
 resource "linux_systemd_unit" "this" {
   for_each = local.services
 

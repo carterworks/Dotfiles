@@ -28,7 +28,6 @@ let
     "exa.ai"
     "api.exa.ai"
     "deduce.fun"
-    # https://opencode.ai/zen/v1, model deepseek-v4.1-flash
     "opencode.ai"
     "api.opencode.ai"
   ];
@@ -62,6 +61,7 @@ let
 
   chain = "hermes-egress";
   closed = "${chain}-closed";
+  # Append the new catch-all before deleting the old one, so one is in force at every moment.
   closeFence = ''
     for ipt in iptables ip6tables; do
       $ipt -w -N ${closed} 2>/dev/null || true
@@ -125,6 +125,7 @@ in
     ];
 
     networking.firewall = {
+      # Hook the chain into OUTPUT last, so a half-filled one is never live.
       extraCommands = ''
         ${closeFence}
         ${removeRules}

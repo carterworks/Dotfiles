@@ -26,6 +26,7 @@ let
 
   lanSubnet = "192.168.4.0/22";
 
+  # Admins may log in from these, so never include an address the internet can arrive from.
   localSubnets = [
     lanSubnet
     "100.64.0.0/10"
@@ -93,7 +94,7 @@ let
     "$ip6tables" -A jellyfin-egress "''${match[@]}" -j REJECT
   '';
 
-  # list places them (CC BY 4.0, https://db-ip.com). Servers rented in US data
+  # US addresses only. Changing the type needs a new set name. IP data by DB-IP, CC BY 4.0: https://db-ip.com
   countrySet = "jellyfin-countries";
   countrySetType = "hash:net family inet maxelem 1048576";
   ipset = lib.getExe pkgs.ipset;
@@ -213,6 +214,7 @@ in
         ProtectSystem = lib.mkForce "strict";
         ProtectHome = true;
         PrivateTmp = lib.mkForce true;
+        # Jellyfin faces the internet but runs as apps, which can write every media share.
         TemporaryFileSystem = [
           "/mnt/truenas:ro"
           "/srv:ro"
@@ -358,6 +360,7 @@ in
       enable = true;
       apiTokenFile = config.dotfiles.fnox.secrets.CLOUDFLARE_DNS_API_TOKEN.path;
       domains = [ domain ];
+      # Cloudflare's free plan forbids proxying video.
       proxied = false;
     };
     dotfiles.fnox.secrets.CLOUDFLARE_DNS_API_TOKEN = {

@@ -54,6 +54,7 @@ packageUtils.mkPlatformBinary {
   dontUnpack = true;
   dontConfigure = true;
   dontBuild = true;
+  # Stripping breaks the embedded Node payload.
   dontStrip = true;
 
   installPhase = ''

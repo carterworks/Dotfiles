@@ -43,6 +43,7 @@ let
   ];
 
   indexerDnsOptions = [
+    # The LAN's filtering DNS answers the indexers' domains with 0.0.0.0.
     "--dns=1.1.1.1"
     "--dns=1.0.0.1"
   ];
@@ -272,6 +273,7 @@ in
     };
   };
 
+  # TrueNAS trusts this host's address, so only root may speak NFS. No stop commands: they run on every reload.
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -s ${dockerSubnet} -p tcp --dport 8096 -j nixos-fw-accept
 

@@ -15,7 +15,7 @@ network_interface.enp6s18 app.tailscale certificate.default privilege.this smb_s
 """.split()),
     "raspberrypi": {"file.cups_service_override", "package.this", "systemd_unit.this"},
 }
-RESOURCE = re.compile(r'^resource "(?:truenas|linux)_(\w+)" "(\w+)" \{\n(.*?)^\}', re.M | re.S)
+RESOURCE = re.compile(r'^[ \t]*resource\s+"(?:truenas|linux)_(\w+)"\s+"(\w+)"\s*\{(.*?)^\}', re.M | re.S)
 GUARD = re.compile(r"^  lifecycle \{\n(?:    .*\n)*?    prevent_destroy = true\n", re.M)
 errors = []
 
