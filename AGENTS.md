@@ -6,7 +6,7 @@
 - When a mistake is worth preventing, add a lint, an assertion or a type, not a paragraph here.
 - Add a test only where a silent failure would lose data, leak a secret or open a network boundary. Prove everything else by running it.
 - Change behaviour by editing what is there. No compatibility shims, unused options or flags, or code for a case that does not exist.
-- Read `TODO.md` before starting work. When you finish a task it lists, mark it `[x]` after validating it and add the follow-up work it leaves, one line each; its entries are a backlog, not authorization to do anything you were not asked to.
+- Finish the work or tell the owner what is left; do not write it down here. `TODO.md` is the owner's: remove a line once it is verified done, and add one only when asked.
 - Secrets live encrypted in `secrets/fnox.toml`, and a service gets one only through `nix/modules/nixos/secrets.nix`, never by hand on a host or in the Nix store.
 - Get a fresh review after each self-contained step (a new file, a module, a fix), not one large review at the end.
 - Act without asking unless a change can lose data, cannot be reverted and cannot be verified automatically.

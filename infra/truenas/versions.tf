@@ -31,5 +31,6 @@ terraform {
 
 provider "truenas" {
   endpoint = "wss://truenas.dropbear-tortoise.ts.net/api/current"
+  # TrueNAS serves a self-signed certificate; the tailnet authenticates it, so never use the LAN address here.
   insecure = true
 }

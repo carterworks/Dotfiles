@@ -9,7 +9,7 @@ from pathlib import Path
 LINE_BUDGET = 17000
 COMMENT_BUDGET = 60
 FILE_LINES = 700
-MARKDOWN = {"README.md": 150, "AGENTS.md": 40, "TODO.md": 70, "agents/AGENTS.md": 20}
+MARKDOWN = {"README.md": 150, "AGENTS.md": 40, "TODO.md": 20, "agents/AGENTS.md": 20}
 SKILLS = "agents/skills/personal/"
 UNCOUNTED = re.compile(r"\.(png|jpg|svg|edid|lock|hcl|xbel|md)$|^secrets/|^LICENSE$")
 MARKERS = {

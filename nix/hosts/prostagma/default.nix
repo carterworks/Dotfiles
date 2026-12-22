@@ -382,7 +382,7 @@ in
 
   services.immich = {
     enable = true;
-    # Temporary, for the Mac over the LAN; TODO.md says when to revert it.
+    # Temporary: 127.0.0.1 again, and no firewall port, once the Mac is back on the tailnet.
     host = "0.0.0.0";
     port = immichPort;
     mediaLocation = "/mnt/truenas/immich";
