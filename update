@@ -236,6 +236,8 @@ apply_update() {
     if jq -e '.assetPattern' <<<"${update_info}" >/dev/null; then
       newurl="$(release_asset_url "${update_info}" "${latest}")" || return 1
       content="${content//${oldurl##*/}/${newurl##*/}}"
+    elif jq -e '.latestUrl' <<<"${update_info}" >/dev/null; then
+      newurl="$(quiet nix eval --raw ".#packages.${system}.${pkg}.updateInfo.latestUrl")" || return 1
     else
       newurl="${oldurl//${current}/${latest}}"
     fi
