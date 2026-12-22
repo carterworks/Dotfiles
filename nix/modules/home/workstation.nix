@@ -56,7 +56,6 @@ in
   home.file = linkEach ".local/bin" "bin" // {
     ".npmrc" = link "npm/npmrc";
     ".config/opencode/opencode.jsonc" = link "opencode/opencode.jsonc";
-    ".config/opencode/idle-compaction" = link "opencode/idle-compaction";
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
     ".config/opencode/agent-guard" = link "opencode/agent-guard";
     ".config/opencode/agent-guard-hook".source = pkgs.writeShellScript "agent-guard-hook" ''
@@ -111,10 +110,6 @@ in
 
   home.shell.enableShellIntegration = true;
   xdg.configFile."git/aliases".source = ../../../git/aliases;
-  xdg.configFile."fish/completions/codex.fish".source = ../../../fish/completions/codex.fish;
-  xdg.configFile."fish/completions/pnpm.fish".source = ../../../fish/completions/pnpm.fish;
-  xdg.configFile."fish/completions/tinty.fish".source = ../../../fish/completions/tinty.fish;
-  xdg.configFile."fish/completions/scout.fish".source = ../../../fish/completions/scout.fish;
 
   programs.fish = {
     plugins = [

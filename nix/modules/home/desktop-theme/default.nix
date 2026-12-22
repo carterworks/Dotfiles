@@ -26,7 +26,6 @@ let
   toolkit = toolkits.${cfg.name};
   kdeSchemes = lib.mapAttrs (name: toolkit: pkgs.writeText "${name}.colors" toolkit.kde) toolkits;
   kdeScheme = kdeSchemes.${cfg.name};
-  schemePalette = toolkit: builtins.removeAttrs toolkit.scheme [ "General" ];
   telegramPalette = pkgs.writeText "colors.tdesktop-theme" (
     lib.concatStringsSep "\n" (
       lib.mapAttrsToList (key: color: "${key}: ${color};") {
@@ -393,7 +392,6 @@ in
   options.dotfiles.desktopTheme = {
     name = lib.mkOption {
       type = lib.types.enum (lib.attrNames themes);
-      default = "everforest-light-medium";
       description = "Theme shared by the desktop shell, terminal, browser, and editors.";
     };
     darkName = lib.mkOption {
@@ -410,13 +408,6 @@ in
       default = theme;
       defaultText = lib.literalMD "the theme selected by `name`";
       description = "The selected theme's palette and per-program settings.";
-    };
-    themes = lib.mkOption {
-      type = lib.types.attrsOf lib.types.attrs;
-      readOnly = true;
-      default = themes;
-      defaultText = lib.literalMD "every theme in `themes/`";
-      description = "Every available theme, by name.";
     };
     zenProfile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -481,52 +472,6 @@ in
           ${theme.apps.btop} = btopThemeText theme;
         };
       };
-      home.packages = [
-        (pkgs.writeShellApplication rec {
-          name = "desktop-theme-audit";
-          text = ''
-            exec ${pkgs.python3}/bin/python3 ${./audit-desktop-theme.py} ${passthru.settings}
-          '';
-          passthru.settings = pkgs.writeText "live-desktop-theme.json" (
-            builtins.toJSON {
-              files = lib.listToAttrs (
-                map
-                  (file: {
-                    name = "${config.xdg.configHome}/${file}";
-                    value = config.xdg.configFile.${file}.source;
-                  })
-                  (
-                    [
-                      "opencode/cli.json"
-                      "helix/config.toml"
-                      "zellij/config.kdl"
-                      "zed/settings.json"
-                      "zed/themes/desktop-theme.json"
-                      "fish/config.fish"
-                    ]
-                    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-                      "desktop-theme/zen.css"
-                      "gtk-4.0/gtk.css"
-                    ]
-                    # Otherwise these are links that change with the mode.
-                    ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && !followsSystem) [
-                      "gtk-3.0/colors.css"
-                      "gtk-4.0/colors.css"
-                      "satty/overrides.css"
-                    ]
-                  )
-              );
-              kde = "${config.xdg.configHome}/kdeglobals";
-              palettes = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-                lib.mapAttrs (_: schemePalette) toolkits
-              );
-              vaults = obsidianVaults;
-              switched = if followsSystem then { inherit current modes; } else null;
-              appearance = obsidianAppearance;
-            }
-          );
-        })
-      ];
       # Global values shadow old mutable universal colors without discarding them.
       programs.fish.interactiveShellInit = lib.mkAfter (
         (

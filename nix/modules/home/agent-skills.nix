@@ -43,7 +43,8 @@ let
 
   sources = {
     personal = fromCheckout "agents/skills/personal";
-    generated = fromCheckout "agents/skills/generated";
+    agent-browser.agent-browser = "${pkgs.agent-browser}/share/agent-browser/skills/agent-browser";
+    hunk.hunk-review = "${pkgs.hunk}/share/hunk/skills/hunk-review";
     baku = fromPackage pkgs.baku;
     tstack = fromPackage pkgs.tstack-skills;
     mattpocock = fromPackage pkgs.mattpocock-skills;

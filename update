@@ -11,7 +11,6 @@ STATUS_TTY="${DOTFILES_STATUS_TTY:-/dev/tty}"
 APPLY=false
 MAJORS=false
 GITHUB_TOKEN_VALUE=""
-SKILLS=(agent-browser-skill:agent-browser hunk-skill:hunk-review)
 CHANGES=()
 NOTES=()
 FAILURES=()
@@ -328,41 +327,8 @@ changed_inputs() {
   '
 }
 
-skill_version() {
-  local name
-
-  name="$(quiet nix eval --raw ".#checks.${CURRENT_SYSTEM}.$1.generated.name")" || return 1
-  name="${name#*-skill-}"
-  printf '%s\n' "${name%.md}"
-}
-
-regenerate_skill() {
-  local check="$1"
-  local before="$2"
-  local skill="agents/skills/generated/${3}/SKILL.md"
-  local generated after
-
-  program_status working "Regenerating ${skill}"
-  if generated="$(quiet nix build --no-link --print-out-paths ".#checks.${CURRENT_SYSTEM}.${check}.generated")" \
-    && after="$(skill_version "${check}")"; then
-    if ! cmp -s "${generated}" "${skill}"; then
-      cp "${generated}" "${skill}"
-      chmod 644 "${skill}"
-      changed "${skill} ${before} -> ${after}"
-    fi
-  else
-    failed "${skill}" "could not build it"
-  fi
-}
-
-# Update every input, then the files generated from tools the inputs provide.
 update_inputs() {
-  local lock_before entry line
-  local -a skill_versions=()
-
-  for entry in "${SKILLS[@]}"; do
-    skill_versions+=("$(skill_version "${entry%%:*}" || echo unknown)")
-  done
+  local lock_before line
 
   log "Updating flake inputs"
   program_status working "Updating flake inputs"
@@ -376,10 +342,6 @@ update_inputs() {
     failed "flake inputs" "nix flake update failed"
   fi
   rm -f "${lock_before}"
-
-  for entry in "${!SKILLS[@]}"; do
-    regenerate_skill "${SKILLS[${entry}]%%:*}" "${skill_versions[${entry}]}" "${SKILLS[${entry}]#*:}"
-  done
 }
 
 update_package() {
@@ -592,14 +554,12 @@ update_images() {
 
 usage() {
   cat <<EOF
-Update flake inputs, generated skill files, manually packaged binaries and
-pinned container images.
+Update flake inputs, manually packaged binaries and pinned container images.
 
 Usage: ./update [--apply [--majors]]
 
   (none)    Report the package and image updates available; change nothing.
-  --apply   Update every flake input, regenerate the skill files and bump
-            every out-of-date package and image. Never prompts. Prints one
+  --apply   Update every flake input and bump every out-of-date package and image. Never prompts. Prints one
             line per change on stdout (name old -> new), then "note:" lines.
             Exits 3 if some items failed and the updates that succeeded
             stay in the tree, and 1 if the updater itself failed.
@@ -638,7 +598,6 @@ main() {
   require_tool nix
   require_tool curl
   require_tool jq
-  CURRENT_SYSTEM="$(nix eval --impure --raw --expr builtins.currentSystem)"
   GITHUB_TOKEN_VALUE="$(github_token)"
   if [[ -n "${GITHUB_TOKEN_VALUE}" ]]; then
     export NIX_CONFIG="${NIX_CONFIG:+${NIX_CONFIG}$'\n'}access-tokens = github.com=${GITHUB_TOKEN_VALUE}"

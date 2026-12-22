@@ -1,23 +1,13 @@
 let
   flake = builtins.getFlake (toString ../.);
-  system = builtins.currentSystem;
-  inherit (flake.inputs.nixpkgs) lib;
-  pkgs = flake.inputs.nixpkgs.legacyPackages.${system};
-  # Matching on names keeps a broken host from failing this job too, which
-  # evaluating each check to identify it would.
-  hosts = map lib.toLower (
-    builtins.attrNames flake.nixosConfigurations ++ builtins.attrNames flake.darwinConfigurations
-  );
-  buildable = name: _: !builtins.elem name hosts;
-  mac = flake.darwinConfigurations."Carters-MacBook-Pro-2";
-  nixConfig = (import ../flake.nix).nixConfig;
+  pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
+  inherit (import ../flake.nix) nixConfig;
 in
 {
-  # getFlake ignores the flake's own nixConfig, so CI writes it to nix.conf.
   nixConf = ''
     extra-substituters = ${toString nixConfig.extra-substituters}
     extra-trusted-public-keys = ${toString nixConfig.extra-trusted-public-keys}
   '';
-  checks = pkgs.linkFarm "checks" (lib.filterAttrs buildable flake.checks.${system});
-  mac = mac.config.system.build.toplevel;
+  checks = pkgs.linkFarm "checks" flake.checks.x86_64-linux;
+  mac = flake.darwinConfigurations.Carters-MacBook-Pro.system;
 }
