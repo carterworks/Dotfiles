@@ -56,7 +56,7 @@ let
   };
 in
 if pkgs.stdenv.hostPlatform.isDarwin then
-  pkgs.stdenvNoCC.mkDerivation {
+  packageUtils.mkMacApp {
     inherit
       pname
       version
@@ -65,29 +65,9 @@ if pkgs.stdenv.hostPlatform.isDarwin then
       passthru
       ;
 
-    nativeBuildInputs = [
-      pkgs.undmg
-      pkgs.makeWrapper
-    ];
-
-    sourceRoot = ".";
-    dontConfigure = true;
-    dontBuild = true;
-    dontFixup = true;
-
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out/Applications" "$out/bin"
-      cp -R "Helium.app" "$out/Applications/"
+    app = "Helium";
+    commands = ''
       makeWrapper "$out/Applications/Helium.app/Contents/MacOS/Helium" "$out/bin/helium"
-      runHook postInstall
-    '';
-
-    doInstallCheck = true;
-    installCheckPhase = ''
-      runHook preInstallCheck
-      /usr/bin/codesign --verify --deep --strict "$out/Applications/Helium.app"
-      runHook postInstallCheck
     '';
   }
 else

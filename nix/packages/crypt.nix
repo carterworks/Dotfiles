@@ -52,7 +52,7 @@ let
   };
 in
 if pkgs.stdenv.hostPlatform.isDarwin then
-  pkgs.stdenvNoCC.mkDerivation {
+  packageUtils.mkMacApp {
     inherit
       pname
       version
@@ -60,36 +60,11 @@ if pkgs.stdenv.hostPlatform.isDarwin then
       meta
       ;
 
-    nativeBuildInputs = [
-      pkgs.unzip
-      pkgs.makeWrapper
-    ];
-
-    dontUnpack = true;
-    dontFixup = true;
-
-    installPhase = ''
-      runHook preInstall
-
-      mkdir -p "$out/Applications" "$out/bin"
-      unzip -q "$src" -d "$out/Applications"
+    app = "Crypt";
+    commands = ''
       makeWrapper "$out/Applications/Crypt.app/Contents/MacOS/inbox" "$out/bin/inbox"
       makeWrapper "$out/Applications/Crypt.app/Contents/MacOS/inbox" "$out/bin/inboxctl" \
         --argv0 inboxctl
-
-      runHook postInstall
-    '';
-
-    # Never run the .app from $out: macOS tags it and the build's chflags then fails.
-    doInstallCheck = true;
-    installCheckPhase = ''
-      runHook preInstallCheck
-
-      test -x "$out/bin/inbox"
-      test -x "$out/bin/inboxctl"
-      /usr/bin/codesign --verify --deep --strict "$out/Applications/Crypt.app"
-
-      runHook postInstallCheck
     '';
 
     passthru = { inherit updateInfo; };

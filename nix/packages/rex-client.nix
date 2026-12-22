@@ -2,8 +2,9 @@
 
 let
   version = "1.0.1-2429";
+  packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 in
-pkgs.stdenvNoCC.mkDerivation {
+packageUtils.mkMacApp {
   pname = "rex-client";
   inherit version;
 
@@ -12,31 +13,10 @@ pkgs.stdenvNoCC.mkDerivation {
     hash = "sha256-5WWGNllGURn83C4hlQsKJSRF2Il62rI+CQrVJ9HIDKM=";
   };
 
-  nativeBuildInputs = [
-    pkgs.undmg
-    pkgs.makeWrapper
-  ];
-  sourceRoot = ".";
-  dontConfigure = true;
-  dontBuild = true;
-  dontFixup = true;
-
-  installPhase = ''
-    runHook preInstall
-    mkdir -p "$out/Applications" "$out/bin"
-    cp -R "Rex.app" "$out/Applications/"
+  app = "Rex";
+  commands = ''
     makeWrapper /usr/bin/open "$out/bin/rex-client" \
       --add-flags "-a \"$out/Applications/Rex.app\" --args"
-    runHook postInstall
-  '';
-
-  doInstallCheck = true;
-  installCheckPhase = ''
-    runHook preInstallCheck
-    test -x "$out/Applications/Rex.app/Contents/MacOS/Rex"
-    test -x "$out/bin/rex-client"
-    /usr/bin/codesign --verify --deep --strict "$out/Applications/Rex.app"
-    runHook postInstallCheck
   '';
 
   passthru.updateInfo = {

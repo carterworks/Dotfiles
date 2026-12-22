@@ -49,7 +49,7 @@ let
   };
 in
 if pkgs.stdenv.hostPlatform.isDarwin then
-  pkgs.stdenvNoCC.mkDerivation {
+  packageUtils.mkMacApp {
     inherit
       pname
       version
@@ -57,36 +57,10 @@ if pkgs.stdenv.hostPlatform.isDarwin then
       meta
       ;
 
-    nativeBuildInputs = [
-      pkgs.unzip
-      pkgs.makeWrapper
-    ];
-
-    dontUnpack = true;
-    dontConfigure = true;
-    dontBuild = true;
-    dontFixup = true;
-
-    installPhase = ''
-      runHook preInstall
-
-      mkdir -p "$out/Applications" "$out/bin"
-      unzip -q "$src" -d "$out/Applications"
+    app = appName;
+    commands = ''
       makeWrapper "$out/Applications/${appName}.app/Contents/MacOS/${appName}" \
         "$out/bin/t3code-desktop"
-
-      runHook postInstall
-    '';
-
-    doInstallCheck = true;
-    installCheckPhase = ''
-      runHook preInstallCheck
-
-      test -x "$out/Applications/${appName}.app/Contents/MacOS/${appName}"
-      test -x "$out/bin/t3code-desktop"
-      /usr/bin/codesign --verify --deep --strict "$out/Applications/${appName}.app"
-
-      runHook postInstallCheck
     '';
 
     passthru = { inherit updateInfo; };

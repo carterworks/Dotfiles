@@ -14,31 +14,10 @@ let
     hash = "sha256-28i7wtm61ArqSUMuh2JaIrnYI0i3fDNl6qHkEnGZBSM=";
   };
 in
-pkgs.stdenvNoCC.mkDerivation {
+packageUtils.mkMacApp {
   pname = "vorssaint";
   inherit version src;
-
-  nativeBuildInputs = [ pkgs.undmg ];
-
-  sourceRoot = ".";
-  dontConfigure = true;
-  dontBuild = true;
-  dontFixup = true;
-
-  installPhase = ''
-    runHook preInstall
-    mkdir -p "$out/Applications"
-    cp -R "Vorssaint.app" "$out/Applications/"
-    runHook postInstall
-  '';
-
-  doInstallCheck = true;
-  installCheckPhase = ''
-    runHook preInstallCheck
-    test -d "$out/Applications/Vorssaint.app"
-    /usr/bin/codesign --verify --deep --strict "$out/Applications/Vorssaint.app"
-    runHook postInstallCheck
-  '';
+  app = "Vorssaint";
 
   passthru.updateInfo = {
     source = "github-release";

@@ -61,7 +61,7 @@ let
   '';
 in
 if pkgs.stdenv.hostPlatform.isDarwin then
-  pkgs.stdenvNoCC.mkDerivation {
+  packageUtils.mkMacApp {
     inherit
       pname
       version
@@ -69,37 +69,13 @@ if pkgs.stdenv.hostPlatform.isDarwin then
       meta
       ;
 
-    nativeBuildInputs = [
-      pkgs.unzip
-      pkgs.makeWrapper
-    ];
-
-    dontUnpack = true;
-    dontConfigure = true;
-    dontBuild = true;
-    dontFixup = true;
+    app = "Hex";
+    commands = ''
+      find "$out/Applications" -name '._*' -delete
+      makeWrapper "$out/Applications/Hex.app/Contents/MacOS/hex" "$out/bin/hex"
+    '';
 
     passthru = { inherit updateInfo; };
-
-    installPhase = ''
-      runHook preInstall
-
-      mkdir -p "$out/Applications" "$out/bin"
-      unzip -q "$src" -d "$out/Applications" -x '*/._*'
-      makeWrapper "$out/Applications/Hex.app/Contents/MacOS/hex" "$out/bin/hex"
-
-      runHook postInstall
-    '';
-
-    doInstallCheck = true;
-    installCheckPhase = ''
-      runHook preInstallCheck
-
-      test -x "$out/bin/hex"
-      /usr/bin/codesign --verify --deep --strict "$out/Applications/Hex.app"
-
-      runHook postInstallCheck
-    '';
   }
 else
   pkgs.stdenvNoCC.mkDerivation {
