@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-LINE_BUDGET = 17000
+LINE_BUDGET = 16850
 COMMENT_BUDGET = 60
 FILE_LINES = 700
 MARKDOWN = {"README.md": 150, "AGENTS.md": 40, "TODO.md": 20, "agents/AGENTS.md": 20}
