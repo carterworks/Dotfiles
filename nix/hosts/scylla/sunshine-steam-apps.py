@@ -144,7 +144,7 @@ def seconds_since_sunshine_started():
     return time.time() - int(started) if started.isdigit() else float("inf")
 
 
-def restart_when_idle(pending, changed):
+def restart_when_idle(pending, changed, lock):
     if changed:
         pending.touch()
     if not pending.exists():
@@ -157,8 +157,11 @@ def restart_when_idle(pending, changed):
     if seconds_since_sunshine_started() < RESTART_SPACING:
         log("Sunshine started recently; it will pick up the new app list later")
         return
+    # Sunshine's ExecStartPre runs this script too: it needs the lock, and it
+    # removes the pending file itself.
+    fcntl.flock(lock, fcntl.LOCK_UN)
     subprocess.run(["systemctl", "--user", "try-restart", "sunshine.service"], check=True)
-    pending.unlink()
+    pending.unlink(missing_ok=True)
     log("restarted Sunshine to load the new app list")
 
 
@@ -175,7 +178,7 @@ def main(argv):
     changed = write_if_changed(out, json.dumps(apps, indent=2) + "\n")
     pending = out.with_name(out.name + ".restart-pending")
     if argv[2:]:
-        restart_when_idle(pending, changed)
+        restart_when_idle(pending, changed, lock)
     else:
         pending.unlink(missing_ok=True)
     games = len(apps["apps"]) - len(template["apps"])
