@@ -38,8 +38,6 @@ in
       dirty = !(self ? rev);
     };
 
-    # Puts the CLI of the Rex server a terminal runs in back in front of the
-    # fixed PATH that NixOS and nix-darwin set at each shell start.
     environment.interactiveShellInit = ''
       if [ -n "$REX_BIN_DIR" ]; then
         export PATH="$REX_BIN_DIR:$PATH"
@@ -62,7 +60,6 @@ in
     ];
 
     nix.settings = {
-      # Setting substituters replaces NixOS's default, and nixConfig lists only the extras.
       substituters = [ "https://cache.nixos.org" ] ++ extra-substituters;
       trusted-public-keys = extra-trusted-public-keys;
     };

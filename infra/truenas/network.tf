@@ -26,7 +26,6 @@ import {
   id = "enp6s18"
 }
 
-# Prostagma mounts NFS from fleet.lan.truenas, one of these aliases.
 resource "truenas_network_interface" "enp6s18" {
   name        = "enp6s18"
   type        = "PHYSICAL"
@@ -39,7 +38,6 @@ resource "truenas_network_interface" "enp6s18" {
     { type = "INET", address = var.fleet.lan.truenas, netmask = 22 },
   ]
 
-  # Deleting the interface takes the NAS off the network.
   lifecycle {
     prevent_destroy = true
   }

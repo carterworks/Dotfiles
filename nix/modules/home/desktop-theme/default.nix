@@ -14,7 +14,6 @@ let
   hex = lib.removePrefix "#";
   followsSystem = cfg.darkName != null;
   dark = themes.${cfg.darkName};
-  # The themes in use, by name: one, or a light and a dark one.
   used = lib.getAttrs ([ cfg.name ] ++ lib.optional followsSystem cfg.darkName) themes;
   toolkits = lib.mapAttrs (
     name: theme:
@@ -26,7 +25,6 @@ let
   toolkit = toolkits.${cfg.name};
   kdeSchemes = lib.mapAttrs (name: toolkit: pkgs.writeText "${name}.colors" toolkit.kde) toolkits;
   kdeScheme = kdeSchemes.${cfg.name};
-  schemePalette = toolkit: builtins.removeAttrs toolkit.scheme [ "General" ];
   telegramPalette = pkgs.writeText "colors.tdesktop-theme" (
     lib.concatStringsSep "\n" (
       lib.mapAttrsToList (key: color: "${key}: ${color};") {
@@ -298,7 +296,6 @@ let
       secondary_background = "${selection}"
       secondary_foreground = "${colors.text}"
     '';
-  # Zen's own numbering: 0 dark, 1 light, 2 whatever the system prefers.
   zenMode =
     if followsSystem then
       "2"
@@ -311,7 +308,6 @@ let
     lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: color: "theme[${name}]=${builtins.toJSON color}") theme.apps.btopTheme
     );
-  # What a program reads through `current` when it cannot follow the system itself.
   switchedFiles = lib.mapAttrs (
     name: theme:
     pkgs.linkFarm "desktop-theme-${name}" {
@@ -393,7 +389,6 @@ in
   options.dotfiles.desktopTheme = {
     name = lib.mkOption {
       type = lib.types.enum (lib.attrNames themes);
-      default = "everforest-light-medium";
       description = "Theme shared by the desktop shell, terminal, browser, and editors.";
     };
     darkName = lib.mkOption {
@@ -410,13 +405,6 @@ in
       default = theme;
       defaultText = lib.literalMD "the theme selected by `name`";
       description = "The selected theme's palette and per-program settings.";
-    };
-    themes = lib.mkOption {
-      type = lib.types.attrsOf lib.types.attrs;
-      readOnly = true;
-      default = themes;
-      defaultText = lib.literalMD "every theme in `themes/`";
-      description = "Every available theme, by name.";
     };
     zenProfile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -453,7 +441,6 @@ in
           {
             theme = "light:${theme.ghostty.theme},dark:${dark.ghostty.theme}";
             window-theme = "system";
-            # Every window would announce every switch.
             app-notifications = "no-config-reload";
           }
         else
@@ -472,7 +459,6 @@ in
         theme_light = theme.apps.zellij;
         theme_dark = dark.apps.zellij;
       };
-      # Unset, delta asks the terminal for its background.
       programs.delta.options = lib.mkIf (!followsSystem) { light = theme.appearance == "light"; };
       programs.btop = {
         enable = true;
@@ -481,53 +467,6 @@ in
           ${theme.apps.btop} = btopThemeText theme;
         };
       };
-      home.packages = [
-        (pkgs.writeShellApplication rec {
-          name = "desktop-theme-audit";
-          text = ''
-            exec ${pkgs.python3}/bin/python3 ${./audit-desktop-theme.py} ${passthru.settings}
-          '';
-          passthru.settings = pkgs.writeText "live-desktop-theme.json" (
-            builtins.toJSON {
-              files = lib.listToAttrs (
-                map
-                  (file: {
-                    name = "${config.xdg.configHome}/${file}";
-                    value = config.xdg.configFile.${file}.source;
-                  })
-                  (
-                    [
-                      "opencode/cli.json"
-                      "helix/config.toml"
-                      "zellij/config.kdl"
-                      "zed/settings.json"
-                      "zed/themes/desktop-theme.json"
-                      "fish/config.fish"
-                    ]
-                    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-                      "desktop-theme/zen.css"
-                      "gtk-4.0/gtk.css"
-                    ]
-                    # Otherwise these are links that change with the mode.
-                    ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && !followsSystem) [
-                      "gtk-3.0/colors.css"
-                      "gtk-4.0/colors.css"
-                      "satty/overrides.css"
-                    ]
-                  )
-              );
-              kde = "${config.xdg.configHome}/kdeglobals";
-              palettes = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-                lib.mapAttrs (_: schemePalette) toolkits
-              );
-              vaults = obsidianVaults;
-              switched = if followsSystem then { inherit current modes; } else null;
-              appearance = obsidianAppearance;
-            }
-          );
-        })
-      ];
-      # Global values shadow old mutable universal colors without discarding them.
       programs.fish.interactiveShellInit = lib.mkAfter (
         (
           if followsSystem then
@@ -544,12 +483,11 @@ in
               __desktop_theme
             ''
           else
-            # Refresh even in terminals inheriting an already-loaded HM environment.
             fishColors theme + "\nset -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg fzfOptions}\n"
         )
       );
       programs.fzf = {
-        enableFishIntegration = false; # fzf-fish owns the bindings.
+        enableFishIntegration = false;
         defaultOptions = [
           "--cycle"
           "--layout=reverse"
@@ -704,7 +642,6 @@ in
 
       home.activation.desktopThemeKde =
         if followsSystem then
-          # Before the links that point into it, or Hyprland reloads without its colours.
           lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] "run ${lib.getExe switchTheme}"
         else
           lib.hm.dag.entryAfter [ "linkGeneration" ] ''

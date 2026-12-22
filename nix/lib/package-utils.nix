@@ -40,8 +40,6 @@ in
       inherit hash;
     };
 
-  # A prebuilt per-platform binary. Any other attribute is passed through to
-  # mkDerivation.
   mkPlatformBinary =
     {
       pname,

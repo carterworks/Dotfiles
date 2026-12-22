@@ -1,7 +1,3 @@
-# Nothing manages the CUPS queue: no provider we can safely adopt does. These
-# read-only checks run on every plan and fail it when the parts that make the
-# print server work disappear, so they are not silently unmanaged.
-
 data "linux_command" "print_queue" {
   command       = "lpstat -p Epson_ET_2988 >/dev/null && lpoptions -p Epson_ET_2988 | tr ' ' '\\n' | grep -qx 'printer-is-shared=true'"
   allow_failure = true

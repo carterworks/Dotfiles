@@ -37,28 +37,19 @@
       url = "github:numtide/llm-agents.nix";
       inputs.systems.follows = "systems";
     };
-    # Pinned to the tag that matches the prebuilt Linux release in
-    # nix/packages/hex.nix; ./update bumps both together.
     hex = {
       url = "github:anomalyco/hex/v3.9.1";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
-    # Pinned to the release nix/packages/klad.nix builds; ./update bumps both
-    # together.
     klad = {
       url = "github:klad-app/klad/v1.0.7";
       flake = false;
     };
-    # Patches the account gate out of nix/packages/discord-phoenix.nix. It has
-    # no releases, so it follows its default branch.
     discord-phoenix-patcher = {
       url = "github:Vendicated/DiscordPhoenixPatcher";
       flake = false;
     };
-    # Agent skills, packaged in nix/packages/agent-skills.nix. tstack has no
-    # releases, so the nightly takes its default branch; mattpocock-skills is
-    # pinned to the release that package names, and ./update bumps both.
     tstack = {
       url = "github:t3dotgg/tstack";
       flake = false;
@@ -67,9 +58,7 @@
       url = "github:mattpocock/skills/v1.3.2";
       flake = false;
     };
-    # Held at the rev the standalone eltoro repo ran, so ./update leaves it
-    # alone; see TODO.md. Bump it by editing the rev here, then run
-    # `nix flake update hermes-agent`.
+    # Held until upstream's packaging stops reporting version 0.0.0.
     hermes-agent.url = "github:NousResearch/hermes-agent/4e865d42d137494d659cbd241f51a7d0fd4fbcba";
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
@@ -81,8 +70,6 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Private: CI and prostagma fetch it with read-only deploy keys (see
-    # nix/hosts/prostagma/tv-screensaver.nix).
     tv-screensaver = {
       url = "git+ssh://git@github.com/carterworks/sony-tv-hacking";
       inputs.nixpkgs.follows = "nixpkgs";

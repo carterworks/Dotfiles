@@ -8,7 +8,6 @@ let
   assetName = "BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # The Ubuntu AppImage has better compatibility than the Fedora build on NixOS.
   appimageSource = packageUtils.fetchGitHubRelease {
     owner = "bambulab";
     repo = "BambuStudio";

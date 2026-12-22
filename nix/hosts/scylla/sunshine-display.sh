@@ -1,16 +1,5 @@
 set -euo pipefail
 
-# Streams from a connector that the kernel forces on with the TV's EDID
-# (SUNSHINE_DISPLAY_OUTPUT), set to the Moonlight client's mode and, when the
-# client asks for it, to HDR. The physical monitors are disabled for the
-# session: Sunshine's KMS capture takes the only active display, and games and
-# Big Picture open there.
-#
-# Between sessions the connector is lit only while no other monitor is: two
-# active displays keep the GPU's memory clock at its maximum (about 23 W more
-# at idle), and Sunshine checks its encoders on an active display before it
-# runs a session's prep commands.
-
 readonly output=${SUNSHINE_DISPLAY_OUTPUT:?missing SUNSHINE_DISPLAY_OUTPUT}
 readonly idle_mode=1920x1080@60
 
@@ -51,7 +40,6 @@ others_enabled() {
     'any(.[]; .name != $name and .name != "FALLBACK" and (.disabled | not))' >/dev/null
 }
 
-# hyprctl exits 0 when a request fails, so check its reply as well.
 hypr_ok() {
   local reply
   if ! reply=$(hypr "$@"); then
@@ -72,19 +60,14 @@ state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/sunshine-display
 state=$state_dir/monitors.json
 session=$state_dir/session
 
-# Command substitution, unlike a loop fed by process substitution, stops the
-# script when jq fails, so a damaged snapshot is never mistaken for an empty one.
 snapshot() {
   jq -e 'type == "array"' "$state" >/dev/null || die "$state is not a monitor snapshot"
   jq -r "$1" "$state"
 }
 
-# Sunshine skips the undo of a prep-cmd whose do failed, so a failed start must
-# put the monitors back itself.
 restore_after_failed_start() {
   local status=$?
   [ "$status" -eq 0 ] && return
-  # A second signal must not cut the restore short.
   trap '' HUP INT TERM
   log "start failed; restoring the monitors"
   stop
@@ -95,8 +78,6 @@ others_on() {
   jq -r --arg name "$output" '.[] | select(.disabled | not) | select(.name != $name and .name != "FALLBACK") | .name'
 }
 
-# Disables every monitor but the stream output, adding each to the snapshot so
-# that stop restores it, including one switched on during the session.
 disable_others() {
   local now names name
   now=$(monitors) || return 1
@@ -122,9 +103,6 @@ in_session_mode() {
   ' >/dev/null
 }
 
-# Puts the stream output in the session's mode as the only enabled output and
-# waits for Hyprland, which applies rules after replying, to show it: Sunshine
-# starts capturing as soon as start returns.
 enter() {
   local width=$1 height=$2 fps=$3 preset=$4 depth=$5
   printf '%s %s %s %s %s\n' "$width" "$height" "$fps" "$preset" "$depth" >"$session"
@@ -151,8 +129,6 @@ start() {
     return
   fi
 
-  # A start without a stop (Sunshine killed mid-session) must keep the first
-  # snapshot: the monitors are already disabled, so a new one would be empty.
   if [ ! -e "$state" ]; then
     echo '[]' >"$state.tmp"
     mv "$state.tmp" "$state"
@@ -177,7 +153,6 @@ start() {
   trap - EXIT
 }
 
-# During a session: undo what a config reload or a monitor coming on changed.
 resume() {
   local width height fps preset depth
   [ -e "$session" ] || die "$session is missing"
@@ -187,8 +162,6 @@ resume() {
   enter "$width" "$height" "$fps" "$preset" "$depth" || die "could not restore the session's outputs"
 }
 
-# The stream output when no session is active: dark while another monitor is
-# on, otherwise lit in SDR so that Sunshine finds an active display.
 settle() {
   local now
   now=$(monitors) || return 1
@@ -216,8 +189,6 @@ idle() {
 }
 
 stop() {
-  # Restore every monitor before reporting a failure, so one bad output does
-  # not leave the others dark.
   local failed=0
   if [ -e "$state" ]; then
     local rules rule
@@ -231,9 +202,6 @@ stop() {
 
   [ "$failed" -eq 0 ] || die "could not restore every monitor; kept $state for a retry"
   if [ -e "$state" ]; then
-    # Hyprland applies rules after replying; settle must see the restored
-    # monitors, or it lights the stream output next to them. One unplugged
-    # during the session never returns.
     local names _
     names=$(snapshot '[.[].name]')
     for _ in $(seq 50); do
@@ -248,11 +216,9 @@ stop() {
 
 watch() {
   local events=${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}/.socket2.sock
-  # Connect before the first idle, so no change between the two goes unseen.
   exec 3< <(socat -u "UNIX-CONNECT:$events" -)
   "$0" idle || log "idle failed; retrying on the next monitor change"
   local line
-  # Exits when Hyprland closes the socket; systemd restarts the watcher.
   while IFS= read -r line <&3; do
     case $line in
       'monitoradded>>'* | 'monitorremoved>>'* | 'configreloaded>>'*)

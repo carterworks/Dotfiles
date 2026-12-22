@@ -3,10 +3,6 @@ import {
   id = "tailscale"
 }
 
-# TrueNAS's tailnet node, which scylla's SMB mounts and OpenTofu reach it
-# through. The provider reads back only the values listed here, so the auth
-# key stays out of this configuration and the state. The version is pinned:
-# the default, "latest", would upgrade the app on the next apply.
 resource "truenas_app" "tailscale" {
   name        = "tailscale"
   catalog_app = "tailscale"
@@ -39,7 +35,6 @@ resource "truenas_app" "tailscale" {
     }
   })
 
-  # Uninstalling it takes TrueNAS off the tailnet.
   lifecycle {
     prevent_destroy = true
   }

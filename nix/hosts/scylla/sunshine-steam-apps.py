@@ -1,15 +1,3 @@
-"""Write Sunshine's app list: the fixed apps plus one app per installed Steam game.
-
-usage: sunshine-steam-apps <template.json> <apps.json> [--restart]
-
-The template holds Sunshine's "env" and fixed "apps", and a "game" app whose
-strings may contain @appid@. Box art comes from Steam's library cache,
-converted to PNG next to the app list. With --restart, a changed list restarts
-Sunshine so Moonlight sees it, but never while a session is streaming nor
-within RESTART_SPACING of its last start; the restart then waits for a later
-run.
-"""
-
 import fcntl
 import json
 import os
@@ -22,14 +10,10 @@ import time
 TOOLS = re.compile(r"^(Proton\b|Steam Linux Runtime\b|Steamworks Common Redistributables$)")
 ART = ["library_600x900.jpg", "library_capsule.jpg", "library_header.jpg", "header.jpg"]
 FULLY_INSTALLED = 4
-# systemd stops restarting sunshine.service after 5 starts in 500 s, manual
-# restarts included; one install can change the list twice (game, then art).
 RESTART_SPACING = 180
-
 
 def log(message):
     print(f"sunshine-steam-apps: {message}", file=sys.stderr)
-
 
 def parse_vdf(text):
     tokens = re.findall(r'"((?:[^"\\]|\\.)*)"|([{}])', text)
@@ -50,7 +34,6 @@ def parse_vdf(text):
             key = None
     return root
 
-
 def library_dirs(steam):
     folders = steam / "steamapps" / "libraryfolders.vdf"
     try:
@@ -63,7 +46,6 @@ def library_dirs(steam):
         log(f"no libraries in {folders}; reading only {steam / 'steamapps'}")
         return [steam / "steamapps"]
     return dirs
-
 
 def installed_games(steam):
     games = {}
@@ -78,7 +60,6 @@ def installed_games(steam):
             if flags & FULLY_INSTALLED and not TOOLS.match(name):
                 games[appid] = name
     return sorted(games.items(), key=lambda game: game[1].casefold())
-
 
 def cover(steam, appid, covers):
     cache = steam / "appcache" / "librarycache" / appid
@@ -101,7 +82,6 @@ def cover(steam, appid, covers):
     partial.replace(target)
     return target
 
-
 def substitute(value, appid):
     if isinstance(value, str):
         return value.replace("@appid@", appid)
@@ -110,7 +90,6 @@ def substitute(value, appid):
     if isinstance(value, dict):
         return {key: substitute(item, appid) for key, item in value.items()}
     return value
-
 
 def build(template, steam, covers):
     apps = list(template["apps"])
@@ -126,7 +105,6 @@ def build(template, steam, covers):
         apps.append(app)
     return {"env": template.get("env", {}), "apps": apps}
 
-
 def write_if_changed(path, content):
     if path.exists() and path.read_text() == content:
         return False
@@ -136,13 +114,11 @@ def write_if_changed(path, content):
     partial.replace(path)
     return True
 
-
 def seconds_since_sunshine_started():
     result = subprocess.run(["systemctl", "--user", "show", "-P", "ActiveEnterTimestamp", "--timestamp=unix",
                              "sunshine.service"], capture_output=True, text=True)
     started = result.stdout.strip().lstrip("@")
     return time.time() - int(started) if started.isdigit() else float("inf")
-
 
 def restart_when_idle(pending, changed, lock):
     if changed:
@@ -157,17 +133,14 @@ def restart_when_idle(pending, changed, lock):
     if seconds_since_sunshine_started() < RESTART_SPACING:
         log("Sunshine started recently; it will pick up the new app list later")
         return
-    # Sunshine's ExecStartPre runs this script too: it needs the lock, and it
-    # removes the pending file itself.
     fcntl.flock(lock, fcntl.LOCK_UN)
     subprocess.run(["systemctl", "--user", "try-restart", "sunshine.service"], check=True)
     pending.unlink(missing_ok=True)
     log("restarted Sunshine to load the new app list")
 
-
 def main(argv):
     if len(argv) not in (2, 3) or argv[2:] not in ([], ["--restart"]):
-        sys.exit(__doc__)
+        sys.exit("usage: sunshine-steam-apps <template.json> <apps.json> [--restart]")
     template = json.loads(Path(argv[0]).read_text())
     out = Path(argv[1])
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -183,7 +156,6 @@ def main(argv):
         pending.unlink(missing_ok=True)
     games = len(apps["apps"]) - len(template["apps"])
     log(f"{games} games, {'updated' if changed else 'unchanged'} {out}")
-
 
 if __name__ == "__main__":
     main(sys.argv[1:])

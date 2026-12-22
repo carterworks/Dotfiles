@@ -1,11 +1,3 @@
-"""Fetch the animations.dev skills this account owns into a local state folder.
-
-Replaces `npx @animationsdev/install`, which sends the token over plain http,
-takes it on the command line, and writes whatever file names the server sends.
-The token arrives on stdin and is never printed. The skills are paid content,
-so they stay out of the repository and the Nix store.
-"""
-
 import argparse
 import difflib
 import json
@@ -23,15 +15,12 @@ SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 MAX_BYTES = 16 * 1024 * 1024
 
-
 class SyncError(Exception):
     pass
-
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise SyncError(f"animations.dev answered {code} with a redirect; refusing to follow it")
-
 
 def fetch(api, token):
     parsed = urllib.parse.urlsplit(api)
@@ -57,7 +46,6 @@ def fetch(api, token):
         return json.loads(body)
     except ValueError:
         raise SyncError("the response is not JSON") from None
-
 
 def parse(manifest):
     if not isinstance(manifest, dict) or not isinstance(manifest.get("skills"), list):
@@ -89,7 +77,6 @@ def parse(manifest):
     ]
     return skills, unavailable
 
-
 def rename(skills, renames):
     for pair in renames:
         old, sep, new = pair.partition("=")
@@ -105,7 +92,6 @@ def rename(skills, renames):
         skills[new] = files
     return skills
 
-
 def read_tree(root):
     if not root.is_dir():
         return {}
@@ -114,7 +100,6 @@ def read_tree(root):
         for skill in sorted(root.iterdir())
         if skill.is_dir()
     }
-
 
 def diff(old, new):
     lines = []
@@ -125,7 +110,6 @@ def diff(old, new):
             lines += difflib.unified_diff(before, after, f"current/{name}/{file}", f"new/{name}/{file}")
     return "".join(lines)
 
-
 def confirm(tty, text):
     if tty is None:
         return False
@@ -133,7 +117,6 @@ def confirm(tty, text):
     tty.write("\nReplace the installed animations.dev skills with this? [y/N] ")
     tty.flush()
     return tty.readline().strip().lower() in ("y", "yes")
-
 
 def install(dest, skills):
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -150,9 +133,8 @@ def install(dest, skills):
     staging.rename(current)
     shutil.rmtree(previous, ignore_errors=True)
 
-
 def main(argv, stdin=sys.stdin, tty=None):
-    parser = argparse.ArgumentParser(prog="animations-dev-sync", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog="animations-dev-sync", description="Sync the paid animations.dev skills into the state folder")
     parser.add_argument("--dest", required=True, type=pathlib.Path)
     parser.add_argument("--expected", required=True, help="comma-separated skill names Home Manager links")
     parser.add_argument("--api", default=DEFAULT_API)
@@ -191,7 +173,6 @@ def main(argv, stdin=sys.stdin, tty=None):
     except SyncError as error:
         print(f"animations-dev-sync: {error}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     try:

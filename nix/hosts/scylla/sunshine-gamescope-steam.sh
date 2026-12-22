@@ -1,9 +1,5 @@
 set -euo pipefail
 
-# Streams Steam's Big Picture inside gamescope, as on the Steam Deck. Steam
-# allows one instance, so the desktop Steam shuts down for the session and
-# comes back afterwards.
-
 log() {
   printf 'sunshine-gamescope-steam: %s\n' "$*" >&2
 }
@@ -26,7 +22,6 @@ run() {
     steam -shutdown >/dev/null 2>&1 || true
     wait_for_steam_exit
   fi
-  # Sunshine stops the session with TERM; let Steam shut down cleanly first.
   trap 'steam -shutdown >/dev/null 2>&1 || true' TERM INT
   local hdr=()
   if [ "${SUNSHINE_CLIENT_HDR:-false}" = true ]; then

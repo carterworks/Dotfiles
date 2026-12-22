@@ -1,8 +1,6 @@
 {
   pkgs,
   lib,
-  # Hex's source tree, for the desktop entry and icons its release service
-  # serves only inside the app bundle.
   hexSource,
 }:
 
@@ -11,7 +9,6 @@ let
   version = "3.9.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # Fetch the prebuilt releases and skip the Rust/Vulkan compile.
   platformPackages = {
     aarch64-darwin = {
       asset = "hex-${version}-macos-arm64.zip";
@@ -31,7 +28,6 @@ let
     inherit (platformPackage) asset hash;
   };
 
-  # The hex flake input supplies hexSource and must match this release.
   updateInfo = {
     source = "github-release";
     owner = "anomalyco";
@@ -49,8 +45,6 @@ let
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
   };
 
-  # Match upstream's package so the prebuilt binary resolves the same PipeWire
-  # and ALSA plugins a source build would.
   alsaPluginDir = pkgs.symlinkJoin {
     name = "hex-alsa-plugins";
     paths = [
@@ -59,10 +53,7 @@ let
     ];
   };
 
-  # PipeWire's client-side module-rt gives Hex's audio threads a zero
-  # RLIMIT_RTTIME on this host, so the kernel SIGKILLs Hex as soon as the
-  # ALSA plugin promotes one. Dictation needs no realtime scheduling, so use
-  # the stock client config without module-rt. The server keeps its own RT.
+  # With module-rt the kernel kills Hex when it opens a sound device.
   pipewireClientConfig = pkgs.runCommand "hex-pipewire-client.conf" { } ''
     install -Dm644 ${pkgs.pipewire}/share/pipewire/client.conf $out/client.conf
     substituteInPlace $out/client.conf \
@@ -86,7 +77,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     dontUnpack = true;
     dontConfigure = true;
     dontBuild = true;
-    # Keep the notarised bundle byte-identical so its signature stays valid.
     dontFixup = true;
 
     passthru = { inherit updateInfo; };
@@ -122,8 +112,6 @@ else
 
     nativeBuildInputs = [
       pkgs.autoPatchelfHook
-      # After autoPatchElf: it rewrites RPATH wholesale, which would drop the
-      # driver path if this hook ran first.
       pkgs.autoAddDriverRunpath
       pkgs.makeWrapper
     ];
@@ -134,7 +122,6 @@ else
       pkgs.stdenv.cc.cc.lib
       pkgs.vulkan-loader
     ];
-    # wgpu loads the host's Vulkan driver at runtime.
     runtimeDependencies = [ pkgs.vulkan-loader ];
 
     dontUnpack = true;
@@ -147,8 +134,6 @@ else
       runHook preInstall
 
       install -Dm755 $src $out/bin/hex
-      # The GlobalShortcuts portal identifies Hex by its reverse-DNS app id,
-      # anomaly.hex, which this entry has to be named after.
       install -Dm644 ${hexSource}/packaging/anomaly.hex.desktop \
         $out/share/applications/anomaly.hex.desktop
       substituteInPlace $out/share/applications/anomaly.hex.desktop \

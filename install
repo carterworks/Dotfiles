@@ -4,13 +4,8 @@ set -euo pipefail
 
 BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# A run detached into its own session has no controlling terminal, so the
-# caller names the terminal that should receive OSC 7501 reports.
 STATUS_TTY="${DOTFILES_STATUS_TTY:-/dev/tty}"
 
-# Nix takes the GitHub token from NIX_CONFIG, never from arguments: the process
-# table and sudo's log show those. Only the Nix commands this user runs get it;
-# root activates a store path and needs none.
 github_token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 if [[ -z "${github_token}" ]] && command -v gh >/dev/null 2>&1; then
   github_token="$(gh auth token 2>/dev/null || true)"
@@ -26,7 +21,6 @@ log_message() {
   printf '%s\n' "$*"
 }
 
-# Report state to the terminal with OSC 7501:
 # https://www.superlogical.com/rex/docs/build/program-status
 program_status() {
   local state="$1"
@@ -48,9 +42,6 @@ report_exit_status() {
   esac
 }
 
-# Print the build percentage whenever it changes, from Nix's internal-json log.
-# Activity type 104 counts builds and 103 counts substitutions; result type 105
-# carries [done, expected, running, failed].
 nix_progress() {
   jq -Rnr --unbuffered '
     foreach (inputs | fromjson?) as $event ({ progress: {}, percent: null };
@@ -67,9 +58,6 @@ nix_progress() {
   '
 }
 
-# Run a Nix command, or a wrapper such as darwin-rebuild that forwards --option
-# to Nix, and report its build progress. Nix tees its JSON log to the FIFO while
-# its own progress output stays on the terminal.
 run_with_nix_progress() {
   local message="$1"
   shift
@@ -90,8 +78,6 @@ run_with_nix_progress() {
     program_status working "${message}" "progress=${percent}"
   done &
   reader=$!
-  # Hold a writer open so the reader survives between the several Nix processes
-  # a rebuild runs, and a later Nix never blocks opening a FIFO with no reader.
   exec 3<>"${fifo_dir}/nix-log"
   "$@" --option json-log-path "${fifo_dir}/nix-log" || status=$?
   exec 3>&-
@@ -168,18 +154,6 @@ follow_rebuild_log() {
   done <"$1"
 }
 
-# Home Manager restarts T3 and OpenCode during activation, and they signal the
-# installer they host before it can load them again. Detach activation so it
-# always finishes; the installer only follows its log. It must stay in this
-# login session: nix-darwin needs the GUI session and the terminal's App
-# Management permission to update /Applications, so launchd will not do.
-# macOS has no setsid(1), so job control (set -m) gives activation its own
-# process group and the root shell exits to orphan it. Signals to the installer
-# or its group, the SIGHUP a closing terminal sends its foreground group, and
-# killers that walk the installer's process tree all miss it; HUP, INT and TERM
-# are ignored besides. Only killing the whole session would still reach it.
-# Bash, not sh: busybox sh refuses set -m without a terminal, and dash takes
-# the terminal's foreground group away from the installer.
 run_darwin_activation() {
   local system_path="$1"
   local state_dir
@@ -212,14 +186,10 @@ run_rebuild() {
   local out_dir
 
   machine_name="$(current_machine_name)"
-  # The out-link keeps the built system from garbage collection until it is
-  # activated. After a failed activation it stays behind, still rooting the
-  # system, until the temporary directory is cleaned.
   out_dir="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-install.XXXXXX")"
 
   case "$(uname -s)" in
     Darwin)
-      # Build as the invoking user: root cannot read a user-owned Git checkout.
       system_path="$(NIX_CONFIG="${NIX_CONFIG_WITH_TOKEN}" run_with_nix_progress "Building system" nix build --print-out-paths --out-link "${out_dir}/system" "${BASEDIR}#darwinConfigurations.\"${machine_name}\".system")"
       authenticate_sudo
       run_darwin_activation "${system_path}"
@@ -249,7 +219,6 @@ run_rebuild() {
   rm -rf "${out_dir}"
 }
 
-# Build here and activate on the target, which substitutes what it can itself.
 deploy_remote() {
   local host="$1"
   shift
@@ -261,7 +230,6 @@ deploy_remote() {
       target="${ELTORO_HOST:-root@eltoro}"
       ;;
     prostagma)
-      # The configuration authorizes only carter's key, with passwordless sudo.
       target="${PROSTAGMA_HOST:-carter@prostagma}"
       elevate=(--sudo)
       ;;

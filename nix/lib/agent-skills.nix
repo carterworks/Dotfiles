@@ -1,18 +1,12 @@
 { lib, pkgs }:
 
 {
-  # Copies the chosen skills of an upstream tree to share/agent-skills/<name>.
-  # `skills` maps each installed name to the skill's directory in `src`. An
-  # installed name that differs from the directory's own renames the skill:
-  # its frontmatter `name`, and the references the other copied skills make to
-  # it when they invoke it.
   skillSet =
     {
       pname,
       version,
       src,
       skills,
-      # Scripts whose `#!/usr/bin/env` shebangs need a Nix interpreter.
       scripts ? [ ],
       passthru ? { },
       meta,
@@ -58,7 +52,6 @@
         mkdir -p "$dest"
         ${copy}
         chmod -R u+w "$dest"
-        # Codex-only interface metadata.
         find "$dest" -path '*/agents/openai.yaml' -delete
         find "$dest" -type d -name agents -empty -delete
         ${rename}

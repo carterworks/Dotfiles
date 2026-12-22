@@ -4,21 +4,17 @@ set -euo pipefail
 
 BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# A run detached into its own session has no controlling terminal, so the
-# caller names the terminal that should receive OSC 7501 reports.
 STATUS_TTY="${DOTFILES_STATUS_TTY:-/dev/tty}"
 
 APPLY=false
 MAJORS=false
 GITHUB_TOKEN_VALUE=""
-SKILLS=(agent-browser-skill:agent-browser hunk-skill:hunk-review)
 CHANGES=()
 NOTES=()
 FAILURES=()
 PARTIAL=false
 SKOPEO=""
 
-# Progress goes to stderr so stdout carries only the summary.
 log() {
   printf '%s\n' "$*" >&2
 }
@@ -37,7 +33,6 @@ failed() {
   log "$1: $2"
 }
 
-# Report state to the terminal with OSC 7501:
 # https://www.superlogical.com/rex/docs/build/program-status
 program_status() {
   local state="$1"
@@ -52,7 +47,6 @@ program_status() {
 report_exit_status() {
   local status=$?
 
-  # set -e exits with the failing command's own status, which may be 3 too.
   if (( status == 3 )) && [[ "${PARTIAL}" != true ]]; then
     status=1
   fi
@@ -64,8 +58,6 @@ report_exit_status() {
   exit "${status}"
 }
 
-# Nix repeats its flake-config warnings on every call; show a command's stderr
-# only when it fails.
 quiet() {
   local err
   local status=0
@@ -98,8 +90,6 @@ github_token() {
   fi
 }
 
-# The token reaches curl on stdin and Nix through the environment, never argv,
-# where any local user could read it.
 github_api() {
   local endpoint="$1"
 
@@ -119,7 +109,6 @@ latest_version() {
     sparkle)
       local url python
       url="$(jq -r '.url' <<<"${update_info}")"
-      # scylla has no python3 on PATH, so fall back to the flake's nixpkgs.
       python="$(command -v python3)" \
         || python="$(quiet nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#python3^out')/bin/python3" \
         || return 1
@@ -139,12 +128,6 @@ print(version + "-" + build)
 '
       ;;
     github-release)
-      # Scan the release list rather than /releases/latest: a monorepo's latest
-      # release may belong to another product (tagPrefix tells them apart), and
-      # /releases/latest skips prereleases. Prerelease trains select a SemVer
-      # channel; includePrereleases accepts releases upstream merely flags as
-      # prereleases. requiredAssets skips releases that lack a build some
-      # platform needs, so a partial nightly is not an update.
       local owner repo prefix channel prereleases pattern required
       owner="$(jq -r '.owner' <<<"${update_info}")"
       repo="$(jq -r '.repo' <<<"${update_info}")"
@@ -154,15 +137,10 @@ print(version + "-" + build)
       required="$(jq -c '.requiredAssets // []' <<<"${update_info}")"
       pattern=""
       if [[ -n "${channel}" ]]; then
-        # The channel is interpolated into a regex below; keep it a SemVer
-        # identifier.
         if [[ ! "${channel}" =~ ^[0-9A-Za-z][0-9A-Za-z-]*$ ]]; then
           log "${repo}: invalid prerelease channel '${channel}'"
           return 1
         fi
-        # SemVer 2.0.0 prerelease tags are <version>-<identifier>[.<identifier>...]
-        # and the channel must be the first identifier: 0.28.0-beta.1,
-        # 0.0.46-nightly.20261015.3158, 1.0.0-rc.2.
         pattern="^[0-9]+\\.[0-9]+\\.[0-9]+-${channel}(\\.[0-9A-Za-z-]+)*$"
         prereleases=true
       fi
@@ -185,9 +163,6 @@ print(version + "-" + build)
       url="$(jq -r '.url' <<<"${update_info}")"
       curl -fsSL "${url}" | jq -er '.full.host_version | select(length > 0 and all(type == "number")) | map(tostring) | join(".")'
       ;;
-    # A release service's channel document, like anoma.ly's for Crypt: the
-    # download URLs are stable and content-addressed behind a redirect, so the
-    # version comes from the same document the artifact does.
     release-json)
       local url
       url="$(jq -r '.url' <<<"${update_info}")"
@@ -225,17 +200,12 @@ package_systems() {
   local system
 
   for system in "${SYSTEMS[@]}"; do
-    # Some systems take a package of the same name from a flake input, which
-    # this updater does not own; only systems with update metadata are ours.
     if nix eval --raw ".#packages.${system}.${pkg}.updateInfo.source" >/dev/null 2>&1; then
       printf '%s\n' "${system}"
     fi
   done
 }
 
-# Rewrite the version and every per-platform hash in a package expression, then
-# check the flake evaluates to them. URLs and current hashes come from the flake
-# itself, so no URL scheme is duplicated here.
 apply_update() {
   local pkg="$1"
   local file="$2"
@@ -248,7 +218,6 @@ apply_update() {
   local -a new_hashes=()
 
   content="$(<"${file}")"
-  # A source build has no release asset to rehash; its flake input is the source.
   if [[ "$(jq -r '.build // ""' <<<"${update_info}")" == source ]]; then
     printf '%s\n' "${content//version = \"${current}\"/version = \"${latest}\"}" >"${file}"
     update_flake_input "${current}" "${latest}" "${update_info}" || return 1
@@ -290,7 +259,6 @@ apply_update() {
   done
 }
 
-# Bump a flake input pinned to the release tag that matches the package.
 update_flake_input() {
   local current="$1"
   local latest="$2"
@@ -313,7 +281,6 @@ update_flake_input() {
   quiet nix flake update "${input}"
 }
 
-# Print each root input whose locked revision differs between two lock files.
 changed_inputs() {
   jq -nr --slurpfile old "$1" --slurpfile new "$2" '
     def revisions:
@@ -328,41 +295,8 @@ changed_inputs() {
   '
 }
 
-skill_version() {
-  local name
-
-  name="$(quiet nix eval --raw ".#checks.${CURRENT_SYSTEM}.$1.generated.name")" || return 1
-  name="${name#*-skill-}"
-  printf '%s\n' "${name%.md}"
-}
-
-regenerate_skill() {
-  local check="$1"
-  local before="$2"
-  local skill="agents/skills/generated/${3}/SKILL.md"
-  local generated after
-
-  program_status working "Regenerating ${skill}"
-  if generated="$(quiet nix build --no-link --print-out-paths ".#checks.${CURRENT_SYSTEM}.${check}.generated")" \
-    && after="$(skill_version "${check}")"; then
-    if ! cmp -s "${generated}" "${skill}"; then
-      cp "${generated}" "${skill}"
-      chmod 644 "${skill}"
-      changed "${skill} ${before} -> ${after}"
-    fi
-  else
-    failed "${skill}" "could not build it"
-  fi
-}
-
-# Update every input, then the files generated from tools the inputs provide.
 update_inputs() {
-  local lock_before entry line
-  local -a skill_versions=()
-
-  for entry in "${SKILLS[@]}"; do
-    skill_versions+=("$(skill_version "${entry%%:*}" || echo unknown)")
-  done
+  local lock_before line
 
   log "Updating flake inputs"
   program_status working "Updating flake inputs"
@@ -376,10 +310,6 @@ update_inputs() {
     failed "flake inputs" "nix flake update failed"
   fi
   rm -f "${lock_before}"
-
-  for entry in "${!SKILLS[@]}"; do
-    regenerate_skill "${SKILLS[${entry}]%%:*}" "${skill_versions[${entry}]}" "${SKILLS[${entry}]#*:}"
-  done
 }
 
 update_package() {
@@ -443,8 +373,6 @@ skopeo() {
   "${SKOPEO}" "$@"
 }
 
-# The digest a registry reports for a reference is the sha256 of its raw
-# manifest (the multi-platform index when there is one).
 image_digest() {
   printf 'sha256:%s\n' "$(skopeo inspect --raw "docker://$1" | sha256sum | cut -d' ' -f1)"
 }
@@ -453,8 +381,6 @@ tag_shape() {
   sed -E 's/[.]/\\./g; s/[0-9]+/[0-9]+/g' <<<"$1"
 }
 
-# Below 1.0 a release that changes the second number is the one that may
-# break, so 0.5 and 0.6 are different majors while 1.5 and 1.6 are not.
 tag_major() {
   [[ "$1" =~ ^v?([0-9]+)(\.([0-9]+))? ]] || return 1
   if (( 10#${BASH_REMATCH[1]} == 0 )); then
@@ -464,9 +390,6 @@ tag_major() {
   fi
 }
 
-# Print the newest tag shaped like the given one, compared as versions, or
-# print why there is no unambiguous newest tag and fail. With a third argument,
-# consider only tags of that major.
 newest_tag() {
   local repository="$1"
   local tag="$2"
@@ -476,12 +399,9 @@ newest_tag() {
   local -a candidates
 
   shape="$(tag_shape "${tag}")"
-  # A pre-release may move on to its release; any other suffix, such as
-  # -alpine, names a variant the image must keep.
   if [[ "${tag}" == *-* && "${tag#*-}" =~ ^(alpha|beta|rc|pre|preview|dev|nightly) ]]; then
     shape="$(tag_shape "${release}")(-$(tag_shape "${tag#*-}"))?"
   fi
-  # A suffix sorts after its release under sort -V; as ~ it sorts before it.
   mapfile -t candidates < <(
     skopeo list-tags "docker://${repository}" \
       | jq -r '.Tags[]' \
@@ -508,8 +428,6 @@ newest_tag() {
   fi
   current_major="$(grep -oE '[0-9]+' <<<"${tag}" | head -n1)"
   newest_major="$(grep -oE '[0-9]+' <<<"${newest}" | head -n1)"
-  # A different number of digits usually means another numbering scheme, such
-  # as dates, sharing the shape.
   if (( ${#current_major} != ${#newest_major} )); then
     echo "newest tag ${newest} may follow another numbering scheme"
     return 1
@@ -521,9 +439,6 @@ newest_tag() {
   printf '%s\n' "${newest}"
 }
 
-# Move an image to the newest tag of the same shape (or, for tags that are not
-# versions, such as latest, to the tag's current digest) and rewrite its one
-# occurrence under nix/hosts.
 update_image() {
   local reference="$1"
   local name="${reference%@*}"
@@ -540,8 +455,6 @@ update_image() {
   if [[ "${tag}" =~ ^v?[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.]+)?$ ]]; then
     if reason="$(newest_tag "${repository}" "${tag}")"; then
       new_tag="${reason}"
-      # A major usually migrates the application's data one way, so an
-      # unattended run stays within the current one.
       if [[ "$(tag_major "${new_tag}")" != "$(tag_major "${tag}")" ]]; then
         if [[ "${MAJORS}" == true ]]; then
           note "${repository}: ${tag} -> ${new_tag} is a new major version"
@@ -579,7 +492,6 @@ update_images() {
 
   mapfile -t references < <(grep -rhoE --include='*.nix' '"[^" ]+:[^" @]+@sha256:[0-9a-f]{64}"' nix/hosts 2>/dev/null | tr -d '"' | sort -u)
   (( ${#references[@]} > 0 )) || return 0
-  # Reached through the flake's nixpkgs so the updater needs no container tools.
   if ! SKOPEO="$(quiet nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#skopeo^out')/bin/skopeo"; then
     failed "images" "could not build skopeo"
     return 0
@@ -592,14 +504,12 @@ update_images() {
 
 usage() {
   cat <<EOF
-Update flake inputs, generated skill files, manually packaged binaries and
-pinned container images.
+Update flake inputs, manually packaged binaries and pinned container images.
 
 Usage: ./update [--apply [--majors]]
 
   (none)    Report the package and image updates available; change nothing.
-  --apply   Update every flake input, regenerate the skill files and bump
-            every out-of-date package and image. Never prompts. Prints one
+  --apply   Update every flake input and bump every out-of-date package and image. Never prompts. Prints one
             line per change on stdout (name old -> new), then "note:" lines.
             Exits 3 if some items failed and the updates that succeeded
             stay in the tree, and 1 if the updater itself failed.
@@ -638,7 +548,6 @@ main() {
   require_tool nix
   require_tool curl
   require_tool jq
-  CURRENT_SYSTEM="$(nix eval --impure --raw --expr builtins.currentSystem)"
   GITHUB_TOKEN_VALUE="$(github_token)"
   if [[ -n "${GITHUB_TOKEN_VALUE}" ]]; then
     export NIX_CONFIG="${NIX_CONFIG:+${NIX_CONFIG}$'\n'}access-tokens = github.com=${GITHUB_TOKEN_VALUE}"

@@ -8,8 +8,6 @@ let
   version = "0.23.4.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  # Upstream publishes each platform from its own repository, and tags them
-  # without a `v` prefix; both repos release the same version.
   platformPackages = {
     aarch64-darwin = {
       owner = "imputnet";
@@ -50,8 +48,6 @@ let
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
   };
 
-  # The updater reads the metadata of one platform, and both repos ship the
-  # same release version.
   passthru.updateInfo = {
     source = "github-release";
     owner = "imputnet";
@@ -77,7 +73,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     sourceRoot = ".";
     dontConfigure = true;
     dontBuild = true;
-    # Keep the notarised bundle byte-identical so its signature stays valid.
     dontFixup = true;
 
     installPhase = ''

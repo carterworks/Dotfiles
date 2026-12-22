@@ -12,7 +12,6 @@ function killp --description "Select processes to kill using fzf"
         --color 'pointer:red,marker:red' \
         --header 'Select processes to kill (WARNING: This will terminate selected processes)'
 
-    # Get process list sorted by CPU usage, PID as first column
     set -l selected_processes (begin
         echo "PID      COMMAND              USER          %CPU  %MEM       TIME ARGS"
         ps -eo pid,comm,user,pcpu,pmem,etime,args | tail -n +2 | sort -k4 -nr

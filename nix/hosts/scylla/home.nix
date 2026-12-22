@@ -13,7 +13,6 @@ let
     attribution = {
       commit = "";
     };
-    # Durable instructions belong in AGENTS.md and skills, which every harness reads.
     autoMemoryEnabled = false;
     hooks.PreToolUse = [
       {
@@ -30,12 +29,6 @@ let
   claudeSettingsFile = pkgs.writeText "claude-settings.json" (builtins.toJSON claudeSettings);
 
   inherit (config.lib.dotfiles) link linkEach;
-  # KDE writes state (recent files, window sizes, device IDs) into the files
-  # it reads, so a link into the checkout put that state in the repository.
-  # These are written as plain files instead: merged files get their listed
-  # keys on every switch, seeded files are written only when missing. Only
-  # what KDE applications, the KDE file dialog and KWallet read under Hyprland
-  # is kept; the Plasma fallback session uses scylla's own files.
   kdeMergedFiles = [
     "arkrc"
     "baloofileinformationrc"
@@ -63,24 +56,15 @@ in
     ../../modules/home/obsidian-sync.nix
   ];
 
-  # Upstream's Home Manager module supports x86_64-linux only; macOS installs
-  # the same package as a system app instead.
-  # installModel downloads the speech model from the module's own service, so
-  # a fresh host can dictate immediately; it is a no-op once the model is
-  # present and checksum-verified.
   programs.hex = {
     enable = true;
     autostart = true;
     installModel = true;
     package = pkgs.hex;
-    # The Hyprland bind in hypr/bindings.lua names the portal shortcut by this
-    # trigger, so changing it means changing that bind too.
+    # hypr/bindings.lua names the portal shortcut by this trigger; change both.
     shortcut = "option+space";
   };
 
-  # Hex's GlobalShortcuts session lives in the Hyprland portal, so a switch that
-  # restarts the portal silently drops Alt+Space. Stopping and starting Hex with
-  # the portal makes it register its shortcuts again.
   systemd.user.services.hex = {
     Unit = {
       PartOf = [ "xdg-desktop-portal-hyprland.service" ];
@@ -94,14 +78,11 @@ in
     zenProfile = ".config/zen/jhvzidh2.Default Profile";
   };
 
-  # Before linkGeneration, so a link left by an older generation becomes a
-  # plain file instead of being deleted with that generation.
   home.activation.kdeConfig = lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] ''
     run ${pkgs.python3}/bin/python3 ${./apply-kde-config.py} \
       ${lib.concatStringsSep " \\\n  " kdeJobs}
   '';
 
-  # kde/kdeglobals stays unlinked: desktopThemeKde edits the live file.
   home.file =
     lib.filterAttrs (name: _: lib.hasSuffix ".lua" name) (linkEach ".config/hypr" "hypr")
     // linkEach ".config/quickshell" "quickshell"
@@ -147,8 +128,6 @@ in
       X-GNOME-Autostart-enabled=true
     '';
   };
-  # This desktop is already configured. Closing Vicinae's welcome window does
-  # not persist completion; seed its mutable state once, without replacing it.
   home.activation.vicinaeOnboarding = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${pkgs.python3}/bin/python3 ${./complete-vicinae-onboarding.py} ${lib.escapeShellArg config.xdg.stateHome}
   '';
@@ -169,8 +148,6 @@ in
     pkgs.tdl
   ];
 
-  # Claude Code mutates ~/.claude/settings.json at runtime; merge our entries
-  # instead of replacing the file.
   home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     (
       set -eu
@@ -235,8 +212,6 @@ in
       background_color = lib.mkForce "000000";
       text_outline = lib.mkForce false;
 
-      # Every frame's time from 5 s after launch, so a stutter during a
-      # Moonlight stream can be told apart from one in the game itself.
       output_folder = "${config.xdg.stateHome}/mangohud";
       autostart_log = 5;
     };

@@ -31,8 +31,6 @@
       Unit = {
         Description = "Custom Hyprland sidebar and backdrop";
         PartOf = [ "graphical-session.target" ];
-        # The UWSM session target precedes graphical-session.target, so its
-        # wanted services must not wait for that target (an ordering cycle).
         After = [ "wayland-session-waitenv.service" ];
       };
       Service = {

@@ -1,6 +1,4 @@
 locals {
-  # Whether each service starts at boot. Whether it is running at the moment
-  # is not managed: a stopped service is not restarted by an apply.
   services = {
     cifs        = true
     nfs         = true
@@ -31,13 +29,6 @@ import {
   id = "ssh_config"
 }
 
-# OpenSSH 9.2 on TrueNAS has no ML-KEM; sntrup761x25519 is its only
-# post-quantum key exchange, so it is the only one offered. TrueNAS writes
-# options after the Match blocks it makes for password login, where
-# KexAlgorithms is refused and sshd would not start, so password login for
-# humans is set here, after it, instead of with passwordauth. It must not
-# name ChallengeResponseAuthentication: TrueNAS then leaves out the global
-# "ChallengeResponseAuthentication no" and every user gets keyboard-interactive.
 resource "truenas_ssh_config" "this" {
   tcpport               = 22
   bindiface             = []
@@ -49,6 +40,7 @@ resource "truenas_ssh_config" "this" {
   weak_ciphers          = []
   sftp_log_facility     = ""
   sftp_log_level        = ""
+  # Never name ChallengeResponseAuthentication here: TrueNAS then turns it on for everyone.
   options               = <<-EOT
     KexAlgorithms sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
     Match Group "humans"
@@ -62,7 +54,6 @@ import {
   id = "ups_config"
 }
 
-# The monitor password (monpwd) is write-only and left as it is.
 resource "truenas_ups_config" "this" {
   mode           = "MASTER"
   identifier     = "ups"
@@ -108,7 +99,6 @@ import {
   id = "ftp_config"
 }
 
-# The FTP service is disabled; its settings are TrueNAS's defaults.
 resource "truenas_ftp_config" "this" {
   port                                = 21
   clients                             = 5

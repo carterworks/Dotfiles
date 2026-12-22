@@ -4,11 +4,8 @@ import Quickshell
 import Quickshell.Io
 import "sun.js" as Sun
 
-// Dark between sunset and sunrise. A manual choice holds until the sun next
-// crosses the horizon, so it never has to be undone by hand.
 Singleton {
     id: daylight
-    // Denver, as the time zone names it. This repository is public, so keep it no more precise than a city.
     readonly property real latitude: 39.74
     readonly property real longitude: -104.98
 
@@ -24,23 +21,18 @@ Singleton {
         const wanted = !dark;
         saved.until = wanted === schedule.dark ? 0 : schedule.next;
         saved.dark = wanted;
-        // Once, after both changes: saving on each reloads the half-written pair.
         file.writeAdapter();
     }
 
-    // Browsers, GTK and Electron apps follow this through the settings portal.
     function publish(): void {
         Quickshell.execDetached(["dconf", "write", "/org/gnome/desktop/interface/color-scheme", dark ? "'prefer-dark'" : "'prefer-light'"]);
     }
     property bool ready: false
     onDarkChanged: if (ready) publish()
-    // Only the real shell calls this. A preview has its own saved state, so it
-    // would publish a mode the user did not choose.
     function lead(): void {
         ready = true;
         publish();
     }
-    // The saved choice loads in the background; wait, or the wrong mode shows first.
     Component.onCompleted: file.waitForJob()
 
     FileView {

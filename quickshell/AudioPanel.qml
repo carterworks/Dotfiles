@@ -6,26 +6,12 @@ import Quickshell
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 
-// Sidebar audio popover.
-//
-// Anchored to the sidebar speaker: the card's top edge lines up with the
-// button and it overlaps the sidebar slightly, then scales out of that
-// top-left corner. A fullscreen transparent surface sits underneath purely to
-// catch outside clicks; every visible surface is opaque.
-//
-// It covers the common cases: choosing the default output/input, per-device
-// and per-application volume and mute. Port and profile selection are
-// deliberately out of scope because Quickshell's PipeWire service does not
-// expose them; use wpctl for those.
 PanelWindow {
     id: panel
     property bool open: false
-    // The speaker button's left and bottom edges; the popover hangs from them
-    // like a dropdown.
     property real anchorLeft: 14
     property real anchorBottom: 42
     property int anchorGap: 4
-    // Kept mapped through the exit transition, then unmapped.
     property bool closing: false
 
     readonly property var sinks: Pipewire.nodes.values.filter(n => !n.isStream && n.isSink && n.audio)
@@ -37,8 +23,6 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "miasma-audio"
     WlrLayershell.layer: WlrLayer.Overlay
-    // Only grabs the keyboard while the user is interacting with the panel,
-    // which lets Escape close it without stealing focus otherwise.
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -72,7 +56,6 @@ PanelWindow {
         else Pipewire.preferredDefaultAudioSource = node;
     }
 
-    // Keep properties flowing for every node on screen.
     PwObjectTracker { objects: [...panel.sinks, ...panel.sources, ...panel.streams] }
 
     Shortcut {
@@ -90,7 +73,6 @@ PanelWindow {
         id: card
         anchors.left: parent.left
         anchors.top: parent.top
-        // Flush with the button's left edge and a short step below it.
         anchors.leftMargin: panel.anchorLeft
         anchors.topMargin: panel.anchorBottom + panel.anchorGap
         width: 320
@@ -100,15 +82,12 @@ PanelWindow {
         border { width: 1; color: Nord.line }
         clip: true
 
-        // Grow out of the corner nearest the speaker, never from the center,
-        // and never from zero.
         transformOrigin: Item.TopLeft
         opacity: panel.open ? 1 : 0
         scale: panel.open || Motion.reduced ? 1 : 0.96
         Behavior on opacity { NumberAnimation { duration: panel.open ? Motion.enter : Motion.exit; easing { type: Easing.BezierSpline; bezierCurve: Motion.ease } } }
         Behavior on scale { NumberAnimation { duration: panel.open ? Motion.enter : Motion.exit; easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo } } }
 
-        // Swallow clicks so hitting the card does not dismiss the popover.
         MouseArea { anchors.fill: parent }
 
         Controls.ScrollView {

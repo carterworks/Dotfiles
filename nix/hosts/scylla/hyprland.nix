@@ -27,7 +27,6 @@ let
   };
 in
 {
-  # Keep Plasma installed as a fallback and reuse its applications and services.
   programs.hyprland = {
     enable = true;
     withUWSM = true;
@@ -48,8 +47,6 @@ in
     pkgs.kdePackages.polkit-kde-agent-1
   ];
 
-  # Sunshine initializes its GTK tray only once. Wait for the session environment
-  # and tray host, but still allow streaming when no tray host is available.
   systemd.user.services.sunshine = {
     after = [ "wayland-session-waitenv.service" ];
     serviceConfig.ExecStartPre = pkgs.writeShellScript "sunshine-wait-for-tray" ''

@@ -10,7 +10,6 @@ Pressable {
     tip: label
     Glyph { id: glyph; anchors.centerIn: parent; color: button.ink; size: button.glyphSize; name: button.icon }
 
-    // A click that swaps the icon settles in; the same change from a media key is instant.
     property real clickedAt: 0
     onActivated: clickedAt = Date.now()
     onIconChanged: if (Date.now() - clickedAt < 500) swap.restart()

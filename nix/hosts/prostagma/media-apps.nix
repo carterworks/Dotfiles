@@ -15,8 +15,6 @@ let
   torrentMountUnit = "${utils.escapeSystemdPath torrentMount}.mount";
   torrentData = "${torrentMount}/qbittorrent-downloads";
   torrentConfig = "${appRoot}/qbittorrent-vpn/config";
-  # Units that use the torrent payload fail closed when it is missing or backed
-  # by anything other than this export.
   torrentDataMountSource = config.fileSystems.${torrentMount}.device;
   qbittorrentEnvFile = "/run/secrets/qbittorrent-vpn.env";
 
@@ -44,13 +42,8 @@ let
     "--security-opt=no-new-privileges=true"
   ];
 
-  # The LAN's DHCP hands out Cloudflare for Families (1.1.1.3/1.0.0.3), which
-  # answers the indexer domains in use (1337x.to, eztvx.to and rutracker.org)
-  # with 0.0.0.0. Only the indexer-facing containers get an unfiltered
-  # resolver; the host and the rest of the network keep the filtered one.
-  # Docker's embedded DNS still resolves container names such as `prowlarr`
-  # and `flaresolverr` locally.
   indexerDnsOptions = [
+    # The LAN's filtering DNS answers the indexers' domains with 0.0.0.0.
     "--dns=1.1.1.1"
     "--dns=1.0.0.1"
   ];
@@ -62,13 +55,10 @@ let
   dockerNetwork = "prostagma-media";
   dockerSubnet = "172.30.0.0/24";
   lanNetwork = "192.168.4.0/22";
-  # rpcbind and NFS. TrueNAS's mountd has no fixed port, and NFS needs 2049.
   nfsPorts = "111,2049";
   backrestPort = 9898;
   caddyAdminPort = 2019;
 
-  # Backrest has its own uid so that no host service running as apps can
-  # reach its mounts through /proc/<pid>/root.
   backrestId = toString config.users.users.backrest.uid;
   backrestExtraOptions = lib.remove "--user=${uid}:${gid}" appExtraOptions ++ [
     "--user=${backrestId}:${backrestId}"
@@ -159,7 +149,6 @@ in
       ];
       environment = appEnvironment // {
         LAN_NETWORK = "${lanNetwork},${dockerSubnet}";
-        # Preserves the umask qBittorrent ran with as a TrueNAS app.
         UMASK = "000";
         UMASK_SET = "000";
         WEBUI_PORT = "8080";
@@ -185,9 +174,6 @@ in
       extraOptions = indexerDnsOptions;
     };
 
-    # FlareSolverr lets Prowlarr reach Cloudflare-protected indexers (1337x and
-    # friends) by solving their JS challenges. It runs as root because headless
-    # Chrome needs more than the hardened appExtraOptions permit.
     flaresolverr = {
       image = "ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
       autoStart = true;
@@ -243,15 +229,10 @@ in
     };
 
     audiobookshelf = {
-      # The official image has no PUID/PGID init, so identity comes from
-      # --user in appExtraOptions and the media group comes from
-      # --group-add, which is what grants read/write on the library.
       image = "ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed";
       autoStart = true;
       ports = [ "127.0.0.1:13378:13378/tcp" ];
       environment = appEnvironment // {
-        # The image defaults to PORT=80, which a non-root process cannot
-        # bind, so the listener must be moved to the unprivileged port.
         PORT = "13378";
       };
       volumes = [
@@ -269,10 +250,6 @@ in
       environment = appEnvironment // {
         BACKREST_CONFIG = "/config/config.json";
         BACKREST_DATA = "/data";
-        # This is the bind *inside* the container's own network
-        # namespace, so it must accept the docker proxy's connection. The
-        # port is published on the host's loopback, and the firewall below
-        # lets only Caddy and root connect to it.
         BACKREST_PORT = "0.0.0.0:${toString backrestPort}";
         XDG_CACHE_HOME = "/cache";
         TMPDIR = "/tmp";
@@ -289,33 +266,14 @@ in
         "${sharedDataRoot}/media/ebooks:/userdata/reservoir/media/ebooks:ro"
         "${sharedDataRoot}/media/games:/userdata/reservoir/media/games:ro"
         "/mnt/truenas/photos:/userdata/reservoir/media/photos:ro"
-        # Immich's library is a child dataset, which the photos export does
-        # not cross into (docs/truenas.md).
         "/mnt/truenas/immich:/userdata/reservoir/media/immich:ro"
-        # Read-only: restores are downloaded from Backrest's web page
-        # (docs/truenas.md).
         "/mnt/truenas/private/users:/userdata/reservoir/users:ro"
       ];
       extraOptions = backrestExtraOptions ++ dockerNetworkOptions;
     };
   };
 
-  # Bazarr asks Jellyfin, which runs on the host, to rescan an item after each
-  # subtitle change. Jellyfin listens on every interface, so only the container
-  # network is let in rather than opening the port to the LAN.
-  #
-  # TrueNAS trusts prostagma's address, so anything here that can send NFS
-  # from a low port can claim any user, and the users export maps everyone to
-  # root. Containers can bind low ports, so they send no NFS at all; on the
-  # host only root and the kernel's own NFS client may.
-  #
-  # Backrest has no login of its own and can read every home, so only Caddy,
-  # behind Authelia, and root may reach it. Caddy's admin API has no login
-  # either and could route around Authelia, so only Caddy and root may reach
-  # that too.
-  #
-  # There are no stop commands: NixOS runs them at the start of every reload
-  # and after a failed start, which would leave these rules off.
+  # TrueNAS trusts this host's address, so only root may speak NFS. No stop commands: they run on every reload.
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -s ${dockerSubnet} -p tcp --dport 8096 -j nixos-fw-accept
 
@@ -327,7 +285,6 @@ in
     iptables -N DOCKER-USER 2>/dev/null || true
     iptables -C DOCKER-USER -j prostagma-containers 2>/dev/null || iptables -I DOCKER-USER -j prostagma-containers
 
-    # Each family separately: ip46tables reports only ip6tables' status.
     for ipt in iptables ip6tables; do
       $ipt -N prostagma-local 2>/dev/null || $ipt -F prostagma-local
       for port in ${toString backrestPort} ${toString caddyAdminPort}; do
@@ -351,8 +308,6 @@ in
       "backrest/cache"
       "backrest/tmp"
     ]
-    # Backrest ran as apps until it got its own uid. Restores land in its
-    # storage with their original modes, so no other local user may enter.
     ++ [
       "d ${appRoot}/backrest 0700 backrest backrest -"
       "Z ${appRoot}/backrest - backrest backrest -"
@@ -392,9 +347,6 @@ in
       '';
     };
 
-    # Bound to the torrent mount rather than policed by the space guard: it
-    # stops when the export is really unmounted and starts again when the
-    # export comes back. A slow NFS server only makes the hard mount block.
     "docker-qbittorrent-vpn" =
       mkAppService [
         torrentConfig
@@ -426,10 +378,6 @@ in
         must_stop=0
         probe_failed=0
 
-        # Only a measured shortage stops qBittorrent. A probe that fails or
-        # times out says nothing about free space (an NFS stall does this), and
-        # a lost mount is handled by the unit's BindsTo on the mount. A failed
-        # probe still fails this unit, so lost space protection is visible.
         check_path() {
           path=$1
           label=$2

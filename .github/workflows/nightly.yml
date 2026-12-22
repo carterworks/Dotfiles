@@ -1,9 +1,6 @@
 name: Nightly
 
 on:
-  # 00:17 in Denver in winter, 01:17 in summer: quiet, and over three hours
-  # before the servers upgrade at 04:30, enough for a late start and a long
-  # build. Off the hour, when GitHub delays schedules the most.
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
@@ -17,14 +14,11 @@ concurrency:
 
 jobs:
   update:
-    # A dispatch on another branch runs that branch's copy of this file, which
-    # would still update and move main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       base: ${{ steps.update.outputs.base }}
       commit: ${{ steps.update.outputs.commit }}
-      status: ${{ steps.update.outputs.status }}
       failed: ${{ steps.update.outputs.failed }}
       summary: ${{ steps.update.outputs.summary }}
     steps:
@@ -32,22 +26,6 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      # The TV screensaver flake input is a private repository. Nix clones it
-      # over SSH as the runner user, with a read-only deploy key on that repo.
-      - name: Let Nix fetch the private flake input
-        env:
-          DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
-        run: |
-          if [ -z "$DEPLOY_KEY" ]; then
-            echo "::warning title=No deploy key::TV_SCREENSAVER_DEPLOY_KEY is not set, so the tv-screensaver input cannot be fetched."
-            exit 0
-          fi
-          install -d -m 0700 ~/.ssh
-          (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tv-screensaver-deploy)
-          printf 'Host github.com\n  IdentityFile ~/.ssh/tv-screensaver-deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
-      # Nix's installer fetches its tarball once, without retrying, and a
-      # runner's network occasionally drops that download.
       - name: Install Nix
         id: nix
         uses: cachix/install-nix-action@v31.11.3
@@ -59,13 +37,10 @@ jobs:
         uses: cachix/install-nix-action@v31.11.3
         with:
           github_access_token: ${{ github.token }}
-      - name: Use the flake's binary caches
-        run: |
-          mkdir -p ~/.config/nix
-          nix eval --raw --impure -f .github/ci.nix nixConf >> ~/.config/nix/nix.conf
-      # Exit 3 means some items failed and the rest are in the tree: build and
-      # merge those, and let the report turn the run red. Any other failure
-      # means the updater broke, so nothing is built or merged.
+      - name: Configure Nix
+        env:
+          DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
+        run: .github/nix-setup
       - name: Update
         id: update
         env:
@@ -73,18 +48,14 @@ jobs:
         run: |
           base=$(git rev-parse HEAD)
           echo "base=$base" >>"$GITHUB_OUTPUT"
-          # A step without a shell key runs as bash -e, without pipefail, so
-          # the status below would otherwise be tee's.
           set -o pipefail
           status=0
           ./update --apply 2>&1 >"$RUNNER_TEMP/summary" | tee "$RUNNER_TEMP/log" || status=$?
-          echo "status=$status" >>"$GITHUB_OUTPUT"
           if (( status != 0 && status != 3 )); then exit "$status"; fi
           echo "failed=$(sed -n 's/^Failed: //p' "$RUNNER_TEMP/log")" >>"$GITHUB_OUTPUT"
-          # The summary is upstream text, so it must not be able to guess the end marker.
           delimiter="summary_$(openssl rand -hex 16)"
           { echo "summary<<$delimiter"; cat "$RUNNER_TEMP/summary"; echo "$delimiter"; } >>"$GITHUB_OUTPUT"
-          git add -A -- flake.nix flake.lock nix agents
+          git add -A -- flake.nix flake.lock nix
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -F - <<<"nix: update"$'\n\n'"$(cat "$RUNNER_TEMP/summary")"
@@ -102,8 +73,6 @@ jobs:
     needs: update
     if: needs.update.outputs.commit
     uses: ./.github/workflows/fleet.yml
-    # Only the ceiling: fleet.yml's release job asks for write and never runs
-    # here, and its build jobs keep contents: read.
     permissions:
       contents: write
     secrets: inherit
@@ -130,9 +99,6 @@ jobs:
         with:
           name: update
           path: ${{ runner.temp }}
-      # Without --force the push succeeds only while main is still the update's
-      # parent. If someone pushed meanwhile, stop: their commit gets its own
-      # build, and the next nightly updates on top of it.
       - name: Fast-forward main
         id: main
         run: |
@@ -154,28 +120,27 @@ jobs:
     needs: [update, build, promote]
     if: always()
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      checks: read
-      contents: read
+    permissions: {}
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
       - name: Report
         env:
-          GH_TOKEN: ${{ github.token }}
           UPDATE: ${{ needs.update.result }}
-          STATUS: ${{ needs.update.outputs.status }}
           FAILED: ${{ needs.update.outputs.failed }}
           SUMMARY: ${{ needs.update.outputs.summary }}
-          BASE: ${{ needs.update.outputs.base }}
           COMMIT: ${{ needs.update.outputs.commit }}
           BUILD: ${{ needs.build.result }}
           MAIN: ${{ needs.promote.outputs.main }}
           RELEASE: ${{ needs.promote.outputs.release }}
-          CACHE: >-
-            scylla=${{ needs.build.outputs.scylla || 'none' }}
-            prostagma=${{ needs.build.outputs.prostagma || 'none' }}
-            eltoro=${{ needs.build.outputs.eltoro || 'none' }}
-        run: python3 .github/report.py
+        run: |
+          printf '%s\n' "${SUMMARY:-Nothing changed.}" "" "Failed: ${FAILED:-none}" >>"$GITHUB_STEP_SUMMARY"
+          problems=()
+          [[ $UPDATE == success ]] || problems+=("update: $UPDATE")
+          [[ -z $FAILED ]] || problems+=("could not update: $FAILED")
+          if [[ -n $COMMIT ]]; then
+            [[ $BUILD == success ]] || problems+=("build: $BUILD")
+            [[ $MAIN == success ]] || problems+=("main did not move: ${MAIN:-skipped}")
+            [[ $RELEASE == success ]] || problems+=("release did not move: ${RELEASE:-skipped}")
+          fi
+          (( ${#problems[@]} == 0 )) && exit 0
+          printf '::error title=Nightly::%s\n' "${problems[@]}"
+          exit 1

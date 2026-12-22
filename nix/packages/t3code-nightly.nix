@@ -10,18 +10,11 @@ let
 
   appName = "T3 Code (Nightly)";
 
-  # Upstream ships fully self-contained desktop builds (bundled Electron, server
-  # and web client), so this fetches the release artifact and wraps it; nothing
-  # is compiled. The nightly SHA256SUMS only covers the `t3-*` CLI tarballs
-  # (`install.sh` verifies those), so these hashes come from the assets.
   platformPackages = {
     aarch64-darwin = {
       asset = "T3-Code-${version}-arm64.zip";
       hash = "sha256-GJZ+xFZsehUpUo7FIKaG0tFUHv/smHYJB+SIkzcDEzg=";
     };
-    # Upstream dropped the version from the AppImage name starting with
-    # 0.1.10-nightly.20261113.4656; the updater only rewrites the version in
-    # the tag, so this name must stay literal.
     x86_64-linux = {
       asset = "T3-Code-Nightly-x86_64.AppImage";
       hash = "sha256-84o1eml7y5ws+4uVTAayBte669vjTrjnAFleSgBOUL0=";
@@ -37,9 +30,6 @@ let
     inherit (platformPackage) asset hash;
   };
 
-  # t3code discovers provider CLIs (codex, opencode, ...) by reading the user's
-  # login shell environment, so system-wide providers stay visible to a Finder
-  # launch without baking a PATH into the app.
   meta = {
     description = "Nightly desktop control surface for local coding agents";
     homepage = "https://t3.codes";
@@ -75,7 +65,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     dontUnpack = true;
     dontConfigure = true;
     dontBuild = true;
-    # Keep the notarised bundle byte-identical so its signature stays valid.
     dontFixup = true;
 
     installPhase = ''
@@ -104,8 +93,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
   }
 else
   let
-    # The desktop entry only exists on Linux; keep the extraction next to its
-    # only consumer so Darwin evaluation never touches appimageTools.
     contents = pkgs.appimageTools.extract { inherit pname version src; };
   in
   pkgs.appimageTools.wrapType2 {
@@ -118,8 +105,6 @@ else
 
     executableName = "t3code-desktop";
 
-    # The AppImage's own Exec line points at an unwrapped path, and upstream
-    # registers its icon under the generic `t3code` name.
     extraInstallCommands = ''
       for icon in ${contents}/usr/share/icons/hicolor/*/apps/t3code.png; do
         [ -e "$icon" ] || continue

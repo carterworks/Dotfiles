@@ -7,8 +7,6 @@ let
   version = "0.69.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 in
-# The tarball rather than the AppImage: the AppImage's AppRun writes desktop
-# entries and a ~/.local/bin/solidcraft-cli script that points into the store.
 pkgs.stdenv.mkDerivation {
   pname = "solidcraft";
   inherit version;
@@ -27,8 +25,6 @@ pkgs.stdenv.mkDerivation {
   ];
   buildInputs = [ pkgs.stdenv.cc.cc.lib ];
 
-  # The binaries link only glibc and libgcc and dlopen the rest, so
-  # autoPatchelfHook cannot see these; it adds them to the RUNPATH instead.
   runtimeDependencies = with pkgs; [
     dbus.lib
     libglvnd
@@ -48,7 +44,6 @@ pkgs.stdenv.mkDerivation {
     runHook preInstall
     mkdir -p "$out"
     cp -R bin share "$out/"
-    # Otherwise it offers to unpack each new release over the store copy.
     wrapProgram "$out/bin/solidcraft" --set-default SOLIDCRAFT_MANAGED_BY Nix
     runHook postInstall
   '';
@@ -75,7 +70,6 @@ pkgs.stdenv.mkDerivation {
     license = with lib.licenses; [
       mit
       asl20
-      # The name, logo and icons are under the SolidCraft Brand Licence.
       unfreeRedistributable
     ];
     mainProgram = "solidcraft";

@@ -24,8 +24,6 @@ locals {
     river-rapid = { id = 2 }
   }
 
-  # 25.10 removed SMART test scheduling and migrated the old schedules to
-  # these cron jobs.
   cronjobs = {
     connectivity_check = {
       id          = 2

@@ -26,8 +26,6 @@ in
   };
 
   config = {
-    # Lingering keeps the personal server, and every session on it, running
-    # while the account is logged out.
     users.users.${user}.linger = true;
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.mkIf tailnet [ 7297 ];
@@ -40,14 +38,10 @@ in
         programs.rex = {
           enable = true;
           config = ../../../rex/init.lua;
-          # The guard goes into ~/.ssh/config, which Home Manager writes only
-          # with programs.ssh; without it Rex sends xterm-256color, not xterm-rex.
           sshGuard = config.programs.ssh.enable;
         };
         services.rex = {
           enable = true;
-          # Serves on the host's tailnet addresses through the system
-          # tailscaled rather than a second, embedded tsnet node.
           extraListen = lib.optional tailnet "tailnet://:7297";
         };
       };

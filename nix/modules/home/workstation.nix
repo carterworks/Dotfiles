@@ -6,17 +6,11 @@
 }:
 
 let
-  # The README clones the repo here on every machine. Links point into this
-  # checkout rather than the store, so edits apply without a rebuild and
-  # programs that rewrite their own config (KDE does) can still write.
   checkout = "${config.home.homeDirectory}/.config/dotfiles";
-  # force: Home Manager rejects the symlinks Dotbot made at these paths as
-  # collisions; Dotbot also replaced whatever it found.
   link = path: {
     source = config.lib.file.mkOutOfStoreSymlink "${checkout}/${path}";
     force = true;
   };
-  # One link per entry leaves other files in the target directory alone.
   linkEach =
     target: dir:
     lib.mapAttrs' (name: _: lib.nameValuePair "${target}/${name}" (link "${dir}/${name}")) (
@@ -41,8 +35,6 @@ in
     pkgs.carapace
     pkgs.inter
     pkgs.iosevka-bin
-    # Agents and shebangs reach for python3; route them through uv so project
-    # environments and the no-imperative-installs rule still apply.
     (pkgs.writeShellScriptBin "python3" ''
       exec ${lib.getExe pkgs.uv} run --quiet python "$@"
     '')
@@ -56,7 +48,6 @@ in
   home.file = linkEach ".local/bin" "bin" // {
     ".npmrc" = link "npm/npmrc";
     ".config/opencode/opencode.jsonc" = link "opencode/opencode.jsonc";
-    ".config/opencode/idle-compaction" = link "opencode/idle-compaction";
     ".config/opencode/complaints-box" = link "opencode/complaints-box";
     ".config/opencode/agent-guard" = link "opencode/agent-guard";
     ".config/opencode/agent-guard-hook".source = pkgs.writeShellScript "agent-guard-hook" ''
@@ -74,19 +65,15 @@ in
         }
       ];
     };
-    # Takes over the hand-written one, which only added ~/.local/bin to PATH.
     ".profile".force = true;
   };
 
-  # Keep work-only MCP entries out of the checkout when Copilot edits its config.
   home.activation.copilotMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${pkgs.python3}/bin/python3 ${../../../copilot/merge-mcp.py} \
       ${lib.escapeShellArg "${checkout}/copilot/mcp-config.json"} \
       ${lib.escapeShellArg "${config.home.homeDirectory}/.copilot/mcp-config.json"}
   '';
 
-  # A missing checkout would leave every link above dangling. Evaluation
-  # cannot see the home directory, so stop before any link is touched.
   home.activation.dotfilesCheckout = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
     if [[ ! -e ${lib.escapeShellArg checkout}/flake.nix ]]; then
       errorEcho ${lib.escapeShellArg "No dotfiles checkout at ${checkout}; clone the repo there (see README.md)."}
@@ -94,10 +81,6 @@ in
     fi
   '';
 
-  # Helium is the browser; without this the session keeps the old browser as
-  # the handler for links opened from other applications, including the HTML
-  # and extension aliases. Activation replaces PATH, and xdg-settings fails
-  # unless it finds the command the desktop file's Exec line names.
   home.activation.defaultBrowser = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       PATH="$PATH:/run/current-system/sw/bin" run ${pkgs.xdg-utils}/bin/xdg-settings set default-web-browser helium.desktop
@@ -111,10 +94,6 @@ in
 
   home.shell.enableShellIntegration = true;
   xdg.configFile."git/aliases".source = ../../../git/aliases;
-  xdg.configFile."fish/completions/codex.fish".source = ../../../fish/completions/codex.fish;
-  xdg.configFile."fish/completions/pnpm.fish".source = ../../../fish/completions/pnpm.fish;
-  xdg.configFile."fish/completions/tinty.fish".source = ../../../fish/completions/tinty.fish;
-  xdg.configFile."fish/completions/scout.fish".source = ../../../fish/completions/scout.fish;
 
   programs.fish = {
     plugins = [
@@ -174,16 +153,9 @@ in
     '';
   };
 
-  # Login and agent shells are bash: environment and PATH only, so none of the
-  # interactive tools (zoxide's cd, eza's ls, starship) change what agents run.
   programs.bash.enable = true;
   home.shell.enableBashIntegration = false;
   home.sessionPath = [ "$HOME/.local/bin" ];
-  # Apple's /etc/profile runs path_helper, which moves /usr/bin and the rest of
-  # /etc/paths in front of Nix. nix-darwin's /etc/bashrc repairs that only in
-  # the first login shell, not in a nested one such as an agent's `bash -lc`
-  # from a Fish terminal, so move those entries back behind the others. POSIX
-  # sh, because sh also reads ~/.profile.
   programs.bash.profileExtra = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ''
     __system_paths="
     $(for file in /etc/paths /etc/paths.d/*; do [ -r "$file" ] && cat "$file" && echo; done)
@@ -447,8 +419,6 @@ in
     settings = {
       command = lib.getExe config.programs.fish.package;
       shell-integration-features = "ssh-terminfo,ssh-env";
-      # io_uring waits with a read always pending count as iowait, so an idle
-      # Ghostty pins scylla's IO pressure near 100% and T3 Code calls it overloaded.
       async-backend = "epoll";
     };
   };

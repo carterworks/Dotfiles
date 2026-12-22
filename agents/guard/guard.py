@@ -1,10 +1,3 @@
-"""PreToolUse guard for Claude Code and Copilot CLI.
-
-Reads one hook payload on stdin. Exits 2 with the reason on stderr to deny the
-tool call, 0 to allow it. The reason is the only place each rule's guidance is
-written, so an agent sees it exactly when it breaks the rule.
-"""
-
 import json
 import os
 import re
@@ -36,7 +29,6 @@ HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 SEPARATORS = {";", "&&", "||", "|", "|&", "&", "(", ")", "\n"}
 GITHUB_HOSTS = {"github.com", "www.github.com", "api.github.com", "raw.githubusercontent.com", "gist.github.com", "gist.githubusercontent.com"}
 
-
 def strip_heredocs(script):
     kept, terminator = [], None
     for line in script.split("\n"):
@@ -49,7 +41,6 @@ def strip_heredocs(script):
         if match:
             terminator = match.group(2)
     return "\n".join(kept)
-
 
 def simple_commands(script):
     lexer = shlex.shlex(strip_heredocs(script).replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
@@ -69,7 +60,6 @@ def simple_commands(script):
     if command:
         yield command
 
-
 def strip_prefix(argv):
     while argv:
         head = argv[0]
@@ -86,7 +76,6 @@ def strip_prefix(argv):
             break
     return argv
 
-
 def has_npm_lockfile(cwd):
     directory = os.path.abspath(cwd or ".")
     while True:
@@ -98,7 +87,6 @@ def has_npm_lockfile(cwd):
         if parent == directory:
             return False
         directory = parent
-
 
 def check_argv(argv, cwd, script=""):
     argv = strip_prefix(argv)
@@ -159,13 +147,11 @@ def check_argv(argv, cwd, script=""):
             )
     return None
 
-
 def matches_own_command(pattern, script):
     try:
         return re.search(pattern, script) is not None
     except re.error:
         return False
-
 
 def check_url(url):
     host = (urlparse(url).hostname or "").lower()
@@ -173,9 +159,7 @@ def check_url(url):
         return "Read GitHub with `gh` / `gh api` (raw files: `gh api repos/O/R/contents/PATH -H 'Accept: application/vnd.github.raw'`), not a web fetch."
     return None
 
-
 def normalise(payload):
-    """Return (tool, arguments, cwd) from a Claude Code or Copilot CLI payload."""
     if "tool_name" in payload:
         return payload["tool_name"], payload.get("tool_input"), payload.get("cwd")
     arguments = payload.get("toolArgs")
@@ -185,7 +169,6 @@ def normalise(payload):
         except json.JSONDecodeError:
             arguments = None
     return payload.get("toolName", ""), arguments, payload.get("cwd")
-
 
 def decide(payload):
     if not isinstance(payload, dict):
@@ -203,7 +186,6 @@ def decide(payload):
         return check_url(str(arguments["url"]))
     return None
 
-
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -212,13 +194,11 @@ def main():
     try:
         reason = decide(payload)
     except Exception:
-        # A guard bug must never block work or look like a deny.
         return 0
     if reason:
         print(reason, file=sys.stderr)
         return 2
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

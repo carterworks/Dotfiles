@@ -31,7 +31,6 @@ terraform {
 
 provider "truenas" {
   endpoint = "wss://truenas.dropbear-tortoise.ts.net/api/current"
-  # TrueNAS still serves its self-signed "localhost" certificate, so TLS cannot
-  # verify the name; WireGuard on the tailnet authenticates the peer instead.
+  # TrueNAS serves a self-signed certificate; the tailnet authenticates it, so never use the LAN address here.
   insecure = true
 }

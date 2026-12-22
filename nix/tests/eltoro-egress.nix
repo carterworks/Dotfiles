@@ -4,20 +4,15 @@ let
   eltoroIp4 = "192.168.1.1";
   eltoroIp6 = "2001:db8:1::1";
   unlisted = "203.0.113.10";
-  # Inside egressAllowedCidrs.
   allowedCidr = "151.101.1.1";
-  # Only reachable because the refresh service resolves an allowlisted domain to it.
   allowedDns = "198.51.100.7";
   peerIp4 = "100.64.0.2";
   peerIp6 = "fd7a:115c:a1e0::2";
   magicDns = "100.100.100.100";
-  # Behind a subnet router or exit node on tailscale0, outside the tailnet ranges.
   routedIp4 = "198.18.0.1";
   routedIp6 = "2001:db8:99::1";
-  # On a second NIC.
   lanIp4 = "10.99.0.2";
   lanIp6 = "fd00:99::2";
-  # Of the file the internet node serves over HTTP.
   okHash = "sha256-3FG4yWwtdF3zvVWQ2ZAjCkgv0kcSNZlUjgYy/b+X/CI=";
 
   listen = pkgs: spec: {
@@ -67,7 +62,6 @@ in
           User = "hermes";
         };
       };
-      # Stands in for the Hermes units, which gate their start the same way.
       systemd.services.fenced = {
         serviceConfig = {
           Type = "oneshot";
@@ -77,24 +71,16 @@ in
         };
       };
 
-      # As on eltoro, the dashboard port is open over the tailnet only.
       networking.firewall.trustedInterfaces = [ "tailscale0" ];
       networking.defaultGateway = {
         address = internetIp4;
         interface = "eth1";
       };
-      # The VM has no DNS, but getent consults /etc/hosts, which drives the
-      # same refresh path a real answer would.
       networking.hosts.${allowedDns} = [ "discord.com" ];
 
-      # Puts itself in front of iptables and ip6tables on PATH, counts its
-      # calls so the test knows it ran, and records any call after which no
-      # chain hooked into OUTPUT, the main one or the catch-all, rejects.
       environment.etc."fence-probe/iptables" = fenceProbe;
       environment.etc."fence-probe/ip6tables" = fenceProbe;
 
-      # A fixed-output derivation gets the host's network. This one reports
-      # what its builder could reach, then fails so it never gets cached.
       environment.etc."fod-escape.nix".text = ''
         derivation {
           name = "fod-escape";
@@ -106,8 +92,6 @@ in
           outputHash = "0000000000000000000000000000000000000000000000000000";
         }
       '';
-      # Nix runs builtin:fetchurl itself rather than exec'ing a builder, so it
-      # needs its own proof that the fetch happens as a build user.
       environment.etc."builtin-fetch.nix".text = ''
         { host }:
         import <nix/fetchurl.nix> {
@@ -141,27 +125,22 @@ in
   testScript = ''
     import re
 
-
     def connect(user, proto, target):
         return eltoro.execute(
             f"echo hi | timeout 8 runuser -u {user} -- socat -t2 -T3 - {proto}:{target}",
             timeout=30,
         )
 
-
     def allowed(user, proto, target):
         status, output = connect(user, proto, target)
         assert status == 0 and "ok" in output, f"{user} should reach {target}: {status} {output!r}"
-
 
     def blocked(user, proto, target):
         status, output = connect(user, proto, target)
         assert status != 0, f"{user} should not reach {target}: {output!r}"
 
-
     def pings(user, target):
         return eltoro.execute(f"runuser -u {user} -- ping -c1 -W2 {target}")[0] == 0
-
 
     def assert_inbound_replies():
         for reply in (
@@ -170,13 +149,9 @@ in
         ):
             assert "ok" in reply
 
-
     uplink_dashboard = ("TCP4:${eltoroIp4}:9119", "'TCP6:[${eltoroIp6}]:9119'")
 
-
-    # nixbld1 stands in for a Nix build, which runs as a build user in group nixbld.
     restricted = ("hermes", "nixbld1")
-
 
     def assert_fence():
         for user in restricted:
@@ -195,7 +170,6 @@ in
             assert not pings(user, "${unlisted}"), f"{user} pinged ${unlisted}"
             assert pings(user, "${allowedCidr}"), f"{user} could not ping ${allowedCidr}"
 
-        # Users other than the restricted ones are as unrestricted as root.
         for user in ("root", "nobody"):
             allowed(user, "UDP4", "${unlisted}:80")
             assert pings(user, "${unlisted}"), f"{user} could not ping ${unlisted}"
@@ -219,17 +193,14 @@ in
         for target in uplink_dashboard:
             internet.fail(f"echo hi | timeout 5 socat -t2 -T3 - {target}")
 
-
     def output_rules(save):
         return eltoro.execute(f"{save} -t filter | grep -E '^-A (OUTPUT|hermes-egress) '")[1].splitlines()
-
 
     def assert_rules_once():
         for save, count in (("iptables-save", 8), ("ip6tables-save", 5)):
             rules = output_rules(save)
             assert len(rules) == count, f"{save}: expected {count} rules, got {rules}"
             assert len(set(rules)) == count, f"{save}: duplicate rules in {rules}"
-
 
     def assert_closed():
         for user in restricted:
@@ -242,14 +213,11 @@ in
         allowed("root", "TCP6", "[${internetIp6}]:80")
         allowed("root", "TCP4", "${peerIp4}:80")
         assert_inbound_replies()
-        # INPUT is open while the firewall is down, so the uplink can reach the
-        # dashboard, and its replies pass the catch-all.
         for target in uplink_dashboard:
             assert "ok" in internet.succeed(f"echo hi | socat -t2 -T3 - {target}")
         for save in ("iptables-save", "ip6tables-save"):
             hooks = [rule for rule in output_rules(save) if rule.startswith("-A OUTPUT ")]
             assert hooks == ["-A OUTPUT -j hermes-egress-closed"], f"{save}: {hooks}"
-
 
     def unit_script(prop, probe=False):
         show = eltoro.succeed(f"systemctl show firewall -p {prop}")
@@ -258,10 +226,8 @@ in
         path = "PATH=/etc/fence-probe:$PATH " if probe else ""
         eltoro.succeed(path + match.group(1))
 
-
     def peer_listener(unit, spec, netns="peer"):
         return f"systemd-run --unit={unit} -E PATH ip netns exec {netns} socat {spec},fork 'SYSTEM:echo ok'"
-
 
     start_all()
     internet.wait_for_unit("multi-user.target")
@@ -272,13 +238,10 @@ in
         "ip addr add ${unlisted}/32 dev lo",
         "ip addr add ${allowedCidr}/32 dev lo",
         "ip addr add ${allowedDns}/32 dev lo",
-        # Bound to its address so the reply comes from where the probe sent it.
         "systemd-run --unit=udp-unlisted -E PATH socat UDP4-RECVFROM:80,bind=${unlisted},fork 'SYSTEM:echo ok'",
         "systemd-run --unit=udp-allowed -E PATH socat UDP4-RECVFROM:80,bind=${allowedCidr},fork 'SYSTEM:echo ok'",
     )
 
-    # A veth into a namespace stands in for Tailscale: unlike a dummy interface,
-    # the far end answers, so a permitted connection really completes.
     eltoro.succeed(
         "ip netns add peer",
         "ip link add tailscale0 type veth peer name peer0",
@@ -364,8 +327,6 @@ in
         assert_fence()
 
     with subtest("an empty allowlist lets hermes reach nothing on the uplink"):
-        # Stop the service too: a refresh the timer had just started would
-        # refill the set behind the flush.
         eltoro.succeed(
             "systemctl stop egress-allowlist.timer egress-allowlist.service",
             "ipset flush egress-allowed",
@@ -373,7 +334,6 @@ in
         blocked("hermes", "TCP4", "${allowedDns}:80")
         blocked("hermes", "TCP4", "${allowedCidr}:80")
         allowed("root", "TCP4", "${allowedDns}:80")
-        # The set as a fresh start creates it, before any refresh has run.
         eltoro.succeed("systemctl stop firewall", "ipset destroy egress-allowed", "systemctl start firewall")
         blocked("hermes", "TCP4", "${allowedDns}:80")
         blocked("hermes", "TCP4", "${allowedCidr}:80")
@@ -400,9 +360,6 @@ in
         assert_fence()
 
     with subtest("a failed reload leaves hermes fenced"):
-        # Referencing a chain from elsewhere makes the start script fail to
-        # recreate it: nixos-fw-accept fails before extraCommands, hermes-egress
-        # within it.
         for target in ("nixos-fw-accept", "hermes-egress"):
             for ipt in ("iptables", "ip6tables"):
                 eltoro.succeed(f"{ipt} -w -N sabotage", f"{ipt} -w -A sabotage -j {target}")

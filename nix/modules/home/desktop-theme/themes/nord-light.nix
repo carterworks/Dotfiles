@@ -13,7 +13,6 @@ let
     focus = "#5e81ac";
     selection = "#d8dee9";
     selectedText = "#4c556a";
-    # Darker semantic UI accents; terminal ANSI colors stay faithful to Ghostty.
     link = "#40658b";
     visited = "#805a79";
     negative = "#a3444e";
@@ -76,8 +75,6 @@ in
           "upload"
           "process"
         ];
-    # Darker than `colors.selection` so the focused row reads against
-    # `background`, while staying above 4.5:1 against `text`.
     vicinae.selection = "#b4c2d3";
     accents = {
       mauve = "#b48ead";
@@ -88,7 +85,6 @@ in
       teal = "#7bb3c3";
       peach = "#d08770";
     };
-    # Zellij ships only dark Nord; supply light UI components locally.
     zellij = "nord-light";
     zellijTheme = {
       text_unselected = component colors.text colors.background;

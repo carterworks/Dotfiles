@@ -2,8 +2,5 @@
   "name": "dotfiles-agent-guard",
   "private": true,
   "type": "module",
-  "exports": "./index.js",
-  "scripts": {
-    "test": "node --test *.test.js"
-  }
+  "exports": "./index.js"
 }

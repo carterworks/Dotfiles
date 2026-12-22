@@ -4,11 +4,8 @@ from pathlib import Path
 import sys
 import tempfile
 
-
 def key_of(line):
-    # [$e], [$i] and [$d] are option flags on the same key; [de] is a locale and a key of its own.
     return re.sub(r"\[\$[a-z]+\]", "", line.split("=", 1)[0]).strip()
-
 
 def read_groups(text):
     groups = {}
@@ -31,7 +28,6 @@ def read_groups(text):
             order.append(group)
         groups[group][key] = stripped
     return order, groups
-
 
 def merge_text(current, source):
     order, wanted = read_groups(source)
@@ -71,13 +67,11 @@ def merge_text(current, source):
         lines.extend(block)
     return "\n".join(lines) + "\n" if lines else ""
 
-
 def read_live(path):
     try:
         return path.read_text()
     except FileNotFoundError:
         return None
-
 
 def write(path, text, mode):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,17 +81,14 @@ def write(path, text, mode):
             output.write(text)
             output.close()
             os.chmod(temporary, mode)
-            # os.replace swaps the link itself, so KDE's state never reaches the checkout a link pointed at.
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
-
 
 def live_mode(path):
     if path.is_symlink() or not path.exists():
         return 0o600
     return path.stat().st_mode & 0o777
-
 
 def merge(source, path):
     current = read_live(path)
@@ -106,7 +97,6 @@ def merge(source, path):
         return
     write(path, merged, live_mode(path))
 
-
 def seed(source, path):
     if path.is_symlink():
         current = read_live(path)
@@ -114,9 +104,7 @@ def seed(source, path):
     elif not path.exists():
         write(path, source.read_text(), 0o600)
 
-
 MODES = {"merge": merge, "seed": seed}
-
 
 def main(arguments):
     if len(arguments) % 3:
@@ -127,7 +115,6 @@ def main(arguments):
             raise SystemExit(f"apply-kde-config: unknown mode {mode!r}")
     for mode, source, target in jobs:
         MODES[mode](Path(source), Path(target))
-
 
 if __name__ == "__main__":
     main(sys.argv[1:])

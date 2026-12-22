@@ -1,9 +1,6 @@
 locals {
-  # Prostagma is the only NFS client.
   nfs_clients = ["${var.fleet.lan.prostagma}/32"]
 
-  # Keys are export paths; `id` is the middleware's row ID, used only to import.
-  # Prostagma mounts these (nix/hosts/prostagma/default.nix, fileSystems).
   nfs_shares = {
     "/mnt/reservoir/media"                = { id = 3 }
     "/mnt/river-rapid/vm-data"            = { id = 4 }
@@ -19,11 +16,7 @@ locals {
     "/mnt/reservoir/media/games"          = { id = 15, comment = "games" }
     "/mnt/reservoir/media/ebooks"         = { id = 16, comment = "ebooks" }
 
-    # Backrest backs up every home directory through this one, so every
-    # client is mapped to root, read-only. Prostagma mounts it inside a
-    # root-only directory and lets only root and the kernel send NFS
-    # (nix/hosts/prostagma/media-apps.nix); on TrueNAS its only lock is
-    # prostagma's address (docs/truenas.md).
+    # Mapped to root, read-only: prostagma's address is the only lock on every home.
     "/mnt/reservoir/users" = {
       ro           = true
       mapall_user  = "root"
@@ -31,14 +24,12 @@ locals {
     }
   }
 
-  # Scylla mounts these (nix/hosts/scylla/default.nix, mkTruenasMount).
   smb_shares = {
     users = { id = 3, path = "/mnt/reservoir/users" }
     media = { id = 14, path = "/mnt/reservoir/media" }
   }
 }
 
-# Exports created by OpenTofu have no row ID to import.
 import {
   for_each = { for path, share in local.nfs_shares : path => share if can(share.id) }
   to       = truenas_nfs_share.this[each.key]
@@ -87,7 +78,6 @@ resource "truenas_smb_share" "this" {
     ignore_list = []
     watch_list  = []
   }
-  # Guest access exists only for LEGACY_SHARE, so pinning purpose rules it out.
   options = {
     hostsallow         = []
     hostsdeny          = []

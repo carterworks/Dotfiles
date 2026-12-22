@@ -5,7 +5,6 @@
 }:
 
 let
-  # A Proxmox LXC mount point provides this; NixOS only verifies it is mounted.
   mountPoint = "/srv/apps";
 in
 {

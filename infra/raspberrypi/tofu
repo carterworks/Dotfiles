@@ -1,27 +1,16 @@
 #!/usr/bin/env bash
-# Runs OpenTofu for the Raspberry Pi with its secrets decrypted from fnox into
-# the environment of this process only. Usage: infra/raspberrypi/tofu <plan|apply|...>
-#
-# Logs in as carter with RASPBERRYPI_SSH_KEY_PATH, or ~/.ssh/bitwarden when it is
-# unset. Passwordless sudo on the host lets the provider manage system files and
-# units.
 
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "${here}/../.." && pwd)"
 
-# OpenTofu loads these automatically and they would override the values below,
-# and .gitignore hides them, so refuse to run while one exists.
 shopt -s nullglob
 for file in "${here}"/terraform.tfvars{,.json} "${here}"/*.auto.tfvars{,.json}; do
   [[ -e "${file}" ]] && { printf 'refusing to run: %s would override fleet.nix and fnox\n' "${file}" >&2; exit 1; }
 done
 shopt -u nullglob
 
-# The state is untracked, so a worktree has none and would plan to import or
-# create everything into a second state beside the main checkout's. An
-# inherited GIT_DIR, as in a git hook, would override -C.
 unset GIT_DIR GIT_WORK_TREE
 if common="$(git -C "${here}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
   [[ "${common}" != "$(git -C "${here}" rev-parse --path-format=absolute --git-dir)" ]]; then

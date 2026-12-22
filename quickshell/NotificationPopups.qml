@@ -130,7 +130,6 @@ PanelWindow {
             opacity: 0
             scale: Motion.reduced ? 1 : 0.95
 
-            // Quickshell reports the freedesktop timeout in milliseconds despite documenting seconds.
             property double remainingMs: toast.expireTimeout > 0 ? toast.expireTimeout : 6000
             property double resumedAt: 0
             readonly property bool counting: toast.expireTimeout !== 0 && !toast.critical
