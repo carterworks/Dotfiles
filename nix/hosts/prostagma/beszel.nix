@@ -14,6 +14,7 @@ let
     "prostagma"
     "scylla"
     "eltoro"
+    "raspberrypi"
   ];
   systemsEnabled = config.dotfiles.beszel.hubKey != null;
 

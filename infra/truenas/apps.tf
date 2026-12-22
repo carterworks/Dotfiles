@@ -7,7 +7,7 @@ resource "truenas_app" "tailscale" {
   name        = "tailscale"
   catalog_app = "tailscale"
   train       = "community"
-  version     = "1.4.27"
+  version     = "1.4.35"
   values = jsonencode({
     TZ        = "America/Denver"
     labels    = []

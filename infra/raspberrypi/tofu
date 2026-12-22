@@ -33,8 +33,9 @@ secret() {
 }
 
 TF_VAR_state_passphrase="$(secret RASPBERRYPI_TOFU_STATE_PASSPHRASE)"
+TF_VAR_beszel_token="$(secret BESZEL_TOKEN_RASPBERRYPI)"
 TF_VAR_ssh_private_key_path="${RASPBERRYPI_SSH_KEY_PATH:-${HOME}/.ssh/bitwarden}"
-TF_VAR_fleet="$(nix eval --json --file "${repo}/nix/lib/fleet.nix" --apply 'f: { lan = { raspberrypi = f.lan.raspberrypi; }; }')"
-export TF_VAR_state_passphrase TF_VAR_ssh_private_key_path TF_VAR_fleet
+TF_VAR_fleet="$(nix eval --json --file "${repo}/nix/lib/fleet.nix" --apply 'f: { lan = { raspberrypi = f.lan.raspberrypi; }; inherit (f) tailnetDomain beszelHubKey; }')"
+export TF_VAR_state_passphrase TF_VAR_beszel_token TF_VAR_ssh_private_key_path TF_VAR_fleet
 
 exec nix shell --inputs-from "${repo}" nixpkgs#opentofu --command tofu -chdir="${here}" "$@"
