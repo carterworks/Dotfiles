@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,9 @@ if [ "$2" = show ]; then
   exit 0
 fi
 echo "$@" >> "$(dirname "$0")/systemctl.log"
+if [ -n "$FAKE_START_PRE" ]; then
+  exec timeout 5 sh -c "$FAKE_START_PRE"
+fi
 """
 
 
@@ -128,6 +132,25 @@ class SunshineSteamApps(unittest.TestCase):
         self.install(self.games, "2379780", "Balatro")
         self.run_script("--restart")
         self.assertEqual(self.log("systemctl"), ["--user try-restart sunshine.service"])
+
+    def test_sunshine_can_generate_its_list_while_it_restarts(self):
+        self.run_script()
+        self.install(self.games, "2379780", "Balatro")
+        self.env["FAKE_START_PRE"] = shlex.join(map(str, [sys.executable, SCRIPT, self.template, self.out]))
+        self.run_script("--restart")
+        self.run_script("--restart")
+        self.assertEqual(self.log("systemctl"), ["--user try-restart sunshine.service"])
+
+    def test_a_failed_restart_is_retried(self):
+        self.run_script()
+        self.install(self.games, "2379780", "Balatro")
+        self.env["FAKE_START_PRE"] = "exit 1"
+        failed = subprocess.run([sys.executable, SCRIPT, self.template, self.out, "--restart"],
+                                env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        del self.env["FAKE_START_PRE"]
+        self.run_script("--restart")
+        self.assertEqual(self.log("systemctl"), ["--user try-restart sunshine.service"] * 2)
 
     def test_waits_for_the_session_to_end_before_restarting(self):
         self.run_script()
