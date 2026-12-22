@@ -260,18 +260,39 @@ in
       ExecStart = "${generateSunshineApps} --restart";
     };
   };
+  # Steam rewrites a manifest whenever a game's update state changes, often
+  # several times a second. A path unit also misses changes made while the
+  # service it triggers runs. So a change only postpones the timer, and the
+  # refresh runs once Steam has been quiet for OnActiveSec.
   systemd.user.paths.sunshine-steam-apps = {
     wantedBy = [ "default.target" ];
-    pathConfig.PathChanged = [
-      "%h/.local/share/Steam/steamapps"
-      "/games/steam/steamapps"
-    ];
+    pathConfig = {
+      PathChanged = [
+        "%h/.local/share/Steam/steamapps"
+        "/games/steam/steamapps"
+      ];
+      Unit = "sunshine-steam-apps-changed.service";
+    };
   };
-  # Also makes a restart that had to wait (for a session to end, or for
-  # Sunshine's last start to age) happen soon after.
+  systemd.user.services.sunshine-steam-apps-changed = {
+    description = "Schedule a refresh of Sunshine's app list";
+    # A start limit hit here or on the timer would fail the path unit or lose
+    # the change.
+    unitConfig.StartLimitIntervalSec = 0;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.systemd}/bin/systemctl --user restart sunshine-steam-apps.timer";
+    };
+  };
+  # The three-minute refresh also makes a restart that had to wait (for a
+  # session to end, or for Sunshine's last start to age) happen soon after.
   systemd.user.timers.sunshine-steam-apps = {
     wantedBy = [ "timers.target" ];
-    timerConfig.OnUnitActiveSec = "3min";
-    timerConfig.OnStartupSec = "3min";
+    unitConfig.StartLimitIntervalSec = 0;
+    timerConfig = {
+      OnActiveSec = "5s";
+      OnUnitActiveSec = "3min";
+      AccuracySec = "1s";
+    };
   };
 }
