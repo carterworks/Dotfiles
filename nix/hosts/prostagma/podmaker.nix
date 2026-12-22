@@ -12,7 +12,8 @@ let
 
   # The GHCR package is private. Docker on this host is not logged in to the
   # registry, so deploy the image by building it on the host from a git archive
-  # of the PodMaker repository, then restart docker-podmaker.
+  # of the podmaker folder of carterworks/slop, tagged with the name below, then
+  # restart docker-podmaker.
   image = "ghcr.io/carterworks/podmaker:latest";
 in
 {
