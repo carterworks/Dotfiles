@@ -104,7 +104,6 @@ in
     // linkEach ".config/quickshell" "quickshell"
     // {
       ".claude/CLAUDE.md" = link "agents/AGENTS.md";
-      ".config/quickshell/wallpaper.jpg" = link "assets/wallpapers/01-miasma.jpg";
       ".config/vicinae/settings.json" = link "vicinae-config.jsonc";
     };
 

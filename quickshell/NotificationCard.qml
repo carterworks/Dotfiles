@@ -59,7 +59,8 @@ Rectangle {
 
     implicitHeight: content.implicitHeight + 24
     radius: 12
-    color: Theme.surface
+    color: Nord.surface
+    border { width: 1; color: Nord.line }
 
     HoverHandler { id: hover }
 
@@ -96,39 +97,38 @@ Rectangle {
                 implicitWidth: 24
                 implicitHeight: 24
                 radius: 6
-                color: card.appIcon !== "" ? "transparent" : Theme.hover
+                color: card.appIcon !== "" ? "transparent" : Nord.sunken
                 Image {
                     anchors.fill: parent
                     visible: card.appIcon !== ""
                     source: card.appIcon
                     fillMode: Image.PreserveAspectFit
                 }
-                Text {
+                Label {
                     anchors.centerIn: parent
                     visible: card.appIcon === ""
                     text: card.appName !== "" ? card.appName.charAt(0).toUpperCase() : "?"
-                    color: Theme.muted
+                    color: Nord.muted
                     font.pixelSize: 12
-                    font.family: Theme.font
                     font.weight: Font.DemiBold
                 }
             }
-            Text {
+            Label {
                 text: card.appName
-                color: Theme.muted
+                color: Nord.muted
                 font.pixelSize: 11
-                font.family: Theme.font
-                elide: Text.ElideRight
                 Layout.fillWidth: true
             }
-            ShellButton {
-                label: "×"
-                iconName: "x"
-                iconOnly: true
-                implicitWidth: 28
+            GlyphButton {
+                icon: "x"
+                label: "Dismiss notification"
+                tip: ""
+                glyphSize: 14
+                implicitWidth: 26
                 implicitHeight: 26
-                Accessible.name: "Dismiss notification"
-                onClicked: card.dismiss()
+                radius: 7
+                hover: Nord.sunken
+                onActivated: card.dismiss()
             }
         }
         RowLayout {
@@ -137,28 +137,22 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Text {
+                Label {
                     text: card.summary
-                    textFormat: Text.PlainText
-                    color: Theme.text
+                    color: Nord.text
                     font.pixelSize: 13
-                    font.family: Theme.font
                     font.weight: Font.DemiBold
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
-                Text {
+                Label {
                     text: card.body
-                    textFormat: Text.PlainText
                     visible: text !== ""
-                    color: Theme.muted
+                    color: Nord.muted
                     font.pixelSize: 12
-                    font.family: Theme.font
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
                 Rectangle {
@@ -167,14 +161,14 @@ Rectangle {
                     Layout.topMargin: 2
                     implicitHeight: 4
                     radius: 2
-                    color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.16)
+                    color: Nord.sunken
                     Rectangle {
                         width: parent.width * Math.max(0, card.progress)
                         height: parent.height
                         radius: parent.radius
-                        color: Theme.accent
+                        color: Nord.accent
                         Behavior on width {
-                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Motion.enter; easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo } }
                         }
                     }
                 }
@@ -186,7 +180,7 @@ Rectangle {
                 implicitHeight: 44
                 radius: 8
                 clip: true
-                color: Theme.hover
+                color: Nord.sunken
                 Image {
                     anchors.fill: parent
                     source: card.image
@@ -201,10 +195,17 @@ Rectangle {
             Repeater {
                 id: actionRepeater
                 model: card.buttonActions
-                ShellButton {
+                Pressable {
+                    id: action
                     required property var modelData
                     label: modelData.text
-                    onClicked: card.invokeAction(modelData)
+                    rest: Nord.fade(Nord.sunken, 0.6)
+                    hover: Nord.sunken
+                    radius: 8
+                    implicitWidth: Math.min(caption.implicitWidth + 20, content.width)
+                    implicitHeight: 30
+                    onActivated: card.invokeAction(modelData)
+                    Label { id: caption; anchors { fill: parent; leftMargin: 10; rightMargin: 10 } text: action.label; font.pixelSize: 12; horizontalAlignment: Text.AlignHCenter }
                 }
             }
         }

@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 
@@ -30,8 +30,8 @@ Rectangle {
 
     implicitHeight: content.implicitHeight + 12
     radius: 9
-    color: row.selected ? Theme.selection
-        : hover.hovered ? Theme.hover
+    color: row.selected ? Nord.raised
+        : hover.containsMouse ? Nord.fade(Nord.raised, 0.45)
         : "transparent"
     Accessible.name: (row.muted ? "Unmute " : "Mute ") + row.title
     Accessible.role: Accessible.ListItem
@@ -69,57 +69,52 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            ShellButton {
-                iconName: row.muted ? "volume-x" : "volume-2"
-                iconOnly: true
-                flat: true
+            GlyphButton {
+                icon: row.muted ? "volume-x" : "volume-2"
+                label: (row.muted ? "Unmute " : "Mute ") + row.title
+                tip: ""
                 implicitWidth: 22
                 implicitHeight: 22
-                showToolTip: false
+                radius: 7
+                hover: Nord.sunken
                 enabled: row.interactive
-                Accessible.name: (row.muted ? "Unmute " : "Mute ") + row.title
-                onClicked: row.node.audio.muted = !row.node.audio.muted
+                onActivated: row.node.audio.muted = !row.node.audio.muted
             }
 
             ColumnLayout {
                 spacing: 0
                 Layout.fillWidth: true
 
-                Text {
+                Label {
                     text: row.title
-                    color: row.selected ? Theme.selectedText
-                        : row.muted ? Theme.muted
-                        : Theme.text
-                    font.family: Theme.font
+                    color: row.selected ? Nord.ink
+                        : row.muted ? Nord.muted
+                        : Nord.text
                     font.pixelSize: 12
                     font.weight: row.selected ? Font.DemiBold : Font.Normal
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                 }
 
-                Text {
+                Label {
                     visible: row.subtitle !== ""
                     text: row.subtitle
-                    color: Theme.muted
-                    font.family: Theme.font
+                    color: Nord.muted
                     font.pixelSize: 10
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                 }
             }
 
-            Text {
+            Label {
                 text: Math.round(row.node.audio.volume * 100) + "%"
-                color: Theme.muted
-                font.family: Theme.font
+                color: Nord.muted
                 font.pixelSize: 11
                 Layout.alignment: Qt.AlignTop
             }
         }
 
-        Slider {
+        Controls.Slider {
             id: slider
             Layout.fillWidth: true
             from: 0
@@ -150,13 +145,13 @@ Rectangle {
                 width: slider.width
                 height: 4
                 radius: 2
-                color: Theme.border
+                color: Nord.sunken
 
                 Rectangle {
                     width: slider.visualPosition * parent.width
                     height: parent.height
                     radius: parent.radius
-                    color: row.muted || !row.interactive ? Theme.muted : Theme.accent
+                    color: row.muted || !row.interactive ? Nord.muted : Nord.accent
                 }
             }
 
@@ -166,7 +161,7 @@ Rectangle {
                 width: 12
                 height: 12
                 radius: 6
-                color: row.muted || !row.interactive ? Theme.muted : Theme.accent
+                color: row.muted || !row.interactive ? Nord.muted : Nord.accent
             }
         }
     }

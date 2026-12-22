@@ -1,9 +1,9 @@
 # Hyprland + Miasma sidebar
 
 Hyprland uses its built-in **scrolling** layout: windows occupy columns on a
-horizontal strip. Quickshell provides a 250 px sidebar, window/workspace lists,
-launchers, audio, media controls, system tray, notifications, and the
-`assets/wallpapers/01-miasma.jpg` background.
+horizontal strip. Quickshell provides the sidebar (favorites, windows, other
+spaces as folders, audio, media controls, system tray, notifications) and a
+backdrop tinted for the current space. `quickshell/Spaces.qml` names the spaces.
 
 Quickshell's PipeWire service does not expose port and profile selection, so
 the audio panel has none; use `wpctl` for those.

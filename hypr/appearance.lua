@@ -3,8 +3,9 @@ local colors = require("desktop-colors")
 hl.config({
     general = {
         layout = "scrolling",
-        gaps_in = 6,
-        gaps_out = 12,
+        gaps_in = 5,
+        -- The sidebar and the backdrop are one sheet, so windows start at its edge.
+        gaps_out = { top = 10, right = 10, bottom = 10, left = 0 },
         border_size = 2,
         col = {
             active_border = colors.active_border,

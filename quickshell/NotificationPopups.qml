@@ -128,7 +128,7 @@ PanelWindow {
             readonly property int notificationId: toast.notification ? toast.notification.id : -1
             width: stack.width
             opacity: 0
-            scale: 0.98
+            scale: Motion.reduced ? 1 : 0.95
 
             // Quickshell reports the freedesktop timeout in milliseconds despite documenting seconds.
             property double remainingMs: toast.expireTimeout > 0 ? toast.expireTimeout : 6000
@@ -163,16 +163,16 @@ PanelWindow {
                 target: toast
                 property: "opacity"
                 to: 1
-                duration: 180
-                easing.type: Easing.OutCubic
+                duration: Motion.enter
+                easing { type: Easing.BezierSpline; bezierCurve: Motion.ease }
             }
             NumberAnimation {
                 id: enterScale
                 target: toast
                 property: "scale"
                 to: 1
-                duration: 280
-                easing.type: Easing.OutQuint
+                duration: Motion.enter
+                easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo }
             }
 
             onHoveredChanged: {
@@ -204,11 +204,11 @@ PanelWindow {
         }
 
         remove: Transition {
-            NumberAnimation { property: "opacity"; to: 0; duration: 140; easing.type: Easing.OutQuad }
-            NumberAnimation { property: "scale"; to: 0.98; duration: 140; easing.type: Easing.OutQuad }
+            NumberAnimation { property: "opacity"; to: 0; duration: Motion.exit; easing { type: Easing.BezierSpline; bezierCurve: Motion.ease } }
+            NumberAnimation { property: "scale"; to: Motion.reduced ? 1 : 0.97; duration: Motion.exit; easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo } }
         }
         displaced: Transition {
-            NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "y"; duration: Motion.reduced ? 0 : Motion.enter; easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo } }
         }
     }
 }

@@ -2,7 +2,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Notifications
+import Quickshell.Wayland
 
 ShellRoot {
     id: root
@@ -78,27 +81,40 @@ ShellRoot {
         }
     }
 
-    Variants {
-        model: Quickshell.screens
-        delegate: Component {
-            Wallpaper {
-                required property var modelData
-                screen: modelData
-            }
-        }
+    IpcHandler {
+        target: "daylight"
+        function toggle(): void { Daylight.toggle(); }
+        function status(): string { return Daylight.summary; }
     }
 
-    Variants {
-        model: Quickshell.screens
-        delegate: Component {
-            Sidebar {
-                required property var modelData
-                screen: modelData
-                notificationServer: notifications
-                audioPanel: audio
-            }
-        }
-    }
+    Component.onCompleted: Daylight.lead()
 
     AudioPanel { id: audio }
+
+    Variants {
+        model: Quickshell.screens
+        delegate: Component {
+            Scope {
+                id: scope
+                required property var modelData
+                readonly property int spaceId: Hyprland.monitors.values.find(m => m.name === modelData.name)?.activeWorkspace?.id ?? 1
+
+                PanelWindow {
+                    screen: scope.modelData
+                    anchors { top: true; bottom: true; left: true; right: true }
+                    exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.layer: WlrLayer.Background
+                    WlrLayershell.namespace: "miasma-backdrop"
+                    Sheet { anchors.fill: parent; tint: Spaces.of(scope.spaceId).tint }
+                }
+
+                Sidebar {
+                    screen: scope.modelData
+                    spaceId: scope.spaceId
+                    notificationServer: notifications
+                    audioPanel: audio
+                }
+            }
+        }
+    }
 }

@@ -43,9 +43,8 @@ log="${TMPDIR:-/tmp}/qs-dev.log"
 out="${out:-${TMPDIR:-/tmp}/qs-preview.png}"
 pattern="quickshell -p $HOME/.config/quickshell/dev.qml"
 
-# The preview entry point has to sit beside the generated DesktopColors.qml, so
-# run it from the real config directory (Home Manager / the install script link
-# it there; create the link here when running against a fresh checkout).
+# Run it from the real config directory, as the service does. Home Manager links
+# it there; create the link here when running against a fresh checkout.
 if [ ! -e "$config" ]; then
     ln -s "$repo/quickshell/dev.qml" "$config"
 fi
