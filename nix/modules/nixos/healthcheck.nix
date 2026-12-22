@@ -67,7 +67,8 @@ in
         Type = "oneshot";
         ExecStart = ping;
         LoadCredential = "url:${cfg.urlFile}";
-        DynamicUser = true;
+        # dbus-daemon can refuse a DynamicUser for hours after an upgrade restarts nscd.
+        User = "healthcheck";
         StateDirectory = "healthcheck";
         ProtectSystem = "strict";
         ProtectHome = true;
@@ -82,6 +83,11 @@ in
         ];
       };
     };
+    users.users.healthcheck = {
+      isSystemUser = true;
+      group = "healthcheck";
+    };
+    users.groups.healthcheck = { };
     systemd.timers.healthcheck = {
       wantedBy = [ "timers.target" ];
       timerConfig = {
