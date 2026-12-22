@@ -222,7 +222,12 @@ in
       RestartSec = 2;
     };
   };
-  boot.kernelModules = [ "uhid" ];
+  boot.kernelModules = [
+    "uhid"
+    "v4l2loopback"
+  ];
+  boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
+  boot.extraModprobeConfig = "options v4l2loopback video_nr=10 exclusive_caps=1 card_label=\"Isocast Camera\"";
 
   systemd.user.services.sunshine.serviceConfig.ExecStartPre = [
     "-${sunshine-display}/bin/sunshine-display stop"
