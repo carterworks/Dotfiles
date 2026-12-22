@@ -13,9 +13,22 @@ def audit(settings):
             failures.append(f"Missing or broken link: {live}")
         elif path.read_bytes() != Path(expected).read_bytes():
             failures.append(f"Not the generated theme configuration: {live}")
+    switched = settings.get("switched")
+    mode = None
+    if switched:
+        current = Path(switched["current"])
+        target = str(current.readlink()) if current.is_symlink() else None
+        mode = next((m for m in switched["modes"].values() if m["files"] == target), None)
+        if mode is None or not current.exists():
+            failures.append(f"Not a generated theme: {current} -> {target}")
     kde = configparser.ConfigParser(interpolation=None)
     kde.read(settings["kde"])
-    for section, values in settings["palette"].items():
+    active = kde.get("General", "ColorScheme", fallback=None)
+    if settings["palettes"] and active not in settings["palettes"]:
+        failures.append(f"KDE color scheme is not a desktop theme: {active}")
+    if mode and active != mode["name"]:
+        failures.append(f"KDE uses {active} while other programs use {mode['name']}")
+    for section, values in settings["palettes"].get(active, {}).items():
         for key, expected in values.items():
             actual = kde.get(section, key, fallback=None)
             if isinstance(expected, bool):

@@ -189,16 +189,28 @@ in
       let
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         home = scylla.config.home-manager.users.carter;
-        inherit (home.dotfiles.desktopTheme) theme;
+        inherit (home.dotfiles.desktopTheme) theme themes darkName;
+        dark = themes.${darkName};
         obsidian = home.xdg.configFile."desktop-theme/obsidian".source;
         manifest = pkgs.writeText "desktop-theme-check.json" (
           builtins.toJSON {
             inherit (theme) appearance apps colors;
-            palettes = lib.mapAttrsToList (_: theme: theme.colors) home.dotfiles.desktopTheme.themes;
+            palettes = lib.mapAttrsToList (_: theme: theme.colors) themes;
+            dark = {
+              inherit (dark) apps colors;
+            };
             files = {
               vicinaeTheme = home.xdg.dataFile."vicinae/themes/${home.dotfiles.desktopTheme.name}.toml".source;
               helixBuiltin = "${pkgs.helix-unwrapped.src}/runtime/themes/${theme.apps.helix}.toml";
               zellijBuiltin = "${pkgs.zellij-unwrapped.src}/zellij-utils/assets/themes/${theme.apps.zellij}.kdl";
+              vicinaeDarkTheme = home.xdg.dataFile."vicinae/themes/${darkName}.toml".source;
+              helixDarkBuiltin = "${pkgs.helix-unwrapped.src}/runtime/themes/${dark.apps.helix}.toml";
+              zellijDarkBuiltin = "${pkgs.zellij-unwrapped.src}/zellij-utils/assets/themes/${dark.apps.zellij}.kdl";
+              ghosttyThemes = "${home.programs.ghostty.package}/share/ghostty/themes";
+              ghostty = home.xdg.configFile."ghostty/config".source;
+              switch = lib.getExe (
+                lib.findFirst (package: lib.getName package == "desktop-theme-switch") null home.home.packages
+              );
               zed = home.xdg.configFile."zed/themes/desktop-theme.json".source;
               obsidianSettings = home.xdg.configFile."desktop-theme/obsidian.json".source;
               audit =
@@ -206,8 +218,6 @@ in
               obsidianManifest = "${obsidian}/manifest.json";
               obsidianCss = "${obsidian}/theme.css";
               kde = home.xdg.dataFile."color-schemes/${home.dotfiles.desktopTheme.name}.colors".source;
-              gtk3 = home.xdg.configFile."gtk-3.0/colors.css".source;
-              gtk4 = home.xdg.configFile."gtk-4.0/colors.css".source;
               gtk4Css = home.xdg.configFile."gtk-4.0/gtk.css".source;
               zellij = home.xdg.configFile."zellij/config.kdl".source;
               telegram =
@@ -220,6 +230,7 @@ in
         python3 ${source}/nix/modules/home/desktop-theme/test-obsidian-theme.py
         python3 ${source}/nix/modules/home/desktop-theme/test-kde-theme.py
         python3 ${source}/nix/modules/home/desktop-theme/test-live-desktop-theme.py
+        python3 ${source}/nix/modules/home/desktop-theme/test-switch-desktop-theme.py
         python3 ${source}/nix/hosts/scylla/test-vicinae-onboarding.py
         python3 ${source}/nix/modules/home/desktop-theme/test-desktop-theme.py ${manifest}
         touch "$out"

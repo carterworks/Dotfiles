@@ -26,9 +26,20 @@ configuration instead.
 ## Theme
 
 `dotfiles.desktopTheme` in `nix/modules/home/workstation.nix` selects the theme
-(`nix/modules/home/desktop-theme/`); `./install` applies it, and is not a live
-toggle. Close Obsidian before applying so it cannot write stale appearance
-settings back.
+(`nix/modules/home/desktop-theme/`); `./install` applies it. Close Obsidian
+before applying so it cannot write stale appearance settings back.
+
+`dotfiles.desktopTheme.darkName` adds a dark half. The sidebar sets the system's
+light/dark preference at sunrise and sunset (`quickshell/Daylight.qml`), or from
+its sun/moon button until the next one:
+
+```sh
+quickshell --path ~/.config/quickshell ipc call daylight toggle
+```
+
+Most programs follow the preference themselves; the `desktop-theme-switch`
+service does it for Helix, btop, GTK, KDE and Hyprland. The sidebar keeps its own
+Nord palette in `quickshell/Nord.qml`, whatever theme is selected.
 
 `dotfiles.desktopTheme.zenProfile` points to the existing Zen profile; no new
 profile is created and `profiles.ini` is not changed. Set this path for a new

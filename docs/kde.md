@@ -19,6 +19,9 @@ activation in `nix/hosts/scylla/home.nix` merges listed keys into the live
 files, or seeds a file once, on every `./install`; `kde/kdeglobals` is the base
 for `desktopThemeKde` (`nix/modules/home/desktop-theme/`).
 
+The `desktop-theme-switch` user service rewrites the colours in the live
+`kdeglobals` whenever the system's light/dark preference changes.
+
 `kde/.gitignore` ignores everything, so a KDE file written into the checkout
 by mistake shows up nowhere in `git status`. Add a new file with `git add -f`.
 

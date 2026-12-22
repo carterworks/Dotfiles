@@ -12,11 +12,21 @@ let
   theme = themes.${cfg.name};
   inherit (theme) colors;
   hex = lib.removePrefix "#";
-  toolkit = import ./toolkit.nix {
-    inherit lib colors;
-    inherit (cfg) name;
-  };
-  kdeScheme = pkgs.writeText "${cfg.name}.colors" toolkit.kde;
+  followsSystem = cfg.darkName != null;
+  dark = themes.${cfg.darkName};
+  # The themes in use, by name: one, or a light and a dark one.
+  used = lib.getAttrs ([ cfg.name ] ++ lib.optional followsSystem cfg.darkName) themes;
+  toolkits = lib.mapAttrs (
+    name: theme:
+    import ./toolkit.nix {
+      inherit lib name;
+      inherit (theme) colors;
+    }
+  ) used;
+  toolkit = toolkits.${cfg.name};
+  kdeSchemes = lib.mapAttrs (name: toolkit: pkgs.writeText "${name}.colors" toolkit.kde) toolkits;
+  kdeScheme = kdeSchemes.${cfg.name};
+  schemePalette = toolkit: builtins.removeAttrs toolkit.scheme [ "General" ];
   telegramPalette = pkgs.writeText "colors.tdesktop-theme" (
     lib.concatStringsSep "\n" (
       lib.mapAttrsToList (key: color: "${key}: ${color};") {
@@ -99,7 +109,259 @@ let
         magick -size 64x64 'xc:${colors.background}' background.png
         zip -q "$out" colors.tdesktop-theme background.png
       '';
-  vicinaeSelection = (theme.apps.vicinae or { }).selection or colors.selection;
+  fishColors =
+    { colors, ... }:
+    lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (key: value: "set -g ${key} ${value}") {
+        fish_color_normal = hex colors.text;
+        fish_color_command = hex colors.text;
+        fish_color_param = hex colors.text;
+        fish_color_quote = hex colors.positive;
+        fish_color_redirection = hex colors.visited;
+        fish_color_end = hex colors.visited;
+        fish_color_error = hex colors.negative;
+        fish_color_comment = hex colors.muted;
+        fish_color_operator = hex colors.warning;
+        fish_color_escape = hex colors.visited;
+        fish_color_autosuggestion = hex colors.muted;
+        fish_color_selection = "${hex colors.text} --background=${hex colors.selection}";
+        fish_color_search_match = "${hex colors.text} --background=${hex colors.selection}";
+        fish_color_valid_path = "--underline";
+        fish_color_cancel = hex colors.negative;
+        fish_color_match = "${hex colors.text} --background=${hex colors.selection}";
+        fish_color_history_current = "--bold";
+        fish_color_cwd = hex colors.positive;
+        fish_color_cwd_root = hex colors.negative;
+        fish_color_user = hex colors.text;
+        fish_color_host = hex colors.text;
+        fish_color_host_remote = hex colors.warning;
+        fish_color_status = hex colors.negative;
+        fish_pager_color_prefix = "${hex colors.text} --bold";
+        fish_pager_color_completion = hex colors.text;
+        fish_pager_color_description = hex colors.muted;
+        fish_pager_color_progress = "${hex colors.text} --background=${hex colors.selection}";
+        fish_pager_color_background = "--background=${hex colors.background}";
+        fish_pager_color_selected_background = "--background=${hex colors.selection}";
+        fish_pager_color_selected_prefix = hex colors.text;
+        fish_pager_color_selected_completion = hex colors.text;
+        fish_pager_color_selected_description = hex colors.text;
+        fish_pager_color_secondary_background = "--background=${hex colors.background}";
+        fish_pager_color_secondary_prefix = hex colors.text;
+        fish_pager_color_secondary_completion = hex colors.text;
+        fish_pager_color_secondary_description = hex colors.muted;
+      }
+    );
+  fzfPalette =
+    { colors, ... }:
+    {
+      bg = colors.background;
+      "bg+" = colors.selection;
+      fg = colors.text;
+      "fg+" = colors.text;
+      hl = colors.link;
+      "hl+" = colors.link;
+      info = colors.muted;
+      prompt = colors.text;
+      pointer = colors.positive;
+      marker = colors.positive;
+      border = colors.border;
+      header = colors.muted;
+    };
+  fzfColors =
+    theme:
+    "--color "
+    + lib.concatStringsSep "," (
+      lib.mapAttrsToList (name: color: "${name}:${color}") (fzfPalette theme)
+    );
+  fzfOptions = config.home.sessionVariables.FZF_DEFAULT_OPTS;
+  sattyCss =
+    { colors, ... }:
+    ''
+      .outer_box, .toolbar {
+        background-color: ${colors.background};
+        color: ${colors.text};
+      }
+      .inner_box { background-color: ${colors.surface}; }
+      .toolbar button { color: ${colors.text}; }
+      .toolbar button:hover { background-color: ${colors.hover}; color: ${colors.hoverText}; }
+      .toolbar button:checked, button.editing { background-color: ${colors.selection}; color: ${colors.selectedText}; }
+      .toolbar button:focus-visible { outline-color: ${colors.focus}; }
+      .toast { background-color: ${colors.surface}; color: ${colors.text}; border: 1px solid ${colors.border}; }
+    '';
+  hyprColors =
+    { colors, ... }:
+    ''
+      return {
+          active_border = "rgba(${hex colors.accent}ff)",
+          inactive_border = "rgba(${hex colors.border}ff)",
+      }
+    '';
+  zenCss =
+    { appearance, colors, ... }:
+    ''
+      :root {
+        color-scheme: ${appearance} !important;
+        --zen-primary-color: ${colors.accent} !important;
+        --zen-main-browser-background: ${colors.background} !important;
+        --zen-main-browser-background-toolbar: ${colors.background} !important;
+        --zen-colors-primary: ${colors.surface} !important;
+        --zen-colors-secondary: ${colors.hover} !important;
+        --zen-colors-tertiary: ${colors.background} !important;
+        --zen-colors-border: ${colors.border} !important;
+        --zen-colors-input-bg: ${colors.surface} !important;
+        --zen-dialog-background: ${colors.surface} !important;
+        --zen-colors-primary-foreground: ${colors.text} !important;
+        --zen-colors-hover-bg: ${colors.hover} !important;
+        --zen-urlbar-background: ${colors.surface} !important;
+        --toolbox-textcolor: ${colors.text} !important;
+        --toolbar-bgcolor: ${colors.background} !important;
+        --toolbar-color: ${colors.text} !important;
+        --toolbar-field-background-color: ${colors.surface} !important;
+        --toolbar-field-color: ${colors.text} !important;
+        --toolbar-field-border-color: ${colors.border} !important;
+        --toolbar-field-focus-border-color: ${colors.accent} !important;
+        --lwt-text-color: ${colors.text} !important;
+        --lwt-sidebar-background-color: ${colors.background} !important;
+        --lwt-sidebar-text-color: ${colors.text} !important;
+        --arrowpanel-background: ${colors.surface} !important;
+        --arrowpanel-color: ${colors.text} !important;
+        --arrowpanel-border-color: ${colors.border} !important;
+        --tab-selected-bgcolor: ${colors.selection} !important;
+        --tab-selected-textcolor: ${colors.text} !important;
+        --urlbarView-highlight-background: ${colors.selection} !important;
+        --urlbarView-highlight-color: ${colors.text} !important;
+      }
+
+      .zen-browser-generic-background {
+        --zen-main-browser-background: ${colors.background} !important;
+        --zen-main-browser-background-toolbar: ${colors.background} !important;
+        --zen-main-browser-background-old: ${colors.background} !important;
+        --zen-main-browser-background-toolbar-old: ${colors.background} !important;
+        --zen-background-opacity: 1 !important;
+      }
+
+      .zen-browser-generic-background .zen-browser-grain {
+        display: none !important;
+      }
+    '';
+  vicinaeTheme =
+    name: theme:
+    let
+      inherit (theme) colors;
+      selection = (theme.apps.vicinae or { }).selection or colors.selection;
+    in
+    ''
+      [meta]
+      version = 1
+      name = "${name}"
+      description = "Shared desktop palette"
+      variant = "${theme.appearance}"
+      inherits = "vicinae-${theme.appearance}"
+
+      [colors.core]
+      background = "${colors.background}"
+      foreground = "${colors.text}"
+      secondary_background = "${colors.surface}"
+      border = "${colors.border}"
+      accent = "${colors.accent}"
+      accent_foreground = "${colors.background}"
+
+      [colors.accents]
+      ${lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (name: color: "${name} = ${builtins.toJSON color}") {
+          inherit (theme.apps.accents)
+            blue
+            green
+            red
+            yellow
+            ;
+          magenta = theme.apps.accents.mauve;
+          purple = theme.apps.accents.mauve;
+          cyan = theme.apps.accents.teal;
+          orange = theme.apps.accents.peach;
+        }
+      )}
+
+      [colors.text]
+      muted = "${colors.muted}"
+      placeholder = "${colors.muted}"
+      selection = { background = "${colors.selection}", foreground = "${colors.text}" }
+
+      [colors.list.item.hover]
+      background = "${colors.hover}"
+      foreground = "${colors.text}"
+      secondary_foreground = "${colors.text}"
+
+      [colors.list.item.selection]
+      background = "${selection}"
+      foreground = "${colors.text}"
+      secondary_background = "${selection}"
+      secondary_foreground = "${colors.text}"
+    '';
+  # Zen's own numbering: 0 dark, 1 light, 2 whatever the system prefers.
+  zenMode =
+    if followsSystem then
+      "2"
+    else if theme.appearance == "light" then
+      "1"
+    else
+      "0";
+  btopThemeText =
+    theme:
+    lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (name: color: "theme[${name}]=${builtins.toJSON color}") theme.apps.btopTheme
+    );
+  # What a program reads through `current` when it cannot follow the system itself.
+  switchedFiles = lib.mapAttrs (
+    name: theme:
+    pkgs.linkFarm "desktop-theme-${name}" {
+      "helix.toml" = pkgs.writeText "helix.toml" "inherits = ${builtins.toJSON theme.apps.helix}\n";
+      "btop.theme" =
+        if theme.apps ? btopTheme then
+          pkgs.writeText "btop.theme" (btopThemeText theme)
+        else
+          "${pkgs.btop}/share/btop/themes/${theme.apps.btop}.theme";
+      "gtk.css" = pkgs.writeText "gtk.css" toolkits.${name}.gtk;
+      "satty.css" = pkgs.writeText "satty.css" (sattyCss theme);
+      "hypr.lua" = pkgs.writeText "hypr.lua" (hyprColors theme);
+      "kde.colors" = kdeSchemes.${name};
+    }
+  ) used;
+  current = "${config.xdg.stateHome}/desktop-theme/current";
+  switched =
+    file: text:
+    if followsSystem then
+      { source = config.lib.file.mkOutOfStoreSymlink "${current}/${file}"; }
+    else
+      { inherit text; };
+  modes = lib.mapAttrs' (name: theme: {
+    name = theme.appearance;
+    value = {
+      inherit name;
+      files = "${switchedFiles.${name}}";
+    };
+  }) used;
+  switchSettings = pkgs.writeText "desktop-theme-switch.json" (
+    builtins.toJSON {
+      inherit current;
+      kdeglobals = "${config.xdg.configHome}/kdeglobals";
+      kdeBase = "${../../../../kde/kdeglobals}";
+      applyKde = "${./apply-kde-theme.py}";
+      inherit modes;
+    }
+  );
+  switchTheme = pkgs.writeShellApplication {
+    name = "desktop-theme-switch";
+    runtimeInputs = [
+      pkgs.dbus
+      pkgs.dconf
+      pkgs.procps
+      pkgs.hyprland
+    ];
+    text = ''
+      exec ${pkgs.python3}/bin/python3 ${./switch-desktop-theme.py} ${switchSettings} "$@"
+    '';
+  };
   obsidianSource = pkgs.fetchFromGitHub theme.apps.obsidian.source;
   obsidianTheme = pkgs.runCommandLocal "obsidian-${cfg.name}" { } ''
     mkdir -p "$out"
@@ -111,7 +373,13 @@ let
   '';
   obsidianAppearance = {
     cssTheme = theme.apps.obsidian.name;
-    theme = if theme.appearance == "light" then "moonstone" else "obsidian";
+    theme =
+      if followsSystem then
+        "system"
+      else if theme.appearance == "light" then
+        "moonstone"
+      else
+        "obsidian";
   };
   obsidianVaults = map (vault: "${config.home.homeDirectory}/${vault}") cfg.obsidianVaults;
   obsidianSettings = pkgs.writeText "obsidian-theme-settings.json" (
@@ -127,6 +395,14 @@ in
       type = lib.types.enum (lib.attrNames themes);
       default = "everforest-light-medium";
       description = "Theme shared by the desktop shell, terminal, browser, and editors.";
+    };
+    darkName = lib.mkOption {
+      type = lib.types.nullOr (lib.types.enum (lib.attrNames themes));
+      default = null;
+      description = ''
+        Theme for the dark half of the day. When set, `name` is the light half
+        and programs follow the system's colour-scheme preference. Linux only.
+      '';
     };
     theme = lib.mkOption {
       type = lib.types.attrs;
@@ -156,22 +432,53 @@ in
 
   config = lib.mkMerge [
     {
-      programs.ghostty.settings = theme.ghostty // {
-        window-theme = theme.appearance;
+      assertions = lib.optionals followsSystem [
+        {
+          assertion = theme.appearance == "light" && dark.appearance == "dark";
+          message = "dotfiles.desktopTheme: with darkName set, name must be a light theme and darkName a dark one.";
+        }
+        {
+          assertion =
+            theme.apps.zed.source == dark.apps.zed.source && theme.apps.obsidian == dark.apps.obsidian;
+          message = "dotfiles.desktopTheme: Zed and Obsidian load one theme source, so both themes must share it.";
+        }
+        {
+          assertion = pkgs.stdenv.hostPlatform.isLinux;
+          message = "dotfiles.desktopTheme.darkName: the switch for Helix and btop needs dconf and systemd.";
+        }
+      ];
+
+      programs.ghostty.settings =
+        if followsSystem then
+          {
+            theme = "light:${theme.ghostty.theme},dark:${dark.ghostty.theme}";
+            window-theme = "system";
+            # Every window would announce every switch.
+            app-notifications = "no-config-reload";
+          }
+        else
+          theme.ghostty // { window-theme = theme.appearance; };
+      programs.helix.settings.theme = if followsSystem then "desktop" else theme.apps.helix;
+      programs.zellij.settings = {
+        theme = theme.apps.zellij;
+        themes = lib.concatMapAttrs (
+          _: theme:
+          lib.optionalAttrs (theme.apps ? zellijTheme) {
+            ${theme.apps.zellij} = theme.apps.zellijTheme;
+          }
+        ) used;
+      }
+      // lib.optionalAttrs followsSystem {
+        theme_light = theme.apps.zellij;
+        theme_dark = dark.apps.zellij;
       };
-      programs.helix.settings.theme = theme.apps.helix;
-      programs.zellij.settings.theme = theme.apps.zellij;
-      programs.zellij.settings.themes = lib.optionalAttrs (theme.apps ? zellijTheme) {
-        ${theme.apps.zellij} = theme.apps.zellijTheme;
-      };
-      programs.delta.options.light = theme.appearance == "light";
+      # Unset, delta asks the terminal for its background.
+      programs.delta.options = lib.mkIf (!followsSystem) { light = theme.appearance == "light"; };
       programs.btop = {
         enable = true;
-        settings.color_theme = theme.apps.btop;
-        themes = lib.optionalAttrs (theme.apps ? btopTheme) {
-          ${theme.apps.btop} = lib.concatStringsSep "\n" (
-            lib.mapAttrsToList (name: color: "theme[${name}]=${builtins.toJSON color}") theme.apps.btopTheme
-          );
+        settings.color_theme = if followsSystem then "desktop" else theme.apps.btop;
+        themes = lib.optionalAttrs (!followsSystem && theme.apps ? btopTheme) {
+          ${theme.apps.btop} = btopThemeText theme;
         };
       };
       home.packages = [
@@ -199,18 +506,22 @@ in
                     ]
                     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                       "desktop-theme/zen.css"
+                      "gtk-4.0/gtk.css"
+                    ]
+                    # Otherwise these are links that change with the mode.
+                    ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && !followsSystem) [
                       "gtk-3.0/colors.css"
                       "gtk-4.0/colors.css"
-                      "gtk-4.0/gtk.css"
                       "satty/overrides.css"
                     ]
                   )
               );
               kde = "${config.xdg.configHome}/kdeglobals";
-              palette = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-                builtins.removeAttrs toolkit.scheme [ "General" ]
+              palettes = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
+                lib.mapAttrs (_: schemePalette) toolkits
               );
               vaults = obsidianVaults;
+              switched = if followsSystem then { inherit current modes; } else null;
               appearance = obsidianAppearance;
             }
           );
@@ -218,48 +529,24 @@ in
       ];
       # Global values shadow old mutable universal colors without discarding them.
       programs.fish.interactiveShellInit = lib.mkAfter (
-        lib.concatStringsSep "\n" (
-          lib.mapAttrsToList (key: value: "set -g ${key} ${value}") {
-            fish_color_normal = hex colors.text;
-            fish_color_command = hex colors.text;
-            fish_color_param = hex colors.text;
-            fish_color_quote = hex colors.positive;
-            fish_color_redirection = hex colors.visited;
-            fish_color_end = hex colors.visited;
-            fish_color_error = hex colors.negative;
-            fish_color_comment = hex colors.muted;
-            fish_color_operator = hex colors.warning;
-            fish_color_escape = hex colors.visited;
-            fish_color_autosuggestion = hex colors.muted;
-            fish_color_selection = "${hex colors.text} --background=${hex colors.selection}";
-            fish_color_search_match = "${hex colors.text} --background=${hex colors.selection}";
-            fish_color_valid_path = "--underline";
-            fish_color_cancel = hex colors.negative;
-            fish_color_match = "${hex colors.text} --background=${hex colors.selection}";
-            fish_color_history_current = "--bold";
-            fish_color_cwd = hex colors.positive;
-            fish_color_cwd_root = hex colors.negative;
-            fish_color_user = hex colors.text;
-            fish_color_host = hex colors.text;
-            fish_color_host_remote = hex colors.warning;
-            fish_color_status = hex colors.negative;
-            fish_pager_color_prefix = "${hex colors.text} --bold";
-            fish_pager_color_completion = hex colors.text;
-            fish_pager_color_description = hex colors.muted;
-            fish_pager_color_progress = "${hex colors.text} --background=${hex colors.selection}";
-            fish_pager_color_background = "--background=${hex colors.background}";
-            fish_pager_color_selected_background = "--background=${hex colors.selection}";
-            fish_pager_color_selected_prefix = hex colors.text;
-            fish_pager_color_selected_completion = hex colors.text;
-            fish_pager_color_selected_description = hex colors.text;
-            fish_pager_color_secondary_background = "--background=${hex colors.background}";
-            fish_pager_color_secondary_prefix = hex colors.text;
-            fish_pager_color_secondary_completion = hex colors.text;
-            fish_pager_color_secondary_description = hex colors.muted;
-          }
+        (
+          if followsSystem then
+            ''
+              function __desktop_theme --on-variable fish_terminal_color_theme
+                  if test "$fish_terminal_color_theme" = dark
+              ${fishColors dark}
+              set -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg (fzfOptions + " " + fzfColors dark)}
+                  else
+              ${fishColors theme}
+              set -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg fzfOptions}
+                  end
+              end
+              __desktop_theme
+            ''
+          else
+            # Refresh even in terminals inheriting an already-loaded HM environment.
+            fishColors theme + "\nset -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg fzfOptions}\n"
         )
-        # Refresh even in terminals inheriting an already-loaded HM environment.
-        + "\nset -gx FZF_DEFAULT_OPTS ${lib.escapeShellArg config.home.sessionVariables.FZF_DEFAULT_OPTS}\n"
       );
       programs.fzf = {
         enableFishIntegration = false; # fzf-fish owns the bindings.
@@ -271,25 +558,12 @@ in
           "--preview-window=wrap"
           "--marker=*"
         ];
-        colors = {
-          bg = colors.background;
-          "bg+" = colors.selection;
-          fg = colors.text;
-          "fg+" = colors.text;
-          hl = colors.link;
-          "hl+" = colors.link;
-          info = colors.muted;
-          prompt = colors.text;
-          pointer = colors.positive;
-          marker = colors.positive;
-          border = colors.border;
-          header = colors.muted;
-        };
+        colors = fzfPalette theme;
       };
       programs.zed-editor.userSettings.theme = {
-        mode = theme.appearance;
+        mode = if followsSystem then "system" else theme.appearance;
         light = theme.apps.zed.name;
-        dark = theme.apps.zed.name;
+        dark = if followsSystem then dark.apps.zed.name else theme.apps.zed.name;
       };
 
       xdg.configFile = {
@@ -300,7 +574,7 @@ in
             // {
               theme = {
                 name = theme.apps.opencode;
-                mode = theme.appearance;
+                mode = if followsSystem then "system" else theme.appearance;
               };
             }
           );
@@ -378,151 +652,44 @@ in
             --osk-button-border: ${colors.border};
           }
         '';
-        "satty/overrides.css".text = ''
-          .outer_box, .toolbar {
-            background-color: ${colors.background};
-            color: ${colors.text};
-          }
-          .inner_box { background-color: ${colors.surface}; }
-          .toolbar button { color: ${colors.text}; }
-          .toolbar button:hover { background-color: ${colors.hover}; color: ${colors.hoverText}; }
-          .toolbar button:checked, button.editing { background-color: ${colors.selection}; color: ${colors.selectedText}; }
-          .toolbar button:focus-visible { outline-color: ${colors.focus}; }
-          .toast { background-color: ${colors.surface}; color: ${colors.text}; border: 1px solid ${colors.border}; }
-        '';
+        "satty/overrides.css" = switched "satty.css" (sattyCss theme);
         "gtk-3.0/colors.css" = {
           force = true;
-          text = toolkit.gtk;
-        };
+        }
+        // switched "gtk.css" toolkit.gtk;
         "gtk-4.0/colors.css" = {
           force = true;
-          text = toolkit.gtk;
-        };
+        }
+        // switched "gtk.css" toolkit.gtk;
         "gtk-3.0/gtk.css".force = true;
         "vicinae/desktop-theme.json".text = builtins.toJSON {
           theme = {
             light.name = cfg.name;
-            dark.name = cfg.name;
+            dark.name = if followsSystem then cfg.darkName else cfg.name;
           };
         };
-        "quickshell/DesktopColors.qml".text = ''
-          pragma Singleton
-          import QtQuick
-
-          QtObject {
-          ${lib.concatStringsSep "\n" (
-            lib.mapAttrsToList (name: color: "    readonly property color ${name}: \"${color}\"") colors
-          )}
-          }
-        '';
-        "hypr/desktop-colors.lua".text = ''
-          return {
-              active_border = "rgba(${hex colors.accent}ff)",
-              inactive_border = "rgba(${hex colors.border}ff)",
-          }
-        '';
-        "desktop-theme/zen.css".text = ''
-          :root {
-            color-scheme: ${theme.appearance} !important;
-            --zen-primary-color: ${colors.accent} !important;
-            --zen-main-browser-background: ${colors.background} !important;
-            --zen-main-browser-background-toolbar: ${colors.background} !important;
-            --zen-colors-primary: ${colors.surface} !important;
-            --zen-colors-secondary: ${colors.hover} !important;
-            --zen-colors-tertiary: ${colors.background} !important;
-            --zen-colors-border: ${colors.border} !important;
-            --zen-colors-input-bg: ${colors.surface} !important;
-            --zen-dialog-background: ${colors.surface} !important;
-            --zen-colors-primary-foreground: ${colors.text} !important;
-            --zen-colors-hover-bg: ${colors.hover} !important;
-            --zen-urlbar-background: ${colors.surface} !important;
-            --toolbox-textcolor: ${colors.text} !important;
-            --toolbar-bgcolor: ${colors.background} !important;
-            --toolbar-color: ${colors.text} !important;
-            --toolbar-field-background-color: ${colors.surface} !important;
-            --toolbar-field-color: ${colors.text} !important;
-            --toolbar-field-border-color: ${colors.border} !important;
-            --toolbar-field-focus-border-color: ${colors.accent} !important;
-            --lwt-text-color: ${colors.text} !important;
-            --lwt-sidebar-background-color: ${colors.background} !important;
-            --lwt-sidebar-text-color: ${colors.text} !important;
-            --arrowpanel-background: ${colors.surface} !important;
-            --arrowpanel-color: ${colors.text} !important;
-            --arrowpanel-border-color: ${colors.border} !important;
-            --tab-selected-bgcolor: ${colors.selection} !important;
-            --tab-selected-textcolor: ${colors.text} !important;
-            --urlbarView-highlight-background: ${colors.selection} !important;
-            --urlbarView-highlight-color: ${colors.text} !important;
-          }
-
-          .zen-browser-generic-background {
-            --zen-main-browser-background: ${colors.background} !important;
-            --zen-main-browser-background-toolbar: ${colors.background} !important;
-            --zen-main-browser-background-old: ${colors.background} !important;
-            --zen-main-browser-background-toolbar-old: ${colors.background} !important;
-            --zen-background-opacity: 1 !important;
-          }
-
-          .zen-browser-generic-background .zen-browser-grain {
-            display: none !important;
-          }
-        '';
-      };
-
-      xdg.dataFile = {
-        "color-schemes/${cfg.name}.colors".source = kdeScheme;
-        "vicinae/themes/${cfg.name}.toml" = {
-          force = true;
-          text = ''
-            [meta]
-            version = 1
-            name = "${cfg.name}"
-            description = "Shared desktop palette"
-            variant = "${theme.appearance}"
-            inherits = "vicinae-${theme.appearance}"
-
-            [colors.core]
-            background = "${colors.background}"
-            foreground = "${colors.text}"
-            secondary_background = "${colors.surface}"
-            border = "${colors.border}"
-            accent = "${colors.accent}"
-            accent_foreground = "${colors.background}"
-
-            [colors.accents]
-            ${lib.concatStringsSep "\n" (
-              lib.mapAttrsToList (name: color: "${name} = ${builtins.toJSON color}") {
-                inherit (theme.apps.accents)
-                  blue
-                  green
-                  red
-                  yellow
-                  ;
-                magenta = theme.apps.accents.mauve;
-                purple = theme.apps.accents.mauve;
-                cyan = theme.apps.accents.teal;
-                orange = theme.apps.accents.peach;
-              }
-            )}
-
-            [colors.text]
-            muted = "${colors.muted}"
-            placeholder = "${colors.muted}"
-            selection = { background = "${colors.selection}", foreground = "${colors.text}" }
-
-            [colors.list.item.hover]
-            background = "${colors.hover}"
-            foreground = "${colors.text}"
-            secondary_foreground = "${colors.text}"
-
-            [colors.list.item.selection]
-            background = "${vicinaeSelection}"
-            foreground = "${colors.text}"
-            secondary_background = "${vicinaeSelection}"
-            secondary_foreground = "${colors.text}"
+        "hypr/desktop-colors.lua" = switched "hypr.lua" (hyprColors theme);
+        "desktop-theme/zen.css".text =
+          zenCss theme
+          + lib.optionalString followsSystem ''
+            @media (prefers-color-scheme: dark) {
+            ${zenCss dark}
+            }
           '';
-        };
       };
+
+      xdg.dataFile =
+        lib.mapAttrs' (name: scheme: {
+          name = "color-schemes/${name}.colors";
+          value.source = scheme;
+        }) kdeSchemes
+        // lib.mapAttrs' (name: theme: {
+          name = "vicinae/themes/${name}.toml";
+          value = {
+            force = true;
+            text = vicinaeTheme name theme;
+          };
+        }) used;
 
       home.file = lib.mkIf (cfg.zenProfile != null) {
         "${cfg.zenProfile}/chrome/userChrome.css".text = ''
@@ -530,16 +697,39 @@ in
         '';
         "${cfg.zenProfile}/user.js".text = ''
           user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-          user_pref("browser.theme.content-theme", 1);
-          user_pref("browser.theme.toolbar-theme", 1);
+          user_pref("browser.theme.content-theme", ${zenMode});
+          user_pref("browser.theme.toolbar-theme", ${zenMode});
         '';
       };
 
-      home.activation.desktopThemeKde = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-        run ${pkgs.python3}/bin/python3 ${./apply-kde-theme.py} \
-          ${lib.escapeShellArg "${config.xdg.configHome}/kdeglobals"} ${kdeScheme} ${lib.escapeShellArg cfg.name} ${../../../../kde/kdeglobals}
-        run ${pkgs.dbus}/bin/dbus-send --session /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
-      '';
+      home.activation.desktopThemeKde =
+        if followsSystem then
+          # Before the links that point into it, or Hyprland reloads without its colours.
+          lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] "run ${lib.getExe switchTheme}"
+        else
+          lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+            run ${pkgs.python3}/bin/python3 ${./apply-kde-theme.py} \
+              ${lib.escapeShellArg "${config.xdg.configHome}/kdeglobals"} ${kdeScheme} ${lib.escapeShellArg cfg.name} ${../../../../kde/kdeglobals}
+            run ${pkgs.dbus}/bin/dbus-send --session /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
+          '';
+    })
+    (lib.mkIf followsSystem {
+      home.packages = [ switchTheme ];
+      xdg.configFile."helix/themes/desktop.toml" = switched "helix.toml" "";
+      xdg.configFile."btop/themes/desktop.theme" = switched "btop.theme" "";
+      systemd.user.services.desktop-theme-switch = {
+        Unit = {
+          Description = "Match Helix, btop, GTK, KDE and Hyprland to the system's light/dark preference";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+        };
+        Service = {
+          ExecStart = "${lib.getExe switchTheme} --follow";
+          Restart = "always";
+          RestartSec = 2;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
     })
   ];
 }

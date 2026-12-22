@@ -89,7 +89,10 @@ in
     Install.WantedBy = [ "xdg-desktop-portal-hyprland.service" ];
   };
 
-  dotfiles.desktopTheme.zenProfile = ".config/zen/jhvzidh2.Default Profile";
+  dotfiles.desktopTheme = {
+    darkName = "nord-dark";
+    zenProfile = ".config/zen/jhvzidh2.Default Profile";
+  };
 
   # Before linkGeneration, so a link left by an older generation becomes a
   # plain file instead of being deleted with that generation.
