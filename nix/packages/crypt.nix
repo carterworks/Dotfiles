@@ -8,15 +8,18 @@ let
   version = "0.2.7";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
-  channel = "https://anoma.ly/release/crypt/desktop/stable";
+  releases = "https://anoma.ly/release/crypt";
+  channel = "${releases}/desktop/stable";
 
   platformPackages = {
     aarch64-darwin = {
       target = "macos-arm64";
+      file = "Crypt-macos-arm64.zip";
       hash = "sha256-KtkQnAU2YJsvyOtCnkV6iRNn+bsGBCDKRfeFIBCbb/w=";
     };
     x86_64-linux = {
       target = "linux-x64-deb";
+      file = "Crypt-linux-x64.deb";
       hash = "sha256-uFmNCz9gQJGCnQp7hyjpMbWFc/P4W1E/J0ebmZ+MTgk=";
     };
   };
@@ -24,7 +27,12 @@ let
   platform = packageUtils.selectPlatformPackage pname platformPackages;
 
   src = pkgs.fetchurl {
-    url = "${channel}/${platform.target}";
+    url = "${releases}/files/${
+      builtins.convertHash {
+        inherit (platform) hash;
+        toHashFormat = "base16";
+      }
+    }/${platform.file}";
     inherit (platform) hash;
   };
 
@@ -40,6 +48,7 @@ let
   updateInfo = {
     source = "release-json";
     url = "${channel}.json";
+    latestUrl = "${channel}/${platform.target}";
   };
 in
 if pkgs.stdenv.hostPlatform.isDarwin then
@@ -57,8 +66,6 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     ];
 
     dontUnpack = true;
-    dontConfigure = true;
-    dontBuild = true;
     dontFixup = true;
 
     installPhase = ''
@@ -125,8 +132,6 @@ else
     ];
 
     dontUnpack = true;
-    dontConfigure = true;
-    dontBuild = true;
 
     installPhase = ''
       runHook preInstall
