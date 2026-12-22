@@ -5,7 +5,7 @@
 
 let
   pname = "t3code-nightly";
-  version = "0.1.18-nightly.20261221.6587";
+  version = "0.1.18-nightly.20261222.6627";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   appName = "T3 Code (Nightly)";
@@ -17,14 +17,14 @@ let
   platformPackages = {
     aarch64-darwin = {
       asset = "T3-Code-${version}-arm64.zip";
-      hash = "sha256-VSF6QpXLHl5DxSndpTLxBIo+gEMbXU6Ux6P74ULaccA=";
+      hash = "sha256-GJZ+xFZsehUpUo7FIKaG0tFUHv/smHYJB+SIkzcDEzg=";
     };
     # Upstream dropped the version from the AppImage name starting with
     # 0.1.10-nightly.20261113.4656; the updater only rewrites the version in
     # the tag, so this name must stay literal.
     x86_64-linux = {
       asset = "T3-Code-Nightly-x86_64.AppImage";
-      hash = "sha256-Xd5DavoDbJx5wMX3BOawTcIUrdIWHNVju/Yzgcja7mQ=";
+      hash = "sha256-84o1eml7y5ws+4uVTAayBte669vjTrjnAFleSgBOUL0=";
     };
   };
 
