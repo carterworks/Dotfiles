@@ -1,142 +1,108 @@
 # Dotfiles
 
-One Nix flake for four machines.
+One Nix flake for four machines, plus OpenTofu for two appliances.
 
-| Host | What | Configuration | Updated by |
-|---|---|---|---|
-| `scylla` | NixOS desktop | `nix/hosts/scylla/` | `./install` on it |
-| `carters-macbook-pro` | nix-darwin laptop (employer-owned) | `nix/hosts/carters-macbook-pro/` | `./install` on it |
-| `prostagma` | NixOS LXC on Proxmox: media, photos, SSO, binary cache | `nix/hosts/prostagma/` | itself, nightly, from `release` ([auto-upgrade](docs/auto-upgrade.md)) |
-| `eltoro` | NixOS LXC on Proxmox: a fenced Hermes agent | `nix/hosts/eltoro/` | itself, nightly, from `release` ([auto-upgrade](docs/auto-upgrade.md)) |
+| Host | What | Changed by |
+|---|---|---|
+| `scylla` | NixOS desktop | `./install` on it |
+| `carters-macbook-pro` | nix-darwin laptop | `./install` on it |
+| `prostagma` | NixOS LXC on Proxmox: media, photos, SSO, binary cache | itself, nightly, from `release` |
+| `eltoro` | NixOS LXC on Proxmox: a fenced Hermes agent | itself, nightly, from `release` |
+| `truenas`, `raspberrypi` | NAS, print server | `infra/<host>/tofu plan`, then `apply`, from scylla's main checkout only |
 
-Shared modules are in `nix/modules/`: `nixos/common.nix` for every NixOS
-host, `nixos/server.nix` for the two servers.
-
-## How a change reaches the hosts
-
-1. Push. [CI](.github/workflows/fleet.yml) builds every NixOS host and runs
-   the flake's checks.
-2. On `main`, CI pushes what it built to the private
-   [binary cache](docs/binary-cache.md) on prostagma, then moves the `release`
-   branch to that commit. Until the cache's secrets are set, it skips both.
-3. A nightly job runs `./update --apply`, merges the result into `main` once
-   everything is green, and moves `release` to it once it is cached
-   ([CI](docs/ci.md)).
-4. prostagma and eltoro switch to `release` every night
-   ([Server auto-upgrade](docs/auto-upgrade.md)). This stays off until the
-   cache key is set.
-5. On scylla and the Mac, run `./install`.
-
-`./status` (packaged as `fleet-status` on `PATH` on every host) reports when
-the system was last updated, pending updates on `main` (workstations) or
-`release` (servers), reboot status, and failed systemd units. Run
-`./status <host>` for one machine, `./status fleet` (or `--exact` for `nix eval`
-derivation checks) for every NixOS host plus read-only TrueNAS and Raspberry Pi
-plans, `--complete` to include `fastfetch`, and `--oneline`, `--field <name>`,
-or `--json` for scripts and status bars.
-
-## Deploy by hand
+Push to `main`: CI builds every host, fills the binary cache on prostagma and moves `release`; the servers switch
+to it at 04:30. Nightly runs `./update --apply` and does the same.
 
 ```bash
-./install                     # this machine: scylla or the Mac
-./install prostagma           # build here, activate there as carter with sudo
-./install eltoro              # build here, activate there as root
-./install eltoro dry-activate # any nixos-rebuild action; the default is switch
+./install                     # this machine
+./install prostagma           # build here, activate there; any nixos-rebuild action may follow
+./update                      # what is out of date; --apply updates it, --majors allows major image versions
+./status fleet                # updates, failed units, reboots, tofu drift
+nix flake check               # what CI runs
 ```
 
-A remote deploy has the target fetch from its own caches and receives only the
-rest over SSH. `PROSTAGMA_HOST` and `ELTORO_HOST` override the SSH targets.
+Home Manager links config files out of `~/.config/dotfiles`, so the checkout must be there and edits apply at once.
+A new file needs `git add` and `./install`. KDE files in `kde/` are merged instead; add one with `git add -f`.
 
-When a remote switch ends with a failed unit, `nixos-rebuild`'s last line asks
-whether you forgot `--ask-elevate-password`. That line is generic; the unit
-that failed is named a few lines above it.
+The old runbooks are in history: `git show c6dae86:docs/<name>.md`, with names from `git ls-tree c6dae86 docs/`.
 
-To build a host without switching to it:
+## Secrets
+
+Run on scylla, in the checkout. Never let `sfnox get` print to the screen.
 
 ```bash
-nix build --no-link .#nixosConfigurations.<host>.config.system.build.toplevel
+export FNOX_CONFIG_DIR=/var/empty FNOX_AGE_KEY_FILE="$HOME/.config/fnox/age.txt"
+sfnox() { fnox --no-daemon -c ./secrets/fnox.toml "$@"; }
+(IFS= read -rs v; printf %s "$v") | base64 -w0 | sfnox set KEY -p prostagma >/dev/null   # typed, unseen
+sfnox get KEY | base64 -d | wc -c                                                        # check it is not empty
 ```
 
-## Update
+The provider (`-p`) says who can decrypt: a host, or `admin` for records no host reads. Declare the secret under
+`dotfiles.fnox.secrets` and use its `.path`. Both admin keys are in Bitwarden: `fnox post-quantum admin key` and
+`fnox classic admin key`. The ciphertext is public forever, so after a key leaks, change the values themselves.
+Rotating a key or enrolling a host: `git show c6dae86:docs/secrets.md`.
 
-`./update` reports what is out of date and changes nothing; `./update --apply`
-updates it. `./update --help` lists the flags and exit codes.
+## Rebuild a machine
 
-An image moves only within its major version, because a new major usually
-migrates the application's data one way; below 1.0 the second number counts
-as the major. Take a new major deliberately with `./update --apply --majors`
-and review that commit by hand.
+- **Mac**: install Nix with the [Determinate installer](https://github.com/DeterminateSystems/nix-installer), clone,
+  `./install`.
+- **scylla**: install NixOS, clone, replace `nix/hosts/scylla/hardware.nix` with the output of
+  `nixos-generate-config --show-hardware-config`, `./install`.
+- **A server**: on Proxmox (`herodotus`), create the container, pass `/dev/net/tun` through in `/etc/pve/lxc/<id>.conf`
+  for Tailscale, authorize the admin key for root, and restore its SSH host keys, which decrypt its secrets. Then
+  `ELTORO_HOST=root@<address> ./install eltoro` (or `PROSTAGMA_HOST`) and `tailscale up` on it.
 
-Inputs whose URL names a revision do not move: `hermes-agent` is held on
-purpose (see TODO.md), and `hex` moves only with its package.
+```bash
+pct create 102 local:vztmpl/nixos-image-lxc-proxmox-26.05pre-git-x86_64-linux.tar.xz --hostname eltoro \
+  --ostype nixos --unprivileged 1 --memory 3072 --swap 512 --cores 2 --rootfs local-lvm:32 --features nesting=1 \
+  --net0 name=eth0,bridge=vmbr0,ip=dhcp,firewall=1 --onboot 1 --startup order=3
 
-## Bootstrap
+host=root@<address>; HOST=ELTORO   # or PROSTAGMA
+for kind in ed25519 rsa mldsa44_ed25519; do
+  sfnox get "${HOST}_SSH_HOST_${kind^^}_KEY" | base64 -d | ssh "$host" "umask 077
+    cat > /etc/ssh/ssh_host_${kind}_key && ssh-keygen -y -f /etc/ssh/ssh_host_${kind}_key > /etc/ssh/ssh_host_${kind}_key.pub"
+done
+ssh "$host" systemctl restart sshd
+```
 
-Every machine needs this repository at `~/.config/dotfiles`: Home Manager links
-config files from there, and activation stops if the checkout is anywhere
-else. `./install` picks the configuration by the machine's name
-(`scutil --get LocalHostName` on macOS, the static hostname on NixOS), which
-must match a flake host.
+eltoro also needs its Proxmox firewall back (`/etc/pve/firewall/102.fw` and `cluster.fw`: no traffic to or from the
+LAN except UDP 41641 in), and the agent's own store, written as `hermes` because the agent can plant symlinks:
 
-- **Mac**: install Nix with the
-  [Determinate installer](https://github.com/DeterminateSystems/nix-installer),
-  clone, and run `./install`. Without nix-darwin, it builds the configuration
-  and activates it with its own pinned `darwin-rebuild`.
-- **scylla**: install NixOS, clone, and, on new hardware, replace
-  `nix/hosts/scylla/hardware.nix` with `nixos-generate-config --show-hardware-config`.
-  Then `./install`.
-- **A server**: create the container from the NixOS LXC template on Proxmox
-  (`docs/eltoro.md` has the `pct create` line and the `/dev/net/tun`
-  passthrough Tailscale needs) and authorize the admin key for root on it.
-  A rebuilt server first gets its old SSH host keys back, so it can read its
-  secrets ("Rebuilding a host with its old identity" in
-  [Secrets](docs/secrets.md)). Then, from scylla:
-  `PROSTAGMA_HOST=root@<address> ./install prostagma`, or
-  `ELTORO_HOST=root@<address> ./install eltoro`. Finally run `tailscale up` on
-  the server; no auth key is stored.
+```bash
+for pair in ELTORO_HERMES_AGE_KEY:.config/fnox/age.txt ELTORO_HERMES_FNOX_TOML:.hermes/fnox.toml \
+            ELTORO_HERMES_ENV:.hermes/.env ELTORO_HERMES_AUTH_JSON:.hermes/auth.json; do
+  sfnox get "${pair%%:*}" | base64 -d | ssh root@eltoro runuser -u hermes -- sh -c \
+    "'umask 077; mkdir -p \"\$(dirname \"\$1\")\" && cat > \"\$1\"'" _ "/var/lib/hermes/${pair#*:}"
+done
+ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway hermes-dashboard'
+```
 
-## By hand, by the owner
+Never run `hermes` as root: `runuser --pty -u hermes -- hermes …`.
 
-- What is left of the first rollout, in order: [Rollout](docs/rollout.md).
-- Run `./install` on scylla and the Mac.
-- Check `systemctl --failed` on the servers, or run `./status fleet`: a failed
-  auto-upgrade notifies nobody.
-- Add, rotate and enrol secrets ([Secrets](docs/secrets.md)).
+## When something breaks
 
-## Runbooks
+- **`release` does not move**: usually `ATTIC_TOKEN` has expired (90 days). Mint one, then
+  `gh workflow run fleet.yml --ref main`:
 
-- [Rollout](docs/rollout.md): the owner's steps still to do, in order, to a
-  fleet that runs unattended. Start here.
-- [CI](docs/ci.md): the workflows, the nightly update, `release` and the trust
-  roots
-- [Binary cache](docs/binary-cache.md)
-- [Server auto-upgrade](docs/auto-upgrade.md)
-- [Secrets](docs/secrets.md): encrypted with fnox in `secrets/fnox.toml`
-- [Bitwarden](docs/bitwarden.md): `rbw` on the workstations, and how agents unlock it
-- [El Toro](docs/eltoro.md): onboarding, settings, the egress fence
-- [Monitoring](docs/monitoring.md): the Beszel hub on prostagma and its agents
-- [Jellyfin](docs/jellyfin.md): family access from the internet, and what protects it
-- [TrueNAS](docs/truenas.md): the NAS's shares, ACLs, accounts and tasks, managed
-  with OpenTofu from `infra/truenas/`
-- [Raspberry Pi](docs/raspberrypi.md): the Debian print server, managed with
-  OpenTofu from `infra/raspberrypi/`
-- [Rex](docs/rex.md): the macOS client, and the personal servers on scylla, prostagma and eltoro
-- [Shell](docs/shell.md): bash for logins and agents, Fish in terminals
-- [KDE](docs/kde.md): which KDE settings the repository holds, and how they
-  reach scylla
-- [Copilot CLI](docs/copilot.md): its instructions, skills and MCP servers
-- [User services](docs/user-services.md): T3 Code and OpenCode, Obsidian Sync,
-  Hex
+  ```bash
+  ssh prostagma sudo atticd-atticadm make-token --sub github-actions --validity 90d --pull fleet --push fleet \
+    | gh secret set ATTIC_TOKEN --env binary-cache
+  ```
+- **A bad change reached `release`**: `sudo systemctl stop nixos-upgrade.timer` on the servers, revert on `main`, let CI
+  move `release`, start the timer again. `nixos-rebuild switch --rollback` undoes a switch, but not data an app already migrated.
+- **Postgres reports a collation version mismatch** (after a glibc update; takes Immich down): stop `immich-server`, run
+  `REINDEX DATABASE <db>` and only then `ALTER DATABASE <db> REFRESH COLLATION VERSION` in each affected database, then
+  start `postgresql-setup postgresql.target immich-server atticd`.
+- **Restore a file**: Backrest's web page. Its repository's credentials are `BACKREST_*` in the store, so losing
+  prostagma loses no backup. The `immich` plan and a full restore: `git show c6dae86:docs/truenas.md`.
+- **OpenTofu state** lives only on scylla, encrypted. Lost, it is re-imported by the `import` blocks; read the plan
+  first. To stop managing something, `tofu state rm` it *before* deleting its block, or the next apply destroys it.
 
-## Config files
+## GitHub settings the workflows rely on
 
-Home Manager links config files such as `hypr/*.lua`, `quickshell/` and
-`bin/*` from the checkout, not from the Nix store, so edits take effect without
-a rebuild and programs that rewrite their own config can. The KDE files in
-`kde/` are the exception: `./install` copies their settings into the live
-files instead ([KDE](docs/kde.md)).
-Adding or removing a link takes `./install`. A new file in `bin/`,
-`agents/skills/personal/`, `agents/skills/generated/` ([Agent skills](docs/agent-skills.md)), `hypr/` (`*.lua`) or
-`quickshell/` gets its link once Git tracks it; the other links are listed in
-`nix/modules/home/workstation.nix` (both workstations),
-`nix/hosts/scylla/home.nix` and `nix/hosts/carters-macbook-pro/default.nix`.
+- The Environment `binary-cache`, limited to the branch `main`, alone holds `ATTIC_TOKEN`, `TS_OAUTH_CLIENT_ID` and
+  `TS_OAUTH_SECRET`; repository secrets of those names would reach every branch. The tailnet policy lets `tag:ci`
+  reach only `prostagma:8199`.
+- Actions: read-only workflow token, approval for all external contributors, and a policy requiring
+  `.github/workflows/actions.lock` (regenerate it with `gh actions-lock`).
+- A ruleset forbids deleting or force-pushing `release`. Whoever can push here is root on the servers.

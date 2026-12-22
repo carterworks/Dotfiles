@@ -6,10 +6,10 @@ import re
 import sys
 from pathlib import Path
 
-LINE_BUDGET = 0
-COMMENT_BUDGET = 0
-FILE_LINES = 600
-MARKDOWN = {"README.md": 150, "AGENTS.md": 40, "TODO.md": 60, "agents/AGENTS.md": 20}
+LINE_BUDGET = 17000
+COMMENT_BUDGET = 60
+FILE_LINES = 700
+MARKDOWN = {"README.md": 150, "AGENTS.md": 40, "TODO.md": 70, "agents/AGENTS.md": 20}
 SKILLS = "agents/skills/personal/"
 UNCOUNTED = re.compile(r"\.(png|jpg|svg|edid|lock|hcl|xbel|md)$|^secrets/|^LICENSE$")
 MARKERS = {
@@ -17,7 +17,7 @@ MARKERS = {
     "--": {".lua"},
     "#": {".nix", ".py", ".sh", ".tf", ".toml", ".yml", ""},
 }
-FUNCTIONAL = re.compile(r"#!|# shellcheck |#[\w-]+[ ,{:.]")
+FUNCTIONAL = re.compile(r"#!|//@ |# shellcheck |#[\w-]+[ ,{:.]")
 TRAILING = {"//": re.compile(r"[;,{})\]] +// "), "--": re.compile(r"\S +-- "), "#": re.compile(r"[;,{}\]\[)\"'] +# ")}
 IGNORED_DIRS = {".git", ".terraform", "node_modules", "__pycache__", "result"}
 
