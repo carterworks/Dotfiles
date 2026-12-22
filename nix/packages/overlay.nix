@@ -22,7 +22,7 @@ in
   baku = localPackage ./baku.nix;
   crypt = localPackage ./crypt.nix;
   fleet-status = localPackage ./fleet-status.nix;
-  fnox = final.callPackage ./fnox.nix { inherit (prev) fnox; };
+  fnox = localPackage ./fnox.nix;
   helium = localPackage ./helium.nix;
   hex = final.callPackage ./hex.nix { hexSource = inputs.hex; };
   klad = final.callPackage ./klad.nix { kladSource = inputs.klad; };
