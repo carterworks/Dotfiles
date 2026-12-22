@@ -83,8 +83,8 @@ PanelWindow {
             Layout.leftMargin: 6
             Layout.topMargin: 6
             spacing: 2
-            Glyph { name: bar.showNotifications ? "bell" : bar.space.icon; color: Nord.muted; size: 15 }
-            Label { text: bar.showNotifications ? "Notifications" : bar.space.name; font.weight: Font.DemiBold; Layout.leftMargin: 6; Layout.fillWidth: true }
+            Glyph { visible: bar.showNotifications; name: "bell"; color: Nord.muted; size: 15 }
+            Label { text: bar.showNotifications ? "Notifications" : bar.space.name; font.weight: Font.DemiBold; Layout.leftMargin: bar.showNotifications ? 6 : 0; Layout.fillWidth: true }
             GlyphButton {
                 visible: bar.showNotifications && bar.notifications.length > 0
                 icon: "x"
@@ -143,19 +143,33 @@ PanelWindow {
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 4
+            spacing: 2
             Repeater {
-                model: Spaces.named
-                GlyphButton {
-                    required property var modelData
-                    readonly property bool here: modelData.id === bar.spaceId
-                    icon: modelData.icon
-                    label: modelData.name
+                model: Spaces.count
+                Pressable {
+                    id: number
+                    required property int index
+                    readonly property int spaceId: index + 1
+                    readonly property bool here: spaceId === bar.spaceId
+                    label: Spaces.of(spaceId).name
                     raised: here
-                    ink: here ? Nord.ink : Nord.muted
-                    implicitWidth: here ? 46 : 34
-                    implicitHeight: 32
-                    onActivated: Desk.goTo(modelData.id)
+                    radius: 7
+                    implicitWidth: 22
+                    implicitHeight: 28
+                    onActivated: Desk.goTo(spaceId)
+                    Label {
+                        anchors.centerIn: parent
+                        text: number.spaceId
+                        font.pixelSize: 12
+                        font.weight: number.here ? Font.DemiBold : Font.Normal
+                        color: number.here ? Nord.ink : Nord.muted
+                    }
+                    Rectangle {
+                        visible: Desk.windowsIn(number.spaceId).length > 0
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                        width: 3; height: 3; radius: 1.5
+                        color: Nord.muted
+                    }
                 }
             }
         }

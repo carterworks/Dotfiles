@@ -19,7 +19,7 @@ Pressable {
             implicitHeight: 22
             radius: 7
             color: Nord.mix(Nord.snow, folder.space.tint, 0.65)
-            Glyph { anchors.centerIn: parent; name: folder.space.icon; color: Nord.polar; size: 13 }
+            Glyph { anchors.centerIn: parent; name: "folder"; color: Nord.polar; size: 13 }
         }
         Label { text: folder.space.name; Layout.fillWidth: true; font.weight: folder.open ? Font.Medium : Font.Normal }
         Item {
