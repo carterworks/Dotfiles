@@ -4,7 +4,7 @@
 }:
 
 let
-  version = "0.69.1";
+  version = "0.70.0";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 in
 pkgs.stdenv.mkDerivation {
@@ -16,7 +16,7 @@ pkgs.stdenv.mkDerivation {
     repo = "solidcraft";
     inherit version;
     asset = "solidcraft-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-wDKrYA6N0HgMfhkObr1RPTCss/DCt9NTi2BFooNXsnE=";
+    hash = "sha256-Ve0qBZ9T2Erg6EyLlXKHi25tn5xuQ8iKJ6AIkIWTuno=";
   };
 
   nativeBuildInputs = [

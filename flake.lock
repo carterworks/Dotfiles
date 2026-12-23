@@ -127,11 +127,11 @@
     "discord-phoenix-patcher": {
       "flake": false,
       "locked": {
-        "lastModified": 1797427917,
-        "narHash": "sha256-hFUa4Rx7weBwkB9EEvjMMbCZ70NGwOqJwAvcE9GWHn4=",
+        "lastModified": 1797953167,
+        "narHash": "sha256-3Yz/w1DAhVlAITP2mvEMnNIlYtFn1HBqv4801y+bpsE=",
         "owner": "Vendicated",
         "repo": "DiscordPhoenixPatcher",
-        "rev": "3f3e5e4f73781f2b603329fd8400b7642d146d67",
+        "rev": "3dd5e3de52927803ab9c45e96e53b2ee399b73a5",
         "type": "github"
       },
       "original": {
@@ -371,16 +371,16 @@
     "klad": {
       "flake": false,
       "locked": {
-        "lastModified": 1797522081,
-        "narHash": "sha256-XeCzwPQfkVfZkYsAWwko3L6rgNpjsusJfnzmPf8fCPM=",
+        "lastModified": 1797953097,
+        "narHash": "sha256-uJSZ+yA4KR1F/qElaU7RWPfxOZancRJZXmZzVhnSkuo=",
         "owner": "klad-app",
         "repo": "klad",
-        "rev": "49cc961db64cbb8fc2361eb79e3d3c271303668b",
+        "rev": "b274830666ea6b7befd0739fc9d1fbf111c36ad7",
         "type": "github"
       },
       "original": {
         "owner": "klad-app",
-        "ref": "v1.0.7",
+        "ref": "v1.0.8",
         "repo": "klad",
         "type": "github"
       }
@@ -583,11 +583,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797914558,
-        "narHash": "sha256-GfnyDbRNTTvoq4JnLSy+d3jRMTDyklHALmmctLYRoto=",
+        "lastModified": 1798005845,
+        "narHash": "sha256-rIsZCNtX69UwUtzWCSPoAKdZxHiAnJx0MHiueylEz7o=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e74d995463b46319bf3099c232e768a1316e562c",
+        "rev": "e5e483bbf77175d7f71e3e656021c6644bd2f774",
         "type": "github"
       },
       "original": {
@@ -767,11 +767,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797908987,
-        "narHash": "sha256-2lN7wGUmg+bA0wniS91M5vK3kNhb2verflXTsNDQReU=",
+        "lastModified": 1798002116,
+        "narHash": "sha256-9jW0w9zu8jpfkimW4lPRvefMLYd8xzh6ZC0Ci0JNBMw=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "58d2fbe5a74142e9e6cd1911bd664c87b3d82033",
+        "rev": "cb75f999cdc39fb1640c4fb54b7c70ca580adf2e",
         "type": "github"
       },
       "original": {

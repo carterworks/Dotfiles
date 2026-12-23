@@ -43,7 +43,7 @@
       inputs.home-manager.follows = "home-manager";
     };
     klad = {
-      url = "github:klad-app/klad/v1.0.7";
+      url = "github:klad-app/klad/v1.0.8";
       flake = false;
     };
     discord-phoenix-patcher = {

@@ -5,7 +5,7 @@
 
 let
   pname = "crypt";
-  version = "0.2.7";
+  version = "0.3.1";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   releases = "https://anoma.ly/release/crypt";
@@ -15,12 +15,12 @@ let
     aarch64-darwin = {
       target = "macos-arm64";
       file = "Crypt-macos-arm64.zip";
-      hash = "sha256-KtkQnAU2YJsvyOtCnkV6iRNn+bsGBCDKRfeFIBCbb/w=";
+      hash = "sha256-T0ZecWLJKApyUWE/iVvitMrLitvGr9LQ6NkVB1i+AB0=";
     };
     x86_64-linux = {
       target = "linux-x64-deb";
       file = "Crypt-linux-x64.deb";
-      hash = "sha256-uFmNCz9gQJGCnQp7hyjpMbWFc/P4W1E/J0ebmZ+MTgk=";
+      hash = "sha256-o6XIIOS5bWT0L9eB8Lgl4p+SDE15E6zpjMclCTa1ir8=";
     };
   };
 

@@ -6,7 +6,7 @@
 
 let
   pname = "klad";
-  version = "1.0.7";
+  version = "1.0.8";
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
 
   skia = {
