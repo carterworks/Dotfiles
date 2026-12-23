@@ -106,6 +106,12 @@ let
         '';
     };
 
+  hostPaths =
+    name:
+    map (
+      volume: lib.head (lib.splitString ":" volume)
+    ) config.virtualisation.oci-containers.containers.${name}.volumes;
+
   mkArrContainer =
     {
       image,
@@ -320,162 +326,124 @@ in
   };
   users.groups.backrest.gid = 970;
 
-  systemd.services = {
-    "docker-network-${dockerNetwork}" = {
-      description = "Docker network for migrated media containers";
-      after = [ "docker.service" ];
-      requires = [ "docker.service" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      script = ''
-        docker=${pkgs.docker}/bin/docker
-        network=${dockerNetwork}
-        subnet=${dockerSubnet}
+  systemd.services = lib.mkMerge [
+    {
+      "docker-network-${dockerNetwork}" = {
+        description = "Docker network for migrated media containers";
+        after = [ "docker.service" ];
+        requires = [ "docker.service" ];
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          docker=${pkgs.docker}/bin/docker
+          network=${dockerNetwork}
+          subnet=${dockerSubnet}
 
-        if "$docker" network inspect "$network" >/dev/null 2>&1; then
-          existing_subnet=$("$docker" network inspect --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$network")
-          if [ "$existing_subnet" != "$subnet" ]; then
-            echo "Docker network $network already exists with subnet $existing_subnet, expected $subnet" >&2
-            exit 1
-          fi
-        else
-          "$docker" network create --subnet "$subnet" "$network"
-        fi
-      '';
-    };
-
-    "docker-qbittorrent-vpn" =
-      mkAppService [
-        torrentConfig
-        torrentData
-        qbittorrentEnvFile
-        "/dev/net/tun"
-      ]
-      // {
-        bindsTo = [ torrentMountUnit ];
-        wantedBy = [ torrentMountUnit ];
-      };
-
-    prostagma-qbittorrent-space-guard = {
-      description = "Stop qBittorrent before Prostagma storage is exhausted";
-      after = [ "docker-qbittorrent-vpn.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        TimeoutStartSec = "180s";
-      };
-      script = ''
-        set -u
-
-        docker=${lib.getExe pkgs.docker}
-        stat=${lib.getExe' pkgs.coreutils "stat"}
-        systemctl=${lib.getExe' pkgs.systemd "systemctl"}
-        timeout=${lib.getExe' pkgs.coreutils "timeout"}
-        warn_bytes=$((30 * 1024 * 1024 * 1024))
-        stop_bytes=$((20 * 1024 * 1024 * 1024))
-        must_stop=0
-        probe_failed=0
-
-        check_path() {
-          path=$1
-          label=$2
-
-          if ! blocks=$("$timeout" -k 2 10 "$stat" -f -c %a "$path"); then
-            echo "$label storage probe failed at $path" >&2
-            probe_failed=1
-            return
-          fi
-          if ! block_size=$("$timeout" -k 2 10 "$stat" -f -c %S "$path"); then
-            echo "$label block-size probe failed at $path" >&2
-            probe_failed=1
-            return
-          fi
-
-          available=$((blocks * block_size))
-          if [ "$available" -lt "$stop_bytes" ]; then
-            echo "$label storage critically low: $available bytes available at $path" >&2
-            must_stop=1
-          elif [ "$available" -lt "$warn_bytes" ]; then
-            echo "$label storage low: $available bytes available at $path" >&2
-          fi
-        }
-
-        check_path ${appRoot} application
-        check_path ${torrentData} torrent
-
-        if [ "$must_stop" -eq 1 ]; then
-          running=$("$timeout" -k 2 10 "$docker" container inspect -f '{{.State.Running}}' qbittorrent-vpn 2>/dev/null || true)
-          if [ "$running" = true ]; then
-            if ! "$timeout" -k 2 15 "$docker" exec qbittorrent-vpn curl -fsS --max-time 10 -X POST \
-              -d hashes=all \
-              http://127.0.0.1:8080/api/v2/torrents/stop; then
-              echo "qBittorrent API stop failed; stopping its systemd unit" >&2
+          if "$docker" network inspect "$network" >/dev/null 2>&1; then
+            existing_subnet=$("$docker" network inspect --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$network")
+            if [ "$existing_subnet" != "$subnet" ]; then
+              echo "Docker network $network already exists with subnet $existing_subnet, expected $subnet" >&2
+              exit 1
             fi
+          else
+            "$docker" network create --subnet "$subnet" "$network"
           fi
-          "$systemctl" --no-block stop docker-qbittorrent-vpn.service
-        fi
-
-        exit "$probe_failed"
-      '';
-    };
-
-    docker-prowlarr = mkAppService [
-      "${appRoot}/prowlarr/config"
-      torrentData
-    ];
-
-    docker-flaresolverr = onDockerNetwork;
-
-    docker-sonarr = mkAppService [
-      "${appRoot}/sonarr/config"
-      "${mediaRoot}/tvshows"
-      torrentData
-    ];
-
-    docker-radarr = mkAppService [
-      "${appRoot}/radarr/config"
-      "${mediaRoot}/movies"
-      torrentData
-    ];
-
-    docker-bazarr =
-      mkAppService [
-        "${appRoot}/bazarr/config"
-        "${mediaRoot}/movies"
-        "${mediaRoot}/tvshows"
-      ]
-      // {
-        after = [
-          dockerNetworkService
-          "docker-radarr.service"
-          "docker-sonarr.service"
-        ];
+        '';
       };
 
-    docker-audiobookshelf = mkAppService [
-      "${appRoot}/audiobookshelf/config"
-      "${appRoot}/audiobookshelf/metadata"
-      "${mediaRoot}/audiobooks"
-    ];
+      "docker-qbittorrent-vpn" =
+        mkAppService [
+          torrentConfig
+          torrentData
+          qbittorrentEnvFile
+          "/dev/net/tun"
+        ]
+        // {
+          bindsTo = [ torrentMountUnit ];
+          wantedBy = [ torrentMountUnit ];
+        };
 
-    docker-backrest = mkAppService [
-      "${appRoot}/backrest/config/config.json"
-      "${appRoot}/backrest/data"
-      "${appRoot}/backrest/cache"
-      "${appRoot}/backrest/tmp"
-      "${mediaRoot}/audiobooks"
-      "${mediaRoot}/comics"
-      "${mediaRoot}/tvshows"
-      "${mediaRoot}/movies"
-      "${sharedDataRoot}/media/ebooks"
-      "${sharedDataRoot}/media/games"
-      "/mnt/truenas/photos"
-      "/mnt/truenas/immich"
-      "/mnt/truenas/private/users"
-    ];
-  };
+      prostagma-qbittorrent-space-guard = {
+        description = "Stop qBittorrent before Prostagma storage is exhausted";
+        after = [ "docker-qbittorrent-vpn.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          TimeoutStartSec = "180s";
+        };
+        script = ''
+          set -u
+
+          docker=${lib.getExe pkgs.docker}
+          stat=${lib.getExe' pkgs.coreutils "stat"}
+          systemctl=${lib.getExe' pkgs.systemd "systemctl"}
+          timeout=${lib.getExe' pkgs.coreutils "timeout"}
+          warn_bytes=$((30 * 1024 * 1024 * 1024))
+          stop_bytes=$((20 * 1024 * 1024 * 1024))
+          must_stop=0
+          probe_failed=0
+
+          check_path() {
+            path=$1
+            label=$2
+
+            if ! blocks=$("$timeout" -k 2 10 "$stat" -f -c %a "$path"); then
+              echo "$label storage probe failed at $path" >&2
+              probe_failed=1
+              return
+            fi
+            if ! block_size=$("$timeout" -k 2 10 "$stat" -f -c %S "$path"); then
+              echo "$label block-size probe failed at $path" >&2
+              probe_failed=1
+              return
+            fi
+
+            available=$((blocks * block_size))
+            if [ "$available" -lt "$stop_bytes" ]; then
+              echo "$label storage critically low: $available bytes available at $path" >&2
+              must_stop=1
+            elif [ "$available" -lt "$warn_bytes" ]; then
+              echo "$label storage low: $available bytes available at $path" >&2
+            fi
+          }
+
+          check_path ${appRoot} application
+          check_path ${torrentData} torrent
+
+          if [ "$must_stop" -eq 1 ]; then
+            running=$("$timeout" -k 2 10 "$docker" container inspect -f '{{.State.Running}}' qbittorrent-vpn 2>/dev/null || true)
+            if [ "$running" = true ]; then
+              if ! "$timeout" -k 2 15 "$docker" exec qbittorrent-vpn curl -fsS --max-time 10 -X POST \
+                -d hashes=all \
+                http://127.0.0.1:8080/api/v2/torrents/stop; then
+                echo "qBittorrent API stop failed; stopping its systemd unit" >&2
+              fi
+            fi
+            "$systemctl" --no-block stop docker-qbittorrent-vpn.service
+          fi
+
+          exit "$probe_failed"
+        '';
+      };
+
+      docker-flaresolverr = onDockerNetwork;
+
+      docker-bazarr.after = [
+        "docker-radarr.service"
+        "docker-sonarr.service"
+      ];
+    }
+    (lib.genAttrs' [ "prowlarr" "sonarr" "radarr" "bazarr" "audiobookshelf" "backrest" ] (
+      name:
+      lib.nameValuePair "docker-${name}" (
+        mkAppService (
+          hostPaths name ++ lib.optional (name == "backrest") "${appRoot}/backrest/config/config.json"
+        )
+      )
+    ))
+  ];
 
   systemd.timers.prostagma-qbittorrent-space-guard = {
     description = "Check Prostagma app and torrent storage headroom";

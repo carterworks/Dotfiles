@@ -1,6 +1,7 @@
 {
   fleet,
   inputs,
+  lib,
   pkgs,
   ...
 }:
@@ -39,35 +40,33 @@ in
     };
   };
 
-  dotfiles.fnox.secrets.TV_SCREENSAVER_IMMICH_API_KEY = {
-    path = "/run/secrets/tv-screensaver/immich-api-key";
-    file = builtins.path {
-      path = "${inputs.tv-screensaver}/fnox.toml";
-      name = "tv-screensaver-fnox.toml";
+  dotfiles.fnox.secrets = {
+    TV_SCREENSAVER_DEPLOY_KEY = {
+      path = deployKey;
+      requiredBy = [
+        "multi-user.target"
+        "nixos-upgrade.service"
+      ];
     };
-    requiredBy = [ "tv-screensaver.service" ];
-  };
+  }
+  //
+    lib.mapAttrs
+      (_: name: {
+        path = "/run/secrets/tv-screensaver/${name}";
+        file = builtins.path {
+          path = "${inputs.tv-screensaver}/fnox.toml";
+          name = "tv-screensaver-fnox.toml";
+        };
+        requiredBy = [ "tv-screensaver.service" ];
+      })
+      {
+        TV_SCREENSAVER_IMMICH_API_KEY = "immich-api-key";
+        TV_SCREENSAVER_HASS_TOKEN = "hass-token";
+      };
 
-  dotfiles.fnox.secrets.TV_SCREENSAVER_HASS_TOKEN = {
-    path = "/run/secrets/tv-screensaver/hass-token";
-    file = builtins.path {
-      path = "${inputs.tv-screensaver}/fnox.toml";
-      name = "tv-screensaver-fnox.toml";
-    };
-    requiredBy = [ "tv-screensaver.service" ];
-  };
-
-  systemd.services.tailscale-services.script = pkgs.lib.mkAfter ''
+  systemd.services.tailscale-services.script = lib.mkAfter ''
     "$tailscale" serve --service=svc:tv-screensaver --https=443 http://127.0.0.1:${toString port}
   '';
-
-  dotfiles.fnox.secrets.TV_SCREENSAVER_DEPLOY_KEY = {
-    path = deployKey;
-    requiredBy = [
-      "multi-user.target"
-      "nixos-upgrade.service"
-    ];
-  };
 
   programs.ssh = {
     knownHosts."github.com".publicKey =
