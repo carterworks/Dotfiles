@@ -9,6 +9,12 @@
 
 let
   copypartyPort = 3210;
+  copypartyUsers = [
+    "alex"
+    "carter"
+    "haley"
+    "taylor"
+  ];
   immichPort = 2283;
 
   inherit (fleet) adminSshKey tailnetDomain;
@@ -162,6 +168,7 @@ in
     inputs.copyparty.nixosModules.default
     ./hardware.nix
     ./app-storage.nix
+    ./backups.nix
     ./beszel.nix
     ./binary-cache.nix
     ./jellyfin.nix
@@ -349,24 +356,12 @@ in
       "$tailscale" serve --bg --https=443 http://127.0.0.1:80
       "$tailscale" serve --service=svc:jellyfin --https=443 http://127.0.0.1:8096
       "$tailscale" serve --service=svc:immich --https=443 http://127.0.0.1:${toString immichPort}
-      "$tailscale" serve --service=svc:bazarr --https=443 http://127.0.0.1:80
-      "$tailscale" serve --service=svc:qbittorrent --https=443 http://127.0.0.1:80
-      "$tailscale" serve --service=svc:sonarr --https=443 http://127.0.0.1:80
-      "$tailscale" serve --service=svc:radarr --https=443 http://127.0.0.1:80
-      "$tailscale" serve --service=svc:prowlarr --https=443 http://127.0.0.1:80
-
       "$tailscale" serve --service=svc:audiobookshelf --https=443 http://127.0.0.1:13378
-
       "$tailscale" serve --bg --https=8443 http://127.0.0.1:9091
-
       "$tailscale" serve --service=svc:authelia --https=443 http://127.0.0.1:9091
-
-      "$tailscale" serve --service=svc:backrest --https=443 http://127.0.0.1:80
-
-      "$tailscale" serve --service=svc:podmaker --https=443 http://127.0.0.1:80
-
-      "$tailscale" serve --service=svc:beszel --https=443 http://127.0.0.1:80
-
+      for app in bazarr qbittorrent sonarr radarr prowlarr backrest podmaker beszel; do
+        "$tailscale" serve --service="svc:$app" --https=443 http://127.0.0.1:80
+      done
     '';
   };
 
@@ -428,11 +423,6 @@ in
       default = "http_status:404";
     };
   };
-  dotfiles.fnox.secrets.CLOUDFLARED_TUNNEL_CREDENTIALS = {
-    path = "/run/secrets/cloudflared/${tunnelId}.json";
-    mode = "0600";
-    requiredBy = [ "cloudflared-tunnel-${tunnelId}.service" ];
-  };
 
   services.copyparty = {
     enable = true;
@@ -453,12 +443,9 @@ in
         "::1/128"
       ];
     };
-    accounts = with config.dotfiles.fnox.secrets; {
-      alex.passwordFile = COPYPARTY_ALEX_PASSWORD.path;
-      haley.passwordFile = COPYPARTY_HALEY_PASSWORD.path;
-      taylor.passwordFile = COPYPARTY_TAYLOR_PASSWORD.path;
-      carter.passwordFile = COPYPARTY_CARTER_PASSWORD.path;
-    };
+    accounts = lib.genAttrs copypartyUsers (user: {
+      passwordFile = config.dotfiles.fnox.secrets."COPYPARTY_${lib.toUpper user}_PASSWORD".path;
+    });
     groups = {
       family = [
         "haley"
@@ -480,29 +467,24 @@ in
   systemd.services.copyparty.unitConfig.RequiresMountsFor = [
     "/mnt/truenas/media"
   ];
-  dotfiles.fnox.secrets.COPYPARTY_ALEX_PASSWORD = {
-    path = "/run/secrets/copyparty/alex_password";
-    mode = "0644";
-    requiredBy = [ "copyparty.service" ];
-  };
-  dotfiles.fnox.secrets.COPYPARTY_CARTER_PASSWORD = {
-    path = "/run/secrets/copyparty/carter_password";
-    group = "apps";
-    mode = "0640";
-    requiredBy = [ "copyparty.service" ];
-  };
-  dotfiles.fnox.secrets.COPYPARTY_HALEY_PASSWORD = {
-    path = "/run/secrets/copyparty/haley_password";
-    group = "apps";
-    mode = "0640";
-    requiredBy = [ "copyparty.service" ];
-  };
-  dotfiles.fnox.secrets.COPYPARTY_TAYLOR_PASSWORD = {
-    path = "/run/secrets/copyparty/taylor_password";
-    group = "apps";
-    mode = "0640";
-    requiredBy = [ "copyparty.service" ];
-  };
+  dotfiles.fnox.secrets = {
+    CLOUDFLARED_TUNNEL_CREDENTIALS = {
+      path = "/run/secrets/cloudflared/${tunnelId}.json";
+      mode = "0600";
+      requiredBy = [ "cloudflared-tunnel-${tunnelId}.service" ];
+    };
+  }
+  // lib.listToAttrs (
+    map (user: {
+      name = "COPYPARTY_${lib.toUpper user}_PASSWORD";
+      value = {
+        path = "/run/secrets/copyparty/${user}_password";
+        group = "apps";
+        mode = "0640";
+        requiredBy = [ "copyparty.service" ];
+      };
+    }) copypartyUsers
+  );
 
   users.groups.video.gid = lib.mkForce 44;
   users.groups.render.gid = lib.mkForce 993;

@@ -48,15 +48,7 @@ in
 {
   imports = [ ./secrets.nix ];
 
-  options.dotfiles.healthcheck = {
-    enable = lib.mkEnableOption "the healthchecks.io ping for this host";
-    urlFile = lib.mkOption {
-      type = lib.types.path;
-      default = config.dotfiles.fnox.secrets.${secret}.path;
-      defaultText = lib.literalExpression ''config.dotfiles.fnox.secrets."HEALTHCHECK_URL_<HOST>".path'';
-      description = "File holding the check's ping URL.";
-    };
-  };
+  options.dotfiles.healthcheck.enable = lib.mkEnableOption "the healthchecks.io ping for this host";
 
   config = lib.mkIf cfg.enable {
     systemd.services.healthcheck = {
@@ -66,7 +58,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = ping;
-        LoadCredential = "url:${cfg.urlFile}";
+        LoadCredential = "url:${config.dotfiles.fnox.secrets.${secret}.path}";
         # dbus-daemon can refuse a DynamicUser for hours after an upgrade restarts nscd.
         User = "healthcheck";
         StateDirectory = "healthcheck";
