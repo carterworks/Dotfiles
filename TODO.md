@@ -2,9 +2,6 @@
 
 Only what would hurt if forgotten, and that nothing else reports. Older items: `git show c6dae86:TODO.md`.
 
-- [ ] Back up the photos off-site: add Backrest's `immich` plan and test a restore (`git show c6dae86:docs/truenas.md`).
-- [ ] Back up prostagma's `/srv/apps`: the cache's signing key and database and Beszel's keys have no known copy.
-- [ ] Backrest does not notify on a failed backup, and `basic-plan`'s hook script sits in carter's writable home.
 - [ ] Rotate what leaked into transcripts: TrueNAS's Gmail OAuth, UPS password, SSH host keys and `truenas_default` key; scylla's `gh` token.
 - [ ] Rotate values whose classic ciphertext is public, once hosts have post-quantum keys; prostagma still holds the classic admin key.
 - [ ] Review which tokens and agents can push here: whoever can is root on the servers.
