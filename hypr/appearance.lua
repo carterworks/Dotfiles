@@ -21,7 +21,7 @@ hl.config({
     },
     decoration = {
         rounding = 12,
-        shadow = { enabled = true, range = 12, render_power = 3, color = 0x44000000 },
+        shadow = { enabled = true, range = 6, render_power = 1, color = 0x0c000000 },
         blur = { enabled = true, size = 4, passes = 2 },
     },
     input = {
