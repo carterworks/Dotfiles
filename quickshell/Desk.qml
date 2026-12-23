@@ -8,7 +8,7 @@ import Quickshell.Services.Pipewire
 
 Singleton {
     id: desk
-    readonly property var favorites: ["helium", "com.mitchellh.ghostty", "org.kde.dolphin", "com.t3tools.T3Code", "spotify", "discord", "md.obsidian.Obsidian", "steam"]
+    readonly property var favorites: ["helium", "com.mitchellh.ghostty", "org.kde.dolphin", "com.t3tools.T3Code", "spotify", "discord-phoenix", "md.obsidian.Obsidian", "steam"]
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool muted: sink?.audio?.muted ?? false
     readonly property int volume: Math.round((sink?.audio?.volume ?? 0) * 100)
@@ -38,8 +38,6 @@ Singleton {
 
     function left(window: var): real { return window.lastIpcObject.at?.[0] ?? 0; }
     function top(window: var): real { return window.lastIpcObject.at?.[1] ?? 0; }
-    function rise(window: var): real { return window.lastIpcObject.size?.[1] ?? 1; }
-    function span(window: var): real { return window.lastIpcObject.size?.[0] ?? 1; }
 
     function windowsIn(spaceId: int): var {
         return Hyprland.toplevels.values

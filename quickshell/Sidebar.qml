@@ -136,7 +136,7 @@ PanelWindow {
 
         NowPlaying { Layout.fillWidth: true; tint: bar.tint }
 
-        Tray { window: bar; Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: parent.width }
+        Tray { window: bar; Layout.fillWidth: true }
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -144,28 +144,24 @@ PanelWindow {
             Repeater {
                 model: Spaces.count
                 Pressable {
-                    id: number
+                    id: dot
                     required property int index
                     readonly property int spaceId: index + 1
                     readonly property bool here: spaceId === bar.spaceId
                     label: Spaces.of(spaceId).name
-                    raised: here
+                    tip: label
                     radius: 7
                     implicitWidth: 22
                     implicitHeight: 28
                     onActivated: Desk.goTo(spaceId)
-                    Label {
-                        anchors.centerIn: parent
-                        text: number.spaceId
-                        font.pixelSize: 12
-                        font.weight: number.here ? Font.DemiBold : Font.Normal
-                        color: number.here ? Nord.ink : Nord.muted
-                    }
                     Rectangle {
-                        visible: Desk.windowsIn(number.spaceId).length > 0
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
-                        width: 3; height: 3; radius: 1.5
-                        color: Nord.muted
+                        anchors.centerIn: parent
+                        width: dot.here ? 16 : 6
+                        height: 6
+                        radius: 3
+                        color: dot.here ? Nord.ink : Nord.muted
+                        opacity: dot.here || Desk.windowsIn(dot.spaceId).length > 0 ? 1 : 0.35
+                        Behavior on width { NumberAnimation { duration: Motion.reduced ? 0 : Motion.enter; easing { type: Easing.BezierSpline; bezierCurve: Motion.easeOutExpo } } }
                     }
                 }
             }

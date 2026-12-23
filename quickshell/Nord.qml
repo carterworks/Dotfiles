@@ -33,13 +33,11 @@ QtObject {
     Behavior on washStrength { NumberAnimation { duration: Motion.mode; easing { type: Easing.BezierSpline; bezierCurve: Motion.ease } } }
 
     readonly property color polar: "#2e3440"
+    readonly property color slate: "#4c566a"
     readonly property color snow: "#e5e9f0"
-    readonly property color teal: "#8fbcbb"
     readonly property color ice: "#88c0d0"
     readonly property color blue: "#81a1c1"
-    readonly property color deep: "#5e81ac"
     readonly property color orange: "#d08770"
-    readonly property color yellow: "#ebcb8b"
     readonly property color green: "#a3be8c"
     readonly property color purple: "#b48ead"
 

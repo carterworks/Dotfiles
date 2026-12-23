@@ -117,7 +117,6 @@ PanelWindow {
         height: Math.max(parent.height, contentHeight)
         interactive: false
         spacing: 8
-        clip: false
         model: popupModel
         onContentHeightChanged: if (stack.contentHeight > popups.heldHeight) popups.heldHeight = stack.contentHeight
 
@@ -197,7 +196,6 @@ PanelWindow {
 
             Timer {
                 id: expiry
-                running: false
                 onTriggered: popups.shownIds = popups.shownIds.filter(id => id !== toast.notificationId)
             }
         }

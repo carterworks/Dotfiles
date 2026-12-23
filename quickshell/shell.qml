@@ -66,7 +66,6 @@ ShellRoot {
                 Component.onCompleted: lifetime.startCountdown()
 
                 property Timer expiry: Timer {
-                    running: false
                     onTriggered: lifetime.modelData.expire()
                 }
                 property Connections updates: Connections {
