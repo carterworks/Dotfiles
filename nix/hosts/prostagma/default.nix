@@ -168,6 +168,7 @@ in
     inputs.copyparty.nixosModules.default
     ./hardware.nix
     ./app-storage.nix
+    ./backups.nix
     ./beszel.nix
     ./binary-cache.nix
     ./jellyfin.nix
