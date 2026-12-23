@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 
@@ -18,8 +17,7 @@ ListView {
     model: ScriptModel {
         values: [
             ...Desk.windowsIn(list.spaceId).map(w => "window:" + w.address),
-            "new",
-            ...(list.folders.length ? ["divider"] : []),
+            ...(list.folders.length && Desk.windowsIn(list.spaceId).length ? ["divider"] : []),
             ...[].concat(...list.folders.map(id => [
                 "folder:" + id,
                 ...(Desk.openFolders.includes(id) ? Desk.windowsIn(id).map(w => "inside:" + w.address) : [])
@@ -34,26 +32,13 @@ ListView {
         readonly property string target: modelData.split(":")[1] ?? ""
         width: ListView.view.width
         height: kind === "divider" ? 17 : 38
-        sourceComponent: ({ window: windowRow, inside: insideRow, new: newRow, divider: divider, folder: folder })[kind]
+        sourceComponent: ({ window: windowRow, inside: insideRow, divider: divider, folder: folder })[kind]
         Component { id: windowRow; WindowRow { window: Desk.windowAt(slot.target) } }
         Component { id: insideRow; WindowRow { window: Desk.windowAt(slot.target); inset: 16 } }
         Component { id: folder; SpaceFolder { spaceId: parseInt(slot.target) } }
         Component {
             id: divider
             Item { Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 1; color: Nord.fade(Nord.muted, 0.18) } }
-        }
-        Component {
-            id: newRow
-            Pressable {
-                label: "Open an app"
-                onActivated: Desk.omnibar()
-                RowLayout {
-                    anchors { fill: parent; leftMargin: 11 }
-                    spacing: 11
-                    Glyph { name: "plus"; color: Nord.muted }
-                    Label { text: "New window"; color: Nord.muted; Layout.fillWidth: true }
-                }
-            }
         }
     }
 
