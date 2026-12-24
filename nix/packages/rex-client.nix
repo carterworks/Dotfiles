@@ -1,7 +1,7 @@
 { pkgs, lib }:
 
 let
-  version = "1.0.1-2429";
+  version = "1.0.2-2522";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 in
 packageUtils.mkMacApp {
@@ -10,7 +10,7 @@ packageUtils.mkMacApp {
 
   src = pkgs.fetchurl {
     url = "https://blob.superlogical.com/public/rex-app/stable/Rex-${version}.dmg";
-    hash = "sha256-5WWGNllGURn83C4hlQsKJSRF2Il62rI+CQrVJ9HIDKM=";
+    hash = "sha256-PaYTcPZx25odogBC5N58baJo9bFQWD9DI1iiWbfkgh0=";
   };
 
   app = "Rex";
