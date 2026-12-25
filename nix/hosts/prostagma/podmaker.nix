@@ -1,16 +1,34 @@
 {
   fleet,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 
 let
-  inherit (fleet) tailnetDomain;
   apps = toString fleet.nasIds.apps;
   dataDir = "/srv/apps/podmaker/data";
 
-  image = "ghcr.io/carterworks/podmaker:latest";
+  podmaker = pkgs.buildGoModule {
+    name = "podmaker";
+    src = "${inputs.slop}/podmaker";
+    vendorHash = null;
+    ldflags = [ "-X github.com/carterworks/podmaker/internal/buildinfo.Commit=${inputs.slop.rev}" ];
+  };
+
+  image = pkgs.dockerTools.streamLayeredImage {
+    name = "podmaker";
+    tag = "latest";
+    extraCommands = "mkdir -m 1777 tmp";
+    config.Entrypoint = [ "${podmaker}/bin/podmaker" ];
+    config.Env = [
+      "DATA_DIR=/data"
+      "HOME=/tmp"
+      "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+      "YTDLP_PATH=${lib.getExe pkgs.yt-dlp}"
+    ];
+  };
 in
 {
   systemd.tmpfiles.rules = [
@@ -19,13 +37,12 @@ in
   ];
 
   virtualisation.oci-containers.containers.podmaker = {
-    inherit image;
-    autoStart = true;
+    image = "${image.imageName}:${image.imageTag}";
+    imageStream = image;
     ports = [ "127.0.0.1:8090:8080/tcp" ];
     volumes = [ "${dataDir}:/data" ];
     environment = {
-      PUBLIC_BASE_URL = "https://podmaker.${tailnetDomain}";
-      PODCAST_TITLE = "PodMaker";
+      PUBLIC_BASE_URL = "https://podmaker.${fleet.tailnetDomain}";
       PODCAST_AUTHOR = "Carter McBride";
     };
     extraOptions = [
@@ -40,12 +57,5 @@ in
     after = [ "prostagma-app-storage.service" ];
     requires = [ "prostagma-app-storage.service" ];
     unitConfig.RequiresMountsFor = [ dataDir ];
-    preStart = ''
-      if ! ${lib.getExe pkgs.docker} image inspect ${image} >/dev/null 2>&1; then
-        echo "PodMaker image is not loaded on this host." >&2
-        echo "Build it from the PodMaker repository and load it before restarting docker-podmaker." >&2
-        exit 1
-      fi
-    '';
   };
 }

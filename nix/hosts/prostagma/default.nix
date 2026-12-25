@@ -199,20 +199,14 @@ in
     SystemKeepFree = "5G";
   };
 
-  proxmoxLXC = {
-    manageNetwork = false;
-    privileged = true;
-  };
+  proxmoxLXC.privileged = true;
 
   virtualisation.docker = {
     autoPrune = {
       enable = true;
-      dates = "weekly";
       flags = [ "--filter=until=168h" ];
     };
-    daemon.settings = {
-      "data-root" = "/srv/apps/docker";
-    };
+    daemon.settings.data-root = "/srv/apps/docker";
   };
 
   boot.supportedFilesystems = [ "nfs" ];

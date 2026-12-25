@@ -70,6 +70,10 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    slop = {
+      url = "github:carterworks/slop";
+      flake = false;
+    };
     tv-screensaver = {
       url = "git+ssh://git@github.com/carterworks/sony-tv-hacking";
       inputs.nixpkgs.follows = "nixpkgs";

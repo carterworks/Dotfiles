@@ -123,7 +123,6 @@ let
     }:
     {
       inherit image;
-      autoStart = true;
       ports = [ "127.0.0.1:${toString port}:${toString port}/tcp" ];
       environment = appEnvironment // {
         "${envPrefix}__APP__INSTANCENAME" = instanceName;
@@ -140,7 +139,6 @@ in
   virtualisation.oci-containers.containers = {
     "qbittorrent-vpn" = {
       image = "ghcr.io/binhex/arch-qbittorrentvpn:latest@sha256:381c24a9525fbfcbdaafbee5611f68b34e5cd064abe6d40392b968775ec74a6c";
-      autoStart = true;
       ports = [
         "127.0.0.1:38080:8080/tcp"
         "127.0.0.1:38118:8118/tcp"
@@ -182,7 +180,6 @@ in
 
     flaresolverr = {
       image = "ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
-      autoStart = true;
       environment = appEnvironment // {
         LOG_LEVEL = "info";
       };
@@ -220,7 +217,6 @@ in
 
     bazarr = {
       image = "ghcr.io/home-operations/bazarr:1.6.3@sha256:5afbb62d26aab61e98f0e238176d0d0e06618c17f48e02a7c201262de2bfe1a9";
-      autoStart = true;
       ports = [ "127.0.0.1:6767:6767/tcp" ];
       environment = appEnvironment // {
         BAZARR__INSTANCE_NAME = "Bazarr";
@@ -236,7 +232,6 @@ in
 
     audiobookshelf = {
       image = "ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed";
-      autoStart = true;
       ports = [ "127.0.0.1:13378:13378/tcp" ];
       environment = appEnvironment // {
         PORT = "13378";
@@ -251,7 +246,6 @@ in
 
     backrest = {
       image = "garethgeorge/backrest:latest@sha256:6336dc6ec7d0daf4a2256235b1191e548d2d4d93bbd038e92fbb912822a37e5d";
-      autoStart = true;
       ports = [ "127.0.0.1:${toString backrestPort}:${toString backrestPort}/tcp" ];
       environment = appEnvironment // {
         BACKREST_CONFIG = "/config/config.json";

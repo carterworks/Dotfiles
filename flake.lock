@@ -678,10 +678,27 @@
         "nixpkgs": "nixpkgs_4",
         "numtide-llm-agents": "numtide-llm-agents",
         "rex": "rex",
+        "slop": "slop",
         "systems": "systems",
         "tstack": "tstack",
         "tv-screensaver": "tv-screensaver",
         "zen-browser": "zen-browser"
+      }
+    },
+    "slop": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798172001,
+        "narHash": "sha256-ZbYJVa1wm3+qeREG+TTi1RPFzdOiSWxpafWoGihIjA0=",
+        "owner": "carterworks",
+        "repo": "slop",
+        "rev": "a5d2911faffd0c93f339e7b5a75bb1dc5453d25e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "carterworks",
+        "repo": "slop",
+        "type": "github"
       }
     },
     "systems": {
