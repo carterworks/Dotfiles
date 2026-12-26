@@ -235,7 +235,6 @@ in
   };
 
   programs.gamescope.enable = true;
-
   programs.fish.enable = true;
 
   programs.gnupg.agent = {
@@ -246,20 +245,22 @@ in
   programs.nix-ld = {
     enable = true;
     libraries = with pkgs; [
-      zlib
-      zstd
-      stdenv.cc.cc
-      curl
-      openssl
-      attr
-      libssh
-      bzip2
-      libxml2
-      acl
-      libsodium
-      util-linux
-      xz
-      systemd
+      alsa-lib
+      at-spi2-core
+      dbus
+      expat
+      glib
+      libgbm
+      libx11
+      libxcb
+      libxcomposite
+      libxdamage
+      libxext
+      libxfixes
+      libxkbcommon
+      libxrandr
+      nspr
+      nss
     ];
   };
 
