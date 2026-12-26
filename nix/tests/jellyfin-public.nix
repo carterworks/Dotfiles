@@ -20,11 +20,7 @@ in
 
   nodes = {
     prostagma =
-      {
-        lib,
-        pkgs,
-        ...
-      }:
+      { lib, pkgs, ... }:
       {
         imports = [
           ../modules/nixos/secrets.nix
@@ -204,10 +200,11 @@ in
         admin_id = session["User"]["Id"]
 
         status, _ = api(prostagma, "POST", "/Library/VirtualFolders?name=Movies&collectionType=movies&refreshLibrary=false",
-            {"LibraryOptions": {"SaveLocalMetadata": True, "SaveSubtitlesWithMedia": True, "PathInfos": [{"Path": "/mnt/truenas/media/movies"}]}}, token=token)
+            {"LibraryOptions": {"SaveLocalMetadata": True, "MetadataSavers": ["Nfo"], "SaveSubtitlesWithMedia": True, "PathInfos": [{"Path": "/mnt/truenas/media/movies"}]}}, token=token)
         assert status < 300, status
         _, system = api(prostagma, "GET", "/System/Configuration", token=token)
         system["EnableMetrics"] = True
+        system["TrickplayOptions"]["EnableHwAcceleration"] = False
         status, _ = api(prostagma, "POST", "/System/Configuration", system, token=token)
         assert status < 300, status
 
@@ -222,6 +219,9 @@ in
         _, folders = api(prostagma, "GET", "/Library/VirtualFolders", token=token)
         options = folders[0]["LibraryOptions"]
         assert options["SaveLocalMetadata"] is False and options["SaveSubtitlesWithMedia"] is False, options
+        assert options["MetadataSavers"] == [], options
+        _, system = api(prostagma, "GET", "/System/Configuration", token=token)
+        assert system["TrickplayOptions"]["EnableHwAcceleration"] is True, system["TrickplayOptions"]
 
     with subtest("Jellyfin sees only its own data and, read-only, its libraries"):
         ns = "nsenter -t $(systemctl show -p MainPID --value jellyfin.service) -m --"

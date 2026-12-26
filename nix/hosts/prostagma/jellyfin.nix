@@ -57,9 +57,12 @@ let
     args+=(-d /NetworkConfiguration/EnableRemoteAccess -s /NetworkConfiguration -t elem -n EnableRemoteAccess -v true)
     "$xml" ed -L "''${args[@]}" "$network"
 
+    system=${jellyfin.configDir}/system.xml
+    [[ ! -e $system ]] || "$xml" ed -L -u /ServerConfiguration/TrickplayOptions/EnableHwAcceleration -v true "$system"
+
     for options in ${dataDir}/root/default/*/options.xml; do
       [[ -e $options ]] || continue
-      args=()
+      args=(-d /LibraryOptions/MetadataSavers -s /LibraryOptions -t elem -n MetadataSavers)
       for name in SaveLocalMetadata SaveSubtitlesWithMedia SaveLyricsWithMedia SaveTrickplayWithMedia; do
         args+=(-d "/LibraryOptions/$name" -s /LibraryOptions -t elem -n "$name" -v false)
       done
@@ -248,12 +251,7 @@ in
         User = "apps";
         Group = "apps";
       };
-      script = ''
-        install -d -m 0700 \
-          ${dataDir}/config \
-          ${dataDir}/log \
-          ${dataDir}/cache
-      '';
+      script = "install -d -m 0700 ${dataDir}/{config,log,cache}";
     };
 
     security.acme = {
@@ -268,9 +266,7 @@ in
 
     services.caddy.enable = true;
     boot.kernel.sysctl."net.ipv4.ip_nonlocal_bind" = 1;
-    services.caddy.globalConfig = ''
-      auto_https disable_redirects
-    '';
+    services.caddy.globalConfig = "auto_https disable_redirects";
     services.caddy.virtualHosts.${domain} = {
       useACMEHost = certName;
       extraConfig = ''
