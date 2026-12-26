@@ -159,6 +159,7 @@ in
     trustedInterfaces = [ "tailscale0" ];
   };
 
+  documentation.doc.enable = false;
   environment.systemPackages = with pkgs; [
     hermes
     git
