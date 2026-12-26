@@ -5,7 +5,7 @@
 
 let
   pname = "t3code-nightly";
-  version = "0.1.19-nightly.20261226.6820";
+  version = "0.1.19-nightly.20261226.6833";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   appName = "T3 Code (Nightly)";
@@ -13,11 +13,11 @@ let
   platformPackages = {
     aarch64-darwin = {
       asset = "T3-Code-${version}-arm64.zip";
-      hash = "sha256-1uPUzsTeN6mTsOIk8ta1RfsDMvv1hp0FPXkldSIFUlA=";
+      hash = "sha256-4KuUfYoLHts7d3WvoQAYalEYRt+JDOP5FiXfUsdpaJI=";
     };
     x86_64-linux = {
       asset = "T3-Code-Nightly-x86_64.AppImage";
-      hash = "sha256-V6L0IQovldjBQiOl+EJ5f4tbUDNB+VZSeJ5+e8EUMJc=";
+      hash = "sha256-4kb6hXOX0KzOXWsd+qWIAvF64kEcitM6Ulo2aaIV1Bs=";
     };
   };
 
