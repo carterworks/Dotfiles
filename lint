@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Keeps the repository small. When a budget is hit, delete something; do not raise it."""
 
-import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,7 +19,6 @@ MARKERS = {
 }
 FUNCTIONAL = re.compile(r"#!|//@ |# shellcheck |#[\w-]+[ ,{:.]")
 TRAILING = {"//": re.compile(r"[;,{})\]] +// "), "--": re.compile(r"\S +-- "), "#": re.compile(r"[;,{}\]\[)\"'] +# ")}
-IGNORED_DIRS = {".git", ".terraform", "node_modules", "__pycache__", "result"}
 
 errors = []
 total = comments = 0
@@ -29,42 +28,43 @@ def fail(path, line, message):
     errors.append(f"{path}:{line}: {message}")
 
 
-for directory, subdirectories, names in os.walk("."):
-    subdirectories[:] = sorted(set(subdirectories) - IGNORED_DIRS)
-    for name in sorted(names):
-        path = Path(directory, name)
-        rel = path.as_posix()
-        if path.is_symlink() or name.startswith("terraform.tfstate"):
-            continue
+if Path(".git").exists():
+    listed = subprocess.check_output(["git", "ls-files", "-coz", "--exclude-standard"], text=True).split("\0")
+else:
+    listed = Path().rglob("*")
+for path in sorted(set(map(Path, listed))):
+    rel = path.as_posix()
+    if path.is_symlink() or not path.is_file():
+        continue
 
-        if path.suffix == ".md" and not rel.startswith(SKILLS):
-            if rel not in MARKDOWN:
-                fail(rel, 1, "no new Markdown; put it in code, a lint, or one line of README.md")
-            elif (count := len(path.read_text().splitlines())) > MARKDOWN[rel]:
-                fail(rel, 1, f"{count} lines, limit {MARKDOWN[rel]}")
-        if re.search(r"(^|[-_.])tests?([-_.]|$)", name) or (path.suffix in {".py", ".nix"} and "tests" in path.parts[:-1] and path.parts[:2] != ("nix", "tests")):
-            fail(rel, 1, "tests live in nix/tests and guard data, secrets or network boundaries only")
-        if UNCOUNTED.search(rel):
-            continue
+    if path.suffix == ".md" and not rel.startswith(SKILLS):
+        if rel not in MARKDOWN:
+            fail(rel, 1, "no new Markdown; put it in code, a lint, or one line of README.md")
+        elif (count := len(path.read_text().splitlines())) > MARKDOWN[rel]:
+            fail(rel, 1, f"{count} lines, limit {MARKDOWN[rel]}")
+    if re.search(r"(^|[-_.])tests?([-_.]|$)", path.name) or (path.suffix in {".py", ".nix"} and "tests" in path.parts[:-1] and path.parts[:2] != ("nix", "tests")):
+        fail(rel, 1, "tests live in nix/tests and guard data, secrets or network boundaries only")
+    if UNCOUNTED.search(rel):
+        continue
 
-        lines = path.read_text().splitlines()
-        total += len(lines)
-        if len(lines) > FILE_LINES:
-            fail(rel, 1, f"{len(lines)} lines, limit {FILE_LINES}; delete or split")
-        marker = next((m for m, suffixes in MARKERS.items() if path.suffix in suffixes), None)
-        previous = False
-        for number, line in enumerate(lines, 1):
-            text = line.strip()
-            whole = bool(marker) and text.startswith(marker) and not FUNCTIONAL.match(text)
-            if whole and previous:
-                fail(rel, number, "one-line comments only")
-            if whole or (marker and TRAILING[marker].search(line)):
-                comments += 1
-                if len(line) > 120:
-                    fail(rel, number, "comment over 120 columns")
-            previous = whole
-        if rel.startswith(".github/workflows/") and re.search(r"\b(pull_request_target|workflow_run)\b", "\n".join(lines)):
-            fail(rel, 1, "pull_request_target and workflow_run run untrusted code with this repository's secrets")
+    lines = path.read_text().splitlines()
+    total += len(lines)
+    if len(lines) > FILE_LINES:
+        fail(rel, 1, f"{len(lines)} lines, limit {FILE_LINES}; delete or split")
+    marker = next((m for m, suffixes in MARKERS.items() if path.suffix in suffixes), None)
+    previous = False
+    for number, line in enumerate(lines, 1):
+        text = line.strip()
+        whole = bool(marker) and text.startswith(marker) and not FUNCTIONAL.match(text)
+        if whole and previous:
+            fail(rel, number, "one-line comments only")
+        if whole or (marker and TRAILING[marker].search(line)):
+            comments += 1
+            if len(line) > 120:
+                fail(rel, number, "comment over 120 columns")
+        previous = whole
+    if rel.startswith(".github/workflows/") and re.search(r"\b(pull_request_target|workflow_run)\b", "\n".join(lines)):
+        fail(rel, 1, "pull_request_target and workflow_run run untrusted code with this repository's secrets")
 
 if total > LINE_BUDGET:
     errors.append(f"{total} lines of code, budget {LINE_BUDGET}: delete something first")
