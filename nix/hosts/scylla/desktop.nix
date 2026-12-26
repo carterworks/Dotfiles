@@ -132,6 +132,7 @@ in
     godot-mono
     heroic
     kdePackages.karousel
+    makemkv
     papirus-icon-theme
     playerctl
     protonplus
@@ -223,6 +224,7 @@ in
     };
   };
   boot.kernelModules = [
+    "sg"
     "uhid"
     "v4l2loopback"
   ];
