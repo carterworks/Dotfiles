@@ -170,7 +170,7 @@ in
     };
 
     prowlarr = mkArrContainer {
-      image = "ghcr.io/home-operations/prowlarr:2.7.0.5723@sha256:fcf7498692f97698ea8b8f7078a0f81120a16e7354e4c232b5e3810e3e783dff";
+      image = "ghcr.io/home-operations/prowlarr:3.2.1.5871@sha256:7c632a95c5a5d131c7df5a448eb022b7d4c0634836bea2196efae24fbdce16dc";
       envPrefix = "PROWLARR";
       instanceName = "Prowlarr";
       port = 30050;
@@ -194,7 +194,7 @@ in
     };
 
     sonarr = mkArrContainer {
-      image = "ghcr.io/home-operations/sonarr:4.0.20.3012@sha256:1f19eb5e0f421418c1a956bbe01310a0141423afe28bd9a4b1dcb8629ff2bce2";
+      image = "ghcr.io/home-operations/sonarr:5.0.0.3190@sha256:fe7ae20ae8230a13bf1cc6998cc322fbbc7c58b1fb898bf73e8beda7c98f8843";
       envPrefix = "SONARR";
       instanceName = "Sonarr";
       port = 30113;
@@ -205,7 +205,7 @@ in
     };
 
     radarr = mkArrContainer {
-      image = "ghcr.io/home-operations/radarr:6.4.4.10685@sha256:1902ad2c08e9bac276ff9a1429af2eaa2f3c635a51f138f1b3eb734995171537";
+      image = "ghcr.io/home-operations/radarr:7.1.2.11103@sha256:ea10683a300bada07014f0aced845487aeef8b0956e179b9a183bcfcb7c9ef73";
       envPrefix = "RADARR";
       instanceName = "Radarr";
       port = 30025;
@@ -231,7 +231,7 @@ in
     };
 
     audiobookshelf = {
-      image = "ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed";
+      image = "ghcr.io/advplyr/audiobookshelf:3.0.1@sha256:75bb72d40f0bc36791f24c3a1aef95cd4ddab3e1e39ad5eab9ea4fca91a9ef69";
       ports = [ "127.0.0.1:13378:13378/tcp" ];
       environment = appEnvironment // {
         PORT = "13378";
