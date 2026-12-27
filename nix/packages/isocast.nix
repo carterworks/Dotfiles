@@ -5,17 +5,17 @@
 
 let
   pname = "isocast";
-  version = "0.0.16";
+  version = "0.0.17";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   platformPackages = {
     aarch64-darwin = {
       asset = "Isocast-${version}-arm64.dmg";
-      hash = "sha256-m8O/rZVILkOec2IKFv89QAT/LE52pdc/U9EYyYVgnZE=";
+      hash = "sha256-S+ooGdvkbZPGlkbRZwJw+MO4ej7oza609d0ByQKW5jY=";
     };
     x86_64-linux = {
       asset = "isocast-linux-x86_64.tar.gz";
-      hash = "sha256-/ozC+O6eisMyBhZKq4t/20ELiJQ6o8fP0LA2tAve6Zg=";
+      hash = "sha256-HXfc7Zjbc+dmYai4Ug93WaMjRYXI04RRq2wHCHxRsOI=";
     };
   };
   platform = packageUtils.selectPlatformPackage pname platformPackages;
