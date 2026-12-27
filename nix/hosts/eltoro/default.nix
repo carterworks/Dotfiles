@@ -123,12 +123,7 @@ in
       NoNewPrivileges = true;
       ProtectSystem = "full";
       ProtectHome = true;
-      InaccessiblePaths = [
-        "/run/tailscale"
-        # Hermes left the bot's keys in these.
-        "-${home}/.hermes"
-        "-${home}/.config/fnox"
-      ];
+      InaccessiblePaths = [ "/run/tailscale" ];
     };
   };
 
@@ -163,7 +158,7 @@ in
       Restart = "always";
       RestartSec = "5s";
       RestartSteps = 8;
-      RestartMaxDelaySec = "5min";
+      RestartMaxDelaySec = "2min";
       CapabilityBoundingSet = "";
       NoNewPrivileges = true;
       PrivateDevices = true;
