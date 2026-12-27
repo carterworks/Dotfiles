@@ -38,6 +38,7 @@ in
   services.openssh = {
     enable = true;
     settings.PermitRootLogin = "prohibit-password";
+    settings.AllowUsers = [ "root" ];
   };
   users.users.root.openssh.authorizedKeys.keys = [
     fleet.adminSshKey
@@ -64,9 +65,6 @@ in
   systemd.tmpfiles.rules = [
     "d ${home}/workspace 0750 hermes hermes -"
     "d ${home}/attachments 0750 hermes hermes 30d"
-    # The shell runs as hermes, and these still hold the bot's keys.
-    "z ${home}/.hermes 0700 root root -"
-    "z ${home}/.config/fnox 0700 root root -"
   ];
 
   security.sudo.enable = false;
@@ -125,7 +123,12 @@ in
       NoNewPrivileges = true;
       ProtectSystem = "full";
       ProtectHome = true;
-      InaccessiblePaths = [ "/run/tailscale" ];
+      InaccessiblePaths = [
+        "/run/tailscale"
+        # Hermes left the bot's keys in these.
+        "-${home}/.hermes"
+        "-${home}/.config/fnox"
+      ];
     };
   };
 
@@ -133,10 +136,12 @@ in
     description = "El toro, the Discord bot";
     wants = [
       "network-online.target"
+      "egress-allowlist.service"
       "eltoro-hands.service"
     ];
     after = [
       "network-online.target"
+      "egress-allowlist.service"
       "eltoro-hands.service"
     ];
     wantedBy = [ "multi-user.target" ];
@@ -157,6 +162,8 @@ in
       MemoryMax = "768M";
       Restart = "always";
       RestartSec = "5s";
+      RestartSteps = 8;
+      RestartMaxDelaySec = "5min";
       CapabilityBoundingSet = "";
       NoNewPrivileges = true;
       PrivateDevices = true;
