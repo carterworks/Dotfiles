@@ -252,30 +252,19 @@ in
     "${config.systemd.package}/bin/systemd-tmpfiles --clean --exclude-prefix=/mnt/truenas"
   ];
 
-  fileSystems = {
-    "/mnt/truenas/private/users" = {
-      device = "${truenas}:/mnt/reservoir/users";
-      fsType = "nfs";
-      options = [
-        "ro"
-        "_netdev"
-        "nofail"
-        "x-systemd.mount-timeout=30s"
-      ];
-    };
-  }
-  //
+  fileSystems =
     lib.mapAttrs
-      (_: export: {
+      (path: export: {
         device = "${truenas}:/mnt/${export}";
         fsType = "nfs";
-        options = [
+        options = lib.optional (path == "/mnt/truenas/private/users") "ro" ++ [
           "_netdev"
           "nofail"
           "x-systemd.mount-timeout=30s"
         ];
       })
       {
+        "/mnt/truenas/private/users" = "reservoir/users";
         "/mnt/truenas/media" = "reservoir/media";
         "/mnt/truenas/vm-data" = "river-rapid/vm-data";
         "/mnt/truenas/media-direct/tvshows" = "reservoir/media/tvshows";
@@ -371,7 +360,6 @@ in
 
   services.immich = {
     enable = true;
-    # Temporary: 127.0.0.1 again, and no firewall port, once the Mac is back on the tailnet.
     host = "0.0.0.0";
     port = immichPort;
     mediaLocation = "/mnt/truenas/immich";
@@ -441,21 +429,13 @@ in
       passwordFile = config.dotfiles.fnox.secrets."COPYPARTY_${lib.toUpper user}_PASSWORD".path;
     });
     groups = {
-      family = [
-        "haley"
-        "alex"
-        "taylor"
-      ];
+      family = lib.splitString " " "haley alex taylor";
       admins = [ "carter" ];
     };
-    volumes = {
-      "/media" = {
-        path = "/mnt/truenas/media";
-        access = {
-          r = [ "@family" ];
-          A = [ "@admins" ];
-        };
-      };
+    volumes."/media" = {
+      path = "/mnt/truenas/media";
+      access.r = [ "@family" ];
+      access.A = [ "@admins" ];
     };
   };
   systemd.services.copyparty.unitConfig.RequiresMountsFor = [

@@ -193,16 +193,9 @@ in
         device = "/dev/dri/renderD128";
       };
       transcoding = {
-        hardwareDecodingCodecs = {
-          h264 = true;
-          hevc = true;
-          mpeg2 = true;
-          vc1 = true;
-          vp8 = true;
-          vp9 = true;
-          av1 = true;
-          hevc10bit = true;
-        };
+        hardwareDecodingCodecs =
+          lib.genAttrs (lib.splitString " " "h264 hevc mpeg2 vc1 vp8 vp9 av1 hevc10bit")
+            (_: true);
         enableHardwareEncoding = true;
         hardwareEncodingCodecs.hevc = true;
         enableIntelLowPowerEncoding = true;
