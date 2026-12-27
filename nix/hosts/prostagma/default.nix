@@ -173,6 +173,7 @@ in
     ./binary-cache.nix
     ./jellyfin.nix
     ./podmaker.nix
+    ./rauthy.nix
     ./media-apps.nix
     ./sso.nix
     ./tv-screensaver.nix
@@ -331,7 +332,7 @@ in
       RemainAfterExit = true;
     };
 
-    # Gated apps go to Caddy on :80, which asks Authelia; pointing Serve at the app itself bypasses the login.
+    # Gated apps go to Caddy on :80, which asks for a login; pointing Serve at the app itself bypasses the login.
     script = ''
       tailscale=${pkgs.tailscale}/bin/tailscale
 
