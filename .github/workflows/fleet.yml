@@ -90,7 +90,8 @@ jobs:
       - name: Configure Nix
         id: caches
         env:
-          DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
+          ELTORO_DEPLOY_KEY: ${{ secrets.ELTORO_DEPLOY_KEY }}
+          TV_SCREENSAVER_DEPLOY_KEY: ${{ secrets.TV_SCREENSAVER_DEPLOY_KEY }}
         run: .github/nix-setup
       - name: Check for the binary cache secrets
         id: secrets

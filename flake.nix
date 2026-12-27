@@ -58,8 +58,10 @@
       url = "github:mattpocock/skills/v1.3.2";
       flake = false;
     };
-    # Held until upstream's packaging stops reporting version 0.0.0.
-    hermes-agent.url = "github:NousResearch/hermes-agent/4e865d42d137494d659cbd241f51a7d0fd4fbcba";
+    eltoro = {
+      url = "git+ssh://git@github.com/carterworks/eltoro";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";

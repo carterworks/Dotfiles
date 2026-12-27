@@ -17,7 +17,6 @@ in
     opencode2-desktop
     openspec
     ;
-  hermes-agent = inputs.hermes-agent.packages.${system}.default;
   zen-browser = inputs.zen-browser.packages.${system}.beta;
   baku = localPackage ./baku.nix;
   crypt = localPackage ./crypt.nix;

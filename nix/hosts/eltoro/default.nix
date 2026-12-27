@@ -1,73 +1,17 @@
 {
   config,
   fleet,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 
 let
-  hermes = pkgs.hermes-agent;
-  fnox = pkgs.fnox;
-  fnoxCmd = "${fnox}/bin/fnox -c /var/lib/hermes/.hermes/fnox.toml exec --";
-
-  hermesSettingsRepair = pkgs.writeShellScript "hermes-settings-repair" ''
-    dir=/var/lib/hermes/.hermes
-    if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then
-      exit 0
-    fi
-    if ! cd "$dir" || [ "$(pwd -P)" != "$dir" ] || [ "$(${pkgs.coreutils}/bin/stat -c %U .)" != hermes ]; then
-      echo "hermes-settings-repair: $dir is not a real directory owned by hermes; refusing" >&2
-      exit 1
-    fi
-    exec ${pkgs.python3.interpreter} -I -c '
-    import os, pwd, stat
-    hermes = pwd.getpwnam("hermes")
-    for name in ("config.yaml", "SOUL.md"):
-        try:
-            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
-        except OSError:
-            continue
-        st = os.fstat(fd)
-        if stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
-            os.fchown(fd, hermes.pw_uid, hermes.pw_gid)
-        os.close(fd)
-    '
-  '';
-
-  hermesService = lib.recursiveUpdate {
-    # The egress fence is the agent's security boundary: never let a hermes unit run without it.
-    requires = [ "firewall.service" ];
-    after = [
-      "network-online.target"
-      "firewall.service"
-    ];
-    wants = [ "network-online.target" ];
-    wantedBy = [ "multi-user.target" ];
-    unitConfig.ConditionPathExists = "/var/lib/hermes/.hermes/config.yaml";
-    environment = {
-      HOME = "/var/lib/hermes";
-      HERMES_HOME = "/var/lib/hermes/.hermes";
-      PATH = lib.mkForce "/run/wrappers/bin:/run/current-system/sw/bin";
-    };
-    serviceConfig = {
-      ExecStartPre = "+${config.eltoro.egress.checkHooked}";
-      User = "hermes";
-      Group = "hermes";
-      Slice = "hermes.slice";
-      WorkingDirectory = "/var/lib/hermes";
-      RestartSec = "5s";
-      NoNewPrivileges = true;
-      ProtectSystem = "full";
-      ProtectHome = true;
-      ReadOnlyPaths = [
-        "/var/lib/hermes/.hermes/fnox.toml"
-        "/var/lib/hermes/.hermes/.env"
-        "/var/lib/hermes/.hermes/auth.json"
-      ];
-      InaccessiblePaths = [ "/run/tailscale" ];
-    };
-  };
+  bot = inputs.eltoro.packages.x86_64-linux.default;
+  secrets = lib.mapAttrs (_: secret: secret.path) config.dotfiles.fnox.secrets;
+  home = config.users.users.hermes.home;
+  hands = "/run/eltoro-hands/socket";
 in
 {
   imports = [
@@ -110,43 +54,20 @@ in
     shell = pkgs.bashInteractive;
   };
 
+  users.groups.eltoro = { };
+  users.users.eltoro = {
+    isSystemUser = true;
+    group = "eltoro";
+    extraGroups = [ "hermes" ];
+  };
+
   systemd.tmpfiles.rules = [
-    "z /var/lib/hermes/.hermes/config.yaml 0600 hermes hermes -"
-    "z /var/lib/hermes/.hermes/SOUL.md 0600 hermes hermes -"
-    "z /var/lib/hermes/.hermes/fnox.toml 0600 hermes hermes -"
-    "z /var/lib/hermes/.hermes/auth.json 0600 hermes hermes -"
-    "z /var/lib/hermes/.config/fnox/age.txt 0600 hermes hermes -"
-    "z /var/lib/hermes/.hermes/.env 0640 root hermes -"
-    "d /var/lib/hermes/workspace 0750 hermes hermes -"
+    "d ${home}/workspace 0750 hermes hermes -"
+    "d ${home}/attachments 0750 hermes hermes 30d"
+    # The shell runs as hermes, and these still hold the bot's keys.
+    "z ${home}/.hermes 0700 root root -"
+    "z ${home}/.config/fnox 0700 root root -"
   ];
-
-  system.activationScripts.hermes-settings = {
-    deps = [ "users" ];
-    text = ''
-      ${hermesSettingsRepair} ||
-        echo "warning: hermes settings were not repaired; see above and inspect /var/lib/hermes/.hermes. The system switched regardless." >&2
-    '';
-  };
-
-  systemd.services.hermes-settings-repair = {
-    description = "Re-assert hermes ownership of mutable settings";
-    after = [ "systemd-tmpfiles-setup.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = hermesSettingsRepair;
-    };
-  };
-
-  systemd.timers.hermes-settings-repair = {
-    description = "Periodically repair hermes settings ownership";
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "2min";
-      OnUnitActiveSec = "60s";
-      AccuracySec = "10s";
-      Unit = "hermes-settings-repair.service";
-    };
-  };
 
   security.sudo.enable = false;
 
@@ -161,7 +82,6 @@ in
 
   documentation.doc.enable = false;
   environment.systemPackages = with pkgs; [
-    hermes
     git
     ripgrep
     fd
@@ -172,39 +92,101 @@ in
     ffmpeg
     (python3.withPackages (ps: [ ps.pip ]))
     uv
-    fnox
-    pkgs.age
     ipset
   ];
 
-  systemd.slices.hermes = {
-    description = "Hermes Agent resource cap";
-    sliceConfig = {
+  systemd.services.eltoro-hands = {
+    description = "El toro's shell and files";
+    # The egress fence is the agent's security boundary: never let its shell run without it.
+    requires = [ "firewall.service" ];
+    after = [ "firewall.service" ];
+    wantedBy = [ "multi-user.target" ];
+    environment = {
+      HOME = home;
+      PATH = lib.mkForce "/run/wrappers/bin:/run/current-system/sw/bin";
+      ELTORO_HANDS = hands;
+      ELTORO_WORKSPACE = "${home}/workspace";
+      ELTORO_ATTACHMENTS = "${home}/attachments";
+    };
+    serviceConfig = {
+      ExecStartPre = "+${config.eltoro.egress.checkHooked}";
+      ExecStart = "${bot}/bin/eltoro-hands";
+      User = "hermes";
+      Group = "hermes";
+      RuntimeDirectory = "eltoro-hands";
+      RuntimeDirectoryMode = "0750";
+      UMask = "0002";
       CPUQuota = "150%";
       MemoryHigh = "1536M";
       MemoryMax = "2G";
-    };
-  };
-
-  systemd.services.hermes-gateway = hermesService {
-    description = "Hermes Agent Gateway";
-    environment = {
-      MESSAGING_CWD = "/var/lib/hermes/workspace";
-      # Safe only because the egress fence and the Proxmox firewall contain the agent.
-      HERMES_YOLO_MODE = "1";
-    };
-    serviceConfig = {
-      ExecStart = "${fnoxCmd} ${hermes}/bin/hermes gateway run --replace";
+      OOMPolicy = "continue";
       Restart = "always";
+      RestartSec = "5s";
+      NoNewPrivileges = true;
+      ProtectSystem = "full";
+      ProtectHome = true;
+      InaccessiblePaths = [ "/run/tailscale" ];
     };
   };
 
-  systemd.services.hermes-dashboard = hermesService {
-    description = "Hermes Agent Web Dashboard";
-    serviceConfig = {
-      ExecStart = "${fnoxCmd} ${hermes}/bin/hermes dashboard --host 0.0.0.0 --port 9119 --no-open";
-      Restart = "on-failure";
+  systemd.services.eltoro = {
+    description = "El toro, the Discord bot";
+    wants = [
+      "network-online.target"
+      "eltoro-hands.service"
+    ];
+    after = [
+      "network-online.target"
+      "eltoro-hands.service"
+    ];
+    wantedBy = [ "multi-user.target" ];
+    environment = {
+      DISCORD_GUILD_ID = "687730011297546295";
+      ELTORO_OPEN_CHANNELS = "1548058922907082782";
+      ELTORO_HANDS = hands;
+      ELTORO_STATE = "/var/lib/eltoro/eltoro.sqlite";
     };
+    serviceConfig = {
+      ExecStart = "${bot}/bin/eltoro";
+      EnvironmentFile = secrets.ELTORO_ENV;
+      User = "eltoro";
+      Group = "eltoro";
+      StateDirectory = "eltoro";
+      StateDirectoryMode = "0700";
+      UMask = "0077";
+      MemoryMax = "768M";
+      Restart = "always";
+      RestartSec = "5s";
+      CapabilityBoundingSet = "";
+      NoNewPrivileges = true;
+      PrivateDevices = true;
+      PrivateTmp = true;
+      ProtectHome = true;
+      ProtectSystem = "strict";
+    };
+  };
+
+  dotfiles.fnox.secrets = {
+    ELTORO_ENV = {
+      path = "/run/secrets/eltoro/env";
+      requiredBy = [ "eltoro.service" ];
+    };
+    ELTORO_DEPLOY_KEY = {
+      path = "/run/secrets/github/eltoro-deploy-key";
+      requiredBy = [
+        "multi-user.target"
+        "nixos-upgrade.service"
+      ];
+    };
+  };
+
+  programs.ssh = {
+    knownHosts."github.com".publicKey =
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
+    extraConfig = ''
+      Match host github.com localuser root
+        IdentityFile ${secrets.ELTORO_DEPLOY_KEY}
+    '';
   };
 
   system.stateVersion = "26.05";
