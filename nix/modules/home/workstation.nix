@@ -96,20 +96,10 @@ in
   xdg.configFile."git/aliases".source = ../../../git/aliases;
 
   programs.fish = {
-    plugins = [
-      {
-        name = "done";
-        src = pkgs.fishPlugins.done.src;
-      }
-      {
-        name = "bang-bang";
-        src = pkgs.fishPlugins.bang-bang.src;
-      }
-      {
-        name = "fzf-fish";
-        src = pkgs.fishPlugins.fzf-fish.src;
-      }
-    ];
+    plugins = map (name: {
+      inherit name;
+      inherit (pkgs.fishPlugins.${name}) src;
+    }) (lib.splitString " " "done bang-bang fzf-fish");
     shellInit = ''
       function mkcd --description 'Create a directory and enter it'
           if test (count $argv) -ne 1
@@ -179,11 +169,9 @@ in
   '';
   programs.zellij.settings.default_shell = "fish";
 
-  programs.atuin = {
-    settings = {
-      enter_accept = true;
-      sync.records = true;
-    };
+  programs.atuin.settings = {
+    enter_accept = true;
+    sync.records = true;
   };
   programs.man.generateCaches = pkgs.stdenv.hostPlatform.isLinux;
 
@@ -200,19 +188,15 @@ in
       version = "1";
       git_protocol = "ssh";
       prompt = "enabled";
-      aliases = {
-        co = "pr checkout";
-      };
+      aliases.co = "pr checkout";
     };
   };
 
   programs.jujutsu = {
     enable = true;
-    settings = {
-      ui = {
-        paginate = "never";
-        editor = "cat";
-      };
+    settings.ui = {
+      paginate = "never";
+      editor = "cat";
     };
   };
 
@@ -223,17 +207,7 @@ in
     mutableUserKeymaps = false;
     mutableUserTasks = false;
     mutableUserDebug = false;
-    extensions = [
-      "astro"
-      "base16"
-      "colored-zed-icons-theme"
-      "dockerfile"
-      "emmet"
-      "markdown-oxide"
-      "nix"
-      "svelte"
-      "toml"
-    ];
+    extensions = lib.splitString " " "astro base16 colored-zed-icons-theme dockerfile emmet markdown-oxide nix svelte toml";
     userKeymaps = [
       {
         context = "Terminal";
@@ -246,9 +220,7 @@ in
     userSettings = {
       debugger.button = false;
       cli_default_open_behavior = "new_window";
-      project_panel = {
-        dock = "left";
-      };
+      project_panel.dock = "left";
       outline_panel = {
         button = false;
         dock = "right";
@@ -262,22 +234,10 @@ in
         tree_view = false;
         dock = "left";
       };
-      lsp = {
-        vtsls = {
-          settings = {
-            typescript = {
-              updateImportsOnFileMove = {
-                enabled = "always";
-              };
-            };
-            javascript = {
-              updateImportsOnFileMove = {
-                enabled = "always";
-              };
-            };
-          };
-          enable_lsp_tasks = true;
-        };
+      lsp.vtsls = {
+        settings.typescript.updateImportsOnFileMove.enabled = "always";
+        settings.javascript.updateImportsOnFileMove.enabled = "always";
+        enable_lsp_tasks = true;
       };
       colorize_brackets = true;
       ui_font_family = lib.mkForce ".SystemUIFont";
@@ -296,24 +256,12 @@ in
         ".ZedMono"
       ];
       buffer_font_family = "Iosevka";
-      buffer_font_features = {
-        calt = true;
-      };
-      file_scan_exclusions = [
-        "**/.git"
-        "**/.svn"
-        "**/.hg"
-        "**/.jj"
-        "**/CVS"
-        "**/.DS_Store"
-        "**/Thumbs.db"
-        "**/.classpath"
-        "**/.settings"
-      ];
+      buffer_font_features.calt = true;
+      file_scan_exclusions = map (name: "**/${name}") (
+        lib.splitString " " ".git .svn .hg .jj CVS .DS_Store Thumbs.db .classpath .settings"
+      );
       show_edit_predictions = true;
-      minimap = {
-        show = "auto";
-      };
+      minimap.show = "auto";
       tabs = {
         file_icons = true;
         git_status = true;
@@ -324,11 +272,9 @@ in
         coloring = "indent_aware";
         line_width = 3;
       };
-      git = {
-        inline_blame = {
-          delay_ms = 300;
-          min_column = 80;
-        };
+      git.inline_blame = {
+        delay_ms = 300;
+        min_column = 80;
       };
       icon_theme = {
         dark = "Colored Zed Icons Theme Dark";
@@ -341,9 +287,7 @@ in
         dock = "bottom";
         font_family = "Iosevka Term";
         font_size = 16;
-        shell = {
-          program = "fish";
-        };
+        shell.program = "fish";
       };
       title_bar = {
         show_branch_status_icon = true;
@@ -373,14 +317,10 @@ in
         env = { };
         remote = false;
       };
-      languages = {
-        Nix = {
-          language_servers = [
-            "nixd"
-            "!nil"
-          ];
-        };
-      };
+      languages.Nix.language_servers = [
+        "nixd"
+        "!nil"
+      ];
     };
   };
 
@@ -487,26 +427,19 @@ in
         updateRefs = true;
       };
       merge.conflictstyle = "zdiff3";
-      credential = {
-        "ssh://github.com" = {
-          helper = [
-            ""
-            "!${lib.getExe pkgs.gh} auth git-credential"
-          ];
-        };
-        "ssh://gist.github.com" = {
-          helper = [
-            ""
-            "!${lib.getExe pkgs.gh} auth git-credential"
-          ];
-        };
-        "ssh://git.corp.adobe.com" = {
-          helper = [
-            ""
-            "!${lib.getExe pkgs.gh} auth git-credential"
-          ];
-        };
-      };
+      credential =
+        lib.genAttrs
+          (map (host: "ssh://${host}") [
+            "github.com"
+            "gist.github.com"
+            "git.corp.adobe.com"
+          ])
+          (_: {
+            helper = [
+              ""
+              "!${lib.getExe pkgs.gh} auth git-credential"
+            ];
+          });
     };
   };
 }
