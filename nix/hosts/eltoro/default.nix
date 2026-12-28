@@ -159,6 +159,7 @@ in
       RestartSec = "5s";
       RestartSteps = 8;
       RestartMaxDelaySec = "2min";
+      SuccessExitStatus = 130;
       CapabilityBoundingSet = "";
       NoNewPrivileges = true;
       PrivateDevices = true;
