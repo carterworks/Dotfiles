@@ -168,11 +168,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798414386,
-        "narHash": "sha256-snYEQZ0U88MZN3/mJk5oZso14/tc2+rn2+ZmTVhK07I=",
+        "lastModified": 1798417412,
+        "narHash": "sha256-Twx2jbT5V6x6dzG3xFHbO3OLL2nw6CEyPVdaQRwhV+8=",
         "ref": "refs/heads/main",
-        "rev": "8707a38a21b6a0432f002aa5bcaf0cf4159a7383",
-        "revCount": 13,
+        "rev": "663536d170c8682508530bd10d5a0cce5941444a",
+        "revCount": 14,
         "type": "git",
         "url": "ssh://git@github.com/carterworks/eltoro"
       },
