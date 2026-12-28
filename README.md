@@ -7,7 +7,7 @@ One Nix flake for four machines, plus OpenTofu for two appliances.
 | `scylla` | NixOS desktop | `./install` on it |
 | `carters-macbook-pro` | nix-darwin laptop | `./install` on it |
 | `prostagma` | NixOS LXC on Proxmox: media, photos, SSO, binary cache | itself, nightly, from `release` |
-| `eltoro` | NixOS LXC on Proxmox: a fenced Hermes agent | itself, nightly, from `release` |
+| `eltoro` | NixOS LXC on Proxmox: el toro, a Discord bot with a fenced shell | itself, nightly, from `release` |
 | `truenas`, `raspberrypi` | NAS, print server | `infra/<host>/tofu plan`, then `apply`, from scylla's main checkout only |
 
 Push to `main`: CI builds every host, fills the binary cache on prostagma and moves `release`; the servers switch
@@ -66,18 +66,8 @@ ssh "$host" systemctl restart sshd
 ```
 
 eltoro also needs its Proxmox firewall back (`/etc/pve/firewall/102.fw` and `cluster.fw`: no traffic to or from the
-LAN except UDP 41641 in), and the agent's own store, written as `hermes` because the agent can plant symlinks:
-
-```bash
-for pair in ELTORO_HERMES_AGE_KEY:.config/fnox/age.txt ELTORO_HERMES_FNOX_TOML:.hermes/fnox.toml \
-            ELTORO_HERMES_ENV:.hermes/.env ELTORO_HERMES_AUTH_JSON:.hermes/auth.json; do
-  sfnox get "${pair%%:*}" | base64 -d | ssh root@eltoro runuser -u hermes -- sh -c \
-    "'umask 077; mkdir -p \"\$(dirname \"\$1\")\" && cat > \"\$1\"'" _ "/var/lib/hermes/${pair#*:}"
-done
-ssh root@eltoro 'systemd-tmpfiles --create && systemctl restart hermes-gateway hermes-dashboard'
-```
-
-Never run `hermes` as root: `runuser --pty -u hermes -- hermes …`.
+LAN except UDP 41641 in), and its site: as `hermes`, make an SSH key, add it to `carterworks/eltoro-workspace` with write
+access, and clone that into `/var/lib/hermes/workspace`.
 
 ## When something breaks
 

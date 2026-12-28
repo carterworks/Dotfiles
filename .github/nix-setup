@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -n "${DEPLOY_KEY:-}" ]]; then
-  install -d -m 0700 ~/.ssh
-  (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tv-screensaver-deploy)
-  printf 'Host github.com\n  IdentityFile ~/.ssh/tv-screensaver-deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-  echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
-else
-  echo "::warning title=No deploy key::TV_SCREENSAVER_DEPLOY_KEY is not set, so the tv-screensaver input cannot be fetched."
-fi
+install -d -m 0700 ~/.ssh
+echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
+
+# GitHub ties a deploy key to one repository, so each needs its own host alias.
+private_input() {
+  local repo=$1 key=$2
+  if [[ -z $key ]]; then
+    echo "::warning title=No deploy key::The deploy key for $repo is not set, so that input cannot be fetched."
+    return
+  fi
+  (umask 077; printf '%s\n' "$key" > ~/.ssh/"$repo")
+  printf 'Host %s.github.com\n  HostName github.com\n  IdentityFile ~/.ssh/%s\n  IdentitiesOnly yes\n' "$repo" "$repo" >> ~/.ssh/config
+  git config --global "url.ssh://git@$repo.github.com/carterworks/$repo.insteadOf" "ssh://git@github.com/carterworks/$repo"
+}
+private_input sony-tv-hacking "${TV_SCREENSAVER_DEPLOY_KEY:-}"
+private_input eltoro "${ELTORO_DEPLOY_KEY:-}"
 
 mkdir -p ~/.config/nix
 nix eval --raw --impure -f .github/ci.nix nixConf >> ~/.config/nix/nix.conf
