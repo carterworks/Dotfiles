@@ -45,16 +45,18 @@ pkgs.stdenv.mkDerivation {
       libsm
       libx11
       libxt
+      rocmPackages.clr
       stdenv.cc.cc.lib
       vulkan-loader
     ]
   );
 
   autoPatchelfIgnoreMissingDeps = [
-    "libamdhip64.so.*"
     "libcuda.so.1"
     "libze_loader.so.1"
   ];
+  # Cycles finds HIP with dlopen, so autoPatchelf cannot see it.
+  appendRunpaths = lib.optionalDrvAttr isLinux [ "${pkgs.rocmPackages.clr}/lib" ];
 
   dontConfigure = true;
   dontBuild = true;
