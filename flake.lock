@@ -554,11 +554,11 @@
     "slop": {
       "flake": false,
       "locked": {
-        "lastModified": 1798576544,
-        "narHash": "sha256-vMBB/xM5UReJzQAkX0MKE0Of3L8h0DlS0JOugweEtOo=",
+        "lastModified": 1798577075,
+        "narHash": "sha256-Gtf+14/e5lwvf2kTCV0ZJTPxKfhkKhineEoAXeFayQ0=",
         "owner": "carterworks",
         "repo": "slop",
-        "rev": "ee8165ba94dc4d3e553452c1561b7be3a291efbf",
+        "rev": "a3c50d343ad91fcc1a0387ea2c53c71419e1bf9e",
         "type": "github"
       },
       "original": {
