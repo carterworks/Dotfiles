@@ -140,17 +140,6 @@ in
     pkgs.modern-web-guidance
   ];
 
-  home.activation.agentSkillsMigration = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-    for link in ${lib.escapeShellArg "${home}/.claude/skills"}/*; do
-      [ -L "$link" ] || continue
-      case "$(readlink "$link")" in
-        ${lib.escapeShellArg "${home}/.agents/skills"}/* | ${lib.escapeShellArg "${home}/.config/opencode/skills"}/*)
-          run rm -f "$link"
-          ;;
-      esac
-    done
-  '';
-
   home.activation.animationsDevSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [ -z "''${DRY_RUN:-}" ]; then
       sync_rc=0
@@ -160,18 +149,6 @@ in
       elif [ "$sync_rc" -ne 0 ]; then
         warnEcho "animations.dev skills sync failed (offline?); keeping existing copy"
       fi
-    fi
-    if [ -d ${lib.escapeShellArg "${animationsDev.stateDir}/current"} ]; then
-      for legacy in ${
-        lib.escapeShellArgs (
-          animationsDev.skills ++ (lib.attrNames animationsDev.renames) ++ [ "prototype_1" ]
-        )
-      }; do
-        legacy_dir=${lib.escapeShellArg "${home}/.agents/skills"}/"$legacy"
-        if [ -d "$legacy_dir" ] && [ ! -L "$legacy_dir" ]; then
-          run rm -rf "$legacy_dir"
-        fi
-      done
     fi
   '';
 }

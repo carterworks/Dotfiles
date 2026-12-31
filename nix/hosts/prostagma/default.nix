@@ -81,15 +81,14 @@ let
               <li><a href="https://beszel.${tailnetDomain}/">Beszel</a></li>
               <li><a href="http://prostagma.${tailnetDomain}:${toString copypartyPort}/">Copyparty</a></li>
               <li><a href="https://immich.${tailnetDomain}/">Immich</a></li>
-
               <li><a href="https://jellyfin.${tailnetDomain}/">Jellyfin</a></li>
+              <li><a href="https://ntfy.${tailnetDomain}/">ntfy</a></li>
               <li><a href="http://prostagma.${tailnetDomain}:32400/web/">Plex</a></li>
               <li><a href="https://podmaker.${tailnetDomain}/">PodMaker</a></li>
               <li><a href="https://prowlarr.${tailnetDomain}/">Prowlarr</a></li>
               <li><a href="https://qbittorrent.${tailnetDomain}/">qBittorrent</a></li>
               <li><a href="https://radarr.${tailnetDomain}/">Radarr</a></li>
               <li><a href="https://sonarr.${tailnetDomain}/">Sonarr</a></li>
-
             </ul>
           </nav>
 
@@ -175,6 +174,7 @@ in
     ./podmaker.nix
     ./rauthy.nix
     ./media-apps.nix
+    ./ntfy.nix
     ./sso.nix
     ./tv-screensaver.nix
   ];
