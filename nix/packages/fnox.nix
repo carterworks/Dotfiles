@@ -5,17 +5,17 @@
 
 let
   pname = "fnox";
-  version = "1.58.0";
+  version = "1.59.0";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   platformPackages = {
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
-      hash = "sha256-TpwSk9bFkBByg5oUdZMlUdd8nGhGAqXJY9P3gaUT370=";
+      hash = "sha256-EU4CwXVQXDX6eTCqapd9npy/hxnyk39Kt0BhASvdsP8=";
     };
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
-      hash = "sha256-7eVY5cgFjEm0F1vZk4TSAFQ+4iN0ugyKo3bB6n/JL68=";
+      hash = "sha256-nweODCE33CaDyu7WaCu1F+iIloiyy+73O4KoNdSJ8uw=";
     };
   };
 in
