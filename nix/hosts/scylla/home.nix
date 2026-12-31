@@ -88,7 +88,6 @@ in
     // linkEach ".config/quickshell" "quickshell"
     // {
       ".claude/CLAUDE.md" = link "agents/AGENTS.md";
-      ".config/vicinae/settings.json" = link "vicinae-config.jsonc";
     };
 
   gtk = {
@@ -116,20 +115,21 @@ in
     gtk4.extraConfig.gtk-application-prefer-dark-theme = false;
   };
 
-  xdg.configFile."autostart/vicinae.desktop" = {
+  xdg.configFile."autostart/switchblade.desktop" = {
     force = true;
     text = ''
       [Desktop Entry]
       Type=Application
-      Name=Vicinae
-      Exec=vicinae server
+      Name=Switchblade
+      Exec=switchblade --background
       Terminal=false
       NoDisplay=true
       X-GNOME-Autostart-enabled=true
     '';
   };
-  home.activation.vicinaeOnboarding = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${pkgs.python3}/bin/python3 ${./complete-vicinae-onboarding.py} ${lib.escapeShellArg config.xdg.stateHome}
+  home.activation.switchbladeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    settings=${lib.escapeShellArg config.xdg.configHome}/switchblade/overrides.tsv
+    [[ -e "$settings" ]] || run install -Dm600 ${pkgs.writeText "switchblade-overrides.tsv" "# switchblade-overrides v2\nW\t1\nFS\t0\n"} "$settings"
   '';
   xdg.configFile."autostart/steam.desktop" = {
     force = true;

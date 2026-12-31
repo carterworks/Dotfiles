@@ -44,4 +44,5 @@ in
   };
   ship-of-harkinian = localPackage ./ship-of-harkinian.nix;
   solidcraft = localPackage ./solidcraft.nix;
+  switchblade = localPackage ./switchblade.nix;
 }

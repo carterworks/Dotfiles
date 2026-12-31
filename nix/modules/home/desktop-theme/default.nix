@@ -242,60 +242,6 @@ let
         display: none !important;
       }
     '';
-  vicinaeTheme =
-    name: theme:
-    let
-      inherit (theme) colors;
-      selection = (theme.apps.vicinae or { }).selection or colors.selection;
-    in
-    ''
-      [meta]
-      version = 1
-      name = "${name}"
-      description = "Shared desktop palette"
-      variant = "${theme.appearance}"
-      inherits = "vicinae-${theme.appearance}"
-
-      [colors.core]
-      background = "${colors.background}"
-      foreground = "${colors.text}"
-      secondary_background = "${colors.surface}"
-      border = "${colors.border}"
-      accent = "${colors.accent}"
-      accent_foreground = "${colors.background}"
-
-      [colors.accents]
-      ${lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (name: color: "${name} = ${builtins.toJSON color}") {
-          inherit (theme.apps.accents)
-            blue
-            green
-            red
-            yellow
-            ;
-          magenta = theme.apps.accents.mauve;
-          purple = theme.apps.accents.mauve;
-          cyan = theme.apps.accents.teal;
-          orange = theme.apps.accents.peach;
-        }
-      )}
-
-      [colors.text]
-      muted = "${colors.muted}"
-      placeholder = "${colors.muted}"
-      selection = { background = "${colors.selection}", foreground = "${colors.text}" }
-
-      [colors.list.item.hover]
-      background = "${colors.hover}"
-      foreground = "${colors.text}"
-      secondary_foreground = "${colors.text}"
-
-      [colors.list.item.selection]
-      background = "${selection}"
-      foreground = "${colors.text}"
-      secondary_background = "${selection}"
-      secondary_foreground = "${colors.text}"
-    '';
   zenMode =
     if followsSystem then
       "2"
@@ -600,12 +546,6 @@ in
         }
         // switched "gtk.css" toolkit.gtk;
         "gtk-3.0/gtk.css".force = true;
-        "vicinae/desktop-theme.json".text = builtins.toJSON {
-          theme = {
-            light.name = cfg.name;
-            dark.name = if followsSystem then cfg.darkName else cfg.name;
-          };
-        };
         "hypr/desktop-colors.lua" = switched "hypr.lua" (hyprColors theme);
         "desktop-theme/zen.css".text =
           zenCss theme
@@ -616,18 +556,10 @@ in
           '';
       };
 
-      xdg.dataFile =
-        lib.mapAttrs' (name: scheme: {
-          name = "color-schemes/${name}.colors";
-          value.source = scheme;
-        }) kdeSchemes
-        // lib.mapAttrs' (name: theme: {
-          name = "vicinae/themes/${name}.toml";
-          value = {
-            force = true;
-            text = vicinaeTheme name theme;
-          };
-        }) used;
+      xdg.dataFile = lib.mapAttrs' (name: scheme: {
+        name = "color-schemes/${name}.colors";
+        value.source = scheme;
+      }) kdeSchemes;
 
       home.file = lib.mkIf (cfg.zenProfile != null) {
         "${cfg.zenProfile}/chrome/userChrome.css".text = ''

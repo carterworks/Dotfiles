@@ -29,16 +29,6 @@ in
     opencode = "nord";
     btop = "nord";
     zellij = "nord";
-    vicinae.selection = "#55617a";
-    accents = {
-      mauve = "#b48ead";
-      green = "#a3be8c";
-      yellow = "#ebcb8b";
-      red = "#bf616a";
-      blue = "#81a1c1";
-      teal = "#8fbcbb";
-      peach = "#d08770";
-    };
     zed = light.apps.zed // {
       name = "Nord Dark";
     };

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 
 Pressable {
     id: box
-    label: "Open Vicinae"
+    label: "Open Switchblade"
     implicitHeight: 40
     radius: 12
     rest: Nord.fade(Nord.raised, 0.6)

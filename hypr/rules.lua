@@ -1,6 +1,6 @@
 hl.layer_rule({
-    name = "instant-vicinae",
-    match = { namespace = "^vicinae$" },
+    name = "instant-switchblade",
+    match = { namespace = "^switchblade(-backdrop)?$" },
     no_anim = true,
 })
 

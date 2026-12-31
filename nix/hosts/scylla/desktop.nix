@@ -25,7 +25,6 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       power-profiles-daemon
-      procps
     ];
     text = builtins.readFile ./sunshine-boost.sh;
   };
@@ -142,10 +141,10 @@ in
     stable-diffusion-cpp-vulkan
     sunshine-display
     sunshine-steam-apps
+    switchblade
     systemd-lsp
     telegram-desktop
     trayscale
-    vicinae
     wallust
     wl-clipboard
   ];

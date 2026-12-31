@@ -75,16 +75,6 @@ in
           "upload"
           "process"
         ];
-    vicinae.selection = "#b4c2d3";
-    accents = {
-      mauve = "#b48ead";
-      green = "#96b17f";
-      yellow = "#c5a565";
-      red = "#bf616a";
-      blue = "#81a1c1";
-      teal = "#7bb3c3";
-      peach = "#d08770";
-    };
     zellij = "nord-light";
     zellijTheme = {
       text_unselected = component colors.text colors.background;

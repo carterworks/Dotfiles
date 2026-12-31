@@ -75,7 +75,7 @@ Singleton {
     function focus(window: var): void { window?.wayland?.activate(); }
     function close(window: var): void { window?.wayland?.close(); }
     function launch(command: var): void { Quickshell.execDetached(command); }
-    function omnibar(): void { launch(["vicinae", "toggle"]); }
+    function omnibar(): void { launch(["switchblade", "--toggle"]); }
     function goTo(spaceId: int): void { Hyprland.dispatch("hl.dsp.focus({ workspace = " + spaceId + " })"); }
     function toggleMute(): void { if (sink?.audio) sink.audio.muted = !sink.audio.muted; }
     function nudgeVolume(up: bool): void {

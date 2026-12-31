@@ -41,7 +41,7 @@ PanelWindow {
                 onDismissed: Desk.toggleMute()
                 onScrolled: delta => Desk.nudgeVolume(delta > 0)
             }
-            GlyphButton { icon: "clipboard-list"; label: "Clipboard history"; onActivated: Desk.launch(["vicinae", "deeplink", "vicinae://launch/clipboard/history"]) }
+            GlyphButton { icon: "clipboard-list"; label: "Clipboard history"; onActivated: Desk.launch(["switchblade", "switchblade://mode/clipboard"]) }
         }
 
         Omnibox { Layout.fillWidth: true }
