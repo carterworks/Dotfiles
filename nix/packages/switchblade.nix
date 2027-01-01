@@ -4,7 +4,7 @@
 }:
 
 let
-  version = "0.1.6";
+  version = "0.1.39";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   clipboardLock = "$XDG_RUNTIME_DIR/switchblade-clipboard.lock";
@@ -60,7 +60,7 @@ pkgs.stdenvNoCC.mkDerivation {
     repo = "switchblade";
     asset = "switchblade-${version}-linux-x64.deb";
     inherit version;
-    hash = "sha256-E+NgRQtXMMvs9JTDszqwH3K/qkfN+Na8PTU3F0Mp5Kk=";
+    hash = "sha256-S0dh28Ydv+V2JtM5x24YB1uZtIDNq52fGR338LyS+cU=";
   };
 
   nativeBuildInputs = [

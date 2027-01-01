@@ -5,17 +5,17 @@
 
 let
   pname = "t3code-cli";
-  version = "0.1.19-nightly.20261231.7071";
+  version = "0.1.19-nightly.20270101.7124";
   packageUtils = import ../lib/package-utils.nix { inherit lib pkgs; };
 
   platformPackages = {
     aarch64-darwin = {
       asset = "t3-${version}-darwin-arm64.tar.gz";
-      hash = "sha256-7IINAfxB42j5/w6QLJwtfywj84AUJxB/v0tQFyY1UME=";
+      hash = "sha256-iVJqqeuiVTRBohbrMLQu3L6Lp33yHjWBSOUNvTOGb6I=";
     };
     x86_64-linux = {
       asset = "t3-${version}-linux-x64.tar.gz";
-      hash = "sha256-2Tdozb2a3WkizakVy2wQRoQ6fVpMWMU2Hg/ZnVZvgNQ=";
+      hash = "sha256-7gfpY7LYN/LNEIowmCLUcxpqtAt/fLKEUsKkW3dDwMY=";
     };
   };
 in
