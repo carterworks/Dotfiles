@@ -1,2 +1,4 @@
 - Always provide evidence that your work is correct. Tests are one form, but there are other forms, including screenshots and metrics.
-- Default to no comments; only comment to explain _why_ (gotchas, constraints, workarounds), never _what_. If you feel the urge to comment, consider rewriting the code or interface to be more clear instead.
+- Default to no comments and markdown documentation; only comment to explain _why_ (gotchas, constraints, workarounds), never _what_. If you feel the urge to comment, consider rewriting the code or interface to be more clear instead.
+- When writing a GitHub comment, pull request, or sending a message, always include a callout (GFM-callout, if available) stating "> $MODEL_NAME, on behalf of Carter".
+- When creating UI, never write subtitles, "eyebrows", all-caps or small-caps text, or single _italic_ phrases.
